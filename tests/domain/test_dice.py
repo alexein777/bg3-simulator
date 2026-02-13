@@ -161,3 +161,14 @@ def test_dice_pool_roll_with_total_consistency() -> None:
 
     rolls, total = pool.roll_with_total(rng)
     assert total == sum(rolls)
+
+
+def test_d6_mean_approx() -> None:
+    rng = RNG(seed=0)
+    pool = DicePool(die=Die(6), count=1)
+
+    n = 50_000
+    avg = sum(pool.total(rng) for _ in range(n)) / n
+
+    # mean of d6 is 3.5; allow small tolerance
+    assert abs(avg - 3.5) < 0.05
