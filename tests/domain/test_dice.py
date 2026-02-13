@@ -153,3 +153,11 @@ def test_dice_pool_roll_known_total() -> None:
     pool = DicePool(die, 3)
     total = pool.total(rng)
     assert total == 9
+
+
+def test_dice_pool_roll_with_total_consistency() -> None:
+    rng = RNG(seed=7)
+    pool = DicePool(die=Die(6), count=4)
+
+    rolls, total = pool.roll_with_total(rng)
+    assert total == sum(rolls)

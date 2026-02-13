@@ -44,6 +44,11 @@ class DicePool:
     
     def total(self, rng: RNG) -> int:
         return sum(self.roll(rng))
+
+    def roll_with_total(self, rng: RNG) -> tuple[list[int], int]:
+        rolls = self.roll(rng)
+        total = sum(rolls)
+        return rolls, total
     
     @property
     def expected_value(self) -> float:
