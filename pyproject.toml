@@ -1,0 +1,144 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+# ============================================================
+# Project metadata
+# ============================================================
+
+[project]
+name = "bg3-sim"
+version = "0.1.0"
+description = "Baldur's Gate 3 combat simulator for DPR/DPS analysis and probability modeling."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [
+    { name = "Aleksandar Mladenovic" }
+]
+keywords = ["bg3", "baldurs gate 3", "simulation", "probability", "dpr", "statistics"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+dependencies = [
+    # Core numerical stack
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+
+    # Plotting
+    "matplotlib>=3.8",
+
+    # CLI
+    "typer>=0.9",
+
+    # Validation
+    "pydantic>=2.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    # Testing
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+
+    # Typing & linting
+    "mypy>=1.8",
+    "ruff>=0.4",
+
+    # Jupyter full environment
+    "jupyterlab>=4.0",
+    "ipykernel>=6.25",
+    "ipywidgets>=8.1",
+    "ipyprogress>=0.1",
+]
+
+# CLI entry point
+[project.scripts]
+bg3sim = "bg3sim.cli.main:app"
+
+# ============================================================
+# Setuptools configuration (src layout)
+# ============================================================
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# ============================================================
+# Ruff
+# ============================================================
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "C4",
+    "SIM",
+    "ANN",
+]
+ignore = [
+    "ANN101",
+]
+
+[tool.ruff.format]
+quote-style = "single"
+indent-style = "space"
+
+# ============================================================
+# Mypy (strict mode)
+# ============================================================
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+warn_return_any = true
+warn_unused_ignores = true
+no_implicit_optional = true
+disallow_untyped_defs = true
+disallow_any_generics = true
+check_untyped_defs = true
+pretty = true
+show_error_codes = true
+
+[[tool.mypy.overrides]]
+module = "pydantic.*"
+ignore_missing_imports = true
+
+# ============================================================
+# Pytest
+# ============================================================
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q --strict-markers --disable-warnings"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+# ============================================================
+# Coverage
+# ============================================================
+
+[tool.coverage.run]
+source = ["bg3sim"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+fail_under = 90
