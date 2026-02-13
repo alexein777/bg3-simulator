@@ -24,3 +24,31 @@ class Die:
 
     def roll(self, rng: RNG) -> int:
         return rng.randint(1, self.sides)
+    
+
+@dataclass(frozen=True, slots=True)
+class DicePool:
+    """
+    A pool of dice to be rolled together. 
+    For example, 2d6 means rolling 2 six-sided dice and summing the results.
+    """
+    die: Die
+    count: int
+
+    def __post_init__(self) -> None:
+        if self.count < 1:
+            raise ValueError('Count must be at least 1')
+
+    def roll(self, rng: RNG) -> list[int]:
+        return [self.die.roll(rng) for _ in range(self.count)]
+    
+    def total(self, rng: RNG) -> int:
+        return sum(self.roll(rng))
+    
+    @property
+    def expected_value(self) -> float:
+        """
+        The expected value of rolling the dice pool.
+        Formula: count * (sides + 1) / 2
+        """
+        return self.count * (self.die.sides + 1) / 2
