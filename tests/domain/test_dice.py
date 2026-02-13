@@ -2,7 +2,7 @@ import dataclasses
 
 import pytest
 
-from bg3sim.domain.dice import Die
+from bg3sim.domain.dice import Die, DicePool
 from bg3sim.engine.rng import RNG
 
 
@@ -64,3 +64,92 @@ def test_die_roll_different_seeds() -> None:
 
     assert rolls1 != rolls2
 
+
+def test_dice_pool_invalid_count() -> None:
+    die = Die(6)
+    with pytest.raises(ValueError, match='Count must be at least 1'):
+        DicePool(die, -1)
+
+    with pytest.raises(ValueError, match='Count must be at least 1'):
+        DicePool(die, 0)
+
+
+def test_dice_pool_roll_length() -> None:
+    rng = RNG(seed=42)
+    die = Die(6)
+    pool = DicePool(die, 3)
+    rolls = pool.roll(rng)
+    assert len(rolls) == 3
+
+
+def test_dice_pool_roll_range() -> None:
+    rng = RNG(seed=42)
+    die = Die(6)
+    pool = DicePool(die, 5)
+    rolls = pool.roll(rng)
+    for result in rolls:
+        assert 1 <= result <= 6
+
+
+def test_dice_pool_total_range() -> None:
+    rng = RNG(seed=42)
+    die = Die(6)
+    pool = DicePool(die, 4)
+    total = pool.total(rng)
+    assert 4 <= total <= 24
+
+
+def test_dice_pool_expected_value() -> None:
+    pool1 = DicePool(Die(6), 3)
+    expected1 = 3 * (6 + 1) / 2
+    assert pool1.expected_value == expected1
+
+    pool2 = DicePool(Die(8), 2)
+    expected2 = 2 * (8 + 1) / 2
+    assert pool2.expected_value == expected2
+
+
+def test_dice_pool_roll_deterministic() -> None:
+    seed = 123
+    rng1 = RNG(seed=seed)
+    rng2 = RNG(seed=seed)
+
+    die = Die(8)
+    pool = DicePool(die, 4)
+    rolls1 = pool.roll(rng1)
+    rolls2 = pool.roll(rng2)
+
+    assert rolls1 == rolls2
+
+
+def test_dice_pool_total_deterministic() -> None:
+    seed = 123
+    rng1 = RNG(seed=seed)
+    rng2 = RNG(seed=seed)
+
+    die = Die(8)
+    pool = DicePool(die, 4)
+    total1 = pool.total(rng1)
+    total2 = pool.total(rng2)
+
+    assert total1 == total2
+
+
+def test_dice_pool_roll_different_seeds() -> None:
+    rng1 = RNG(seed=123)
+    rng2 = RNG(seed=456)
+
+    die = Die(8)
+    pool = DicePool(die, 10)
+    rolls1 = pool.roll(rng1)
+    rolls2 = pool.roll(rng2)
+
+    assert rolls1 != rolls2
+
+
+def test_dice_pool_roll_known_total() -> None:
+    rng = RNG(seed=0)
+    die = Die(6)
+    pool = DicePool(die, 3)
+    total = pool.total(rng)
+    assert total == 9
