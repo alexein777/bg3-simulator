@@ -118,11 +118,12 @@ def test_dice_pool_expected_value() -> None:
 
 
 def test_dice_pool_from_label_valid() -> None:
-    label = '3d6'
-    pool = DicePool.from_label(label)
-    assert pool.die.sides == 6
-    assert pool.count == 3
-    assert pool.label == label
+    labels = ['3d6', '3D6', ' 3d6 ', '  3D6  ']
+    for label in labels:
+        pool = DicePool.from_label(label)
+        assert pool.die.sides == 6
+        assert pool.count == 3
+        assert pool.label == '3d6'
 
 
 def test_dice_pool_from_label_invalid() -> None:
