@@ -65,13 +65,21 @@ def test_die_roll_different_seeds() -> None:
     assert rolls1 != rolls2
 
 
-def test_dice_pool_invalid_count() -> None:
+def test_dice_pool_invalid_non_positive_count() -> None:
     die = Die(6)
     with pytest.raises(ValueError, match='Count must be at least 1'):
         DicePool(die, -1)
 
     with pytest.raises(ValueError, match='Count must be at least 1'):
         DicePool(die, 0)
+
+
+def test_dice_pool_invalid_excessive_count() -> None:
+    die = Die(6)
+    with pytest.raises(
+        ValueError, match='Count must be at most 1000 dice to prevent abuse'
+    ):
+        DicePool(die, 1001)
 
 
 def test_dice_pool_roll_length() -> None:
@@ -110,9 +118,11 @@ def test_dice_pool_expected_value() -> None:
 
 
 def test_dice_pool_from_label_valid() -> None:
-    pool = DicePool.from_label('3d6')
+    label = '3d6'
+    pool = DicePool.from_label(label)
     assert pool.die.sides == 6
     assert pool.count == 3
+    assert pool.label == label
 
 
 def test_dice_pool_from_label_invalid() -> None:

@@ -38,11 +38,28 @@ class DicePool:
     die: Die
     count: int
 
+    _count_cap: ClassVar[int] = 1000
     _label_pattern: ClassVar[str] = re.compile(r'(?P<count>\d+)d(?P<sides>\d+)')
+
+    @property
+    def cap_count(self) -> int:
+        """
+        The maximum count of dice allowed in a pool to prevent abuse.
+        """
+        return self._count_cap
+
+    @property
+    def label(self) -> str:
+        return f'{self.count}d{self.die.sides}'
 
     def __post_init__(self) -> None:
         if self.count < 1:
             raise ValueError('Count must be at least 1')
+
+        if self.count > self._count_cap:
+            raise ValueError(
+                f'Count must be at most {self._count_cap} dice to prevent abuse'
+            )
 
     def roll(self, rng: RNG) -> list[int]:
         return [self.die.roll(rng) for _ in range(self.count)]
