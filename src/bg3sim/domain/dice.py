@@ -38,7 +38,7 @@ class DicePool:
     die: Die
     count: int
 
-    _label_pattern: ClassVar[str] = r'(?P<count>\d+)d(?P<sides>\d+)'
+    _label_pattern: ClassVar[str] = re.compile(r'(?P<count>\d+)d(?P<sides>\d+)')
 
     def __post_init__(self) -> None:
         if self.count < 1:
@@ -68,7 +68,7 @@ class DicePool:
         """
         Create a DicePool from a label like '2d6'.
         """
-        match = re.fullmatch(cls._label_pattern, label)
+        match = cls._label_pattern.fullmatch(label)
         if not match:
             raise ValueError(f'Invalid dice pool label: {label}')
 
