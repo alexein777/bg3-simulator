@@ -2,7 +2,7 @@ import dataclasses
 
 import pytest
 
-from bg3sim.domain.dice import Die, DicePool
+from bg3sim.domain.dice import DicePool, Die
 from bg3sim.engine.rng import RNG
 
 
@@ -107,6 +107,26 @@ def test_dice_pool_expected_value() -> None:
     pool2 = DicePool(Die(8), 2)
     expected2 = 2 * (8 + 1) / 2
     assert pool2.expected_value == expected2
+
+
+def test_dice_pool_from_label_valid() -> None:
+    pool = DicePool.from_label('3d6')
+    assert pool.die.sides == 6
+    assert pool.count == 3
+
+
+def test_dice_pool_from_label_invalid() -> None:
+    with pytest.raises(ValueError, match='Invalid dice pool label: 2d'):
+        DicePool.from_label('2d')
+
+    with pytest.raises(ValueError, match='Invalid dice pool label: d6'):
+        DicePool.from_label('d6')
+
+    with pytest.raises(ValueError, match='Invalid dice pool label: 3x6'):
+        DicePool.from_label('3x6')
+
+    with pytest.raises(ValueError, match='Unsupported die: d7'):
+        DicePool.from_label('2d7')
 
 
 def test_dice_pool_roll_deterministic() -> None:

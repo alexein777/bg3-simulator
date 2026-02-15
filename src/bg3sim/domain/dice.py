@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -7,9 +8,10 @@ from bg3sim.engine.rng import RNG
 @dataclass(frozen=True, slots=True)
 class Die:
     """
-    A die with a specified number of sides. 
+    A die with a specified number of sides.
     Only DND standard dice are supported (d2, d4, d6, d8, d10, d12, d20).
     """
+
     sides: int
 
     ALLOWED_SIDES: ClassVar[list[int]] = {2, 4, 6, 8, 10, 12, 20}
@@ -24,16 +26,19 @@ class Die:
 
     def roll(self, rng: RNG) -> int:
         return rng.randint(1, self.sides)
-    
+
 
 @dataclass(frozen=True, slots=True)
 class DicePool:
     """
-    A pool of dice to be rolled together. 
+    A pool of dice to be rolled together.
     For example, 2d6 means rolling 2 six-sided dice and summing the results.
     """
+
     die: Die
     count: int
+
+    _label_pattern: ClassVar[str] = r'(?P<count>\d+)d(?P<sides>\d+)'
 
     def __post_init__(self) -> None:
         if self.count < 1:
@@ -41,7 +46,7 @@ class DicePool:
 
     def roll(self, rng: RNG) -> list[int]:
         return [self.die.roll(rng) for _ in range(self.count)]
-    
+
     def total(self, rng: RNG) -> int:
         return sum(self.roll(rng))
 
@@ -49,7 +54,7 @@ class DicePool:
         rolls = self.roll(rng)
         total = sum(rolls)
         return rolls, total
-    
+
     @property
     def expected_value(self) -> float:
         """
@@ -57,3 +62,17 @@ class DicePool:
         Formula: count * (sides + 1) / 2
         """
         return self.count * (self.die.sides + 1) / 2
+
+    @classmethod
+    def from_label(cls, label: str) -> 'DicePool':
+        """
+        Create a DicePool from a label like '2d6'.
+        """
+        match = re.fullmatch(cls._label_pattern, label)
+        if not match:
+            raise ValueError(f'Invalid dice pool label: {label}')
+
+        count = int(match.group('count'))
+        sides = int(match.group('sides'))
+        die = Die(sides)
+        return cls(die=die, count=count)
