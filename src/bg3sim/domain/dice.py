@@ -68,7 +68,8 @@ class DicePool:
         """
         Create a DicePool from a label like '2d6'.
         """
-        match = cls._label_pattern.fullmatch(label)
+        normalized_label = label.strip().lower()
+        match = cls._label_pattern.fullmatch(normalized_label)
         if not match:
             raise ValueError(f'Invalid dice pool label: {label}')
 
