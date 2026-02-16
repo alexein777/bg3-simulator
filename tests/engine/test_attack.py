@@ -47,3 +47,23 @@ def test_resolve_attack_hit_deals_damage(mocker, attack_profile) -> None:
     res = resolve_attack(rng, profile=attack_profile, target_ac=100)
     assert res.outcome == HitOutcome.HIT
     assert res.damage >= 3  # Minimum damage is 1 (die) +
+
+
+def test_resolve_attack_crit_deals_damage_more_than_hit(mocker, attack_profile) -> None:
+    seed = 123
+    rng_hit = RNG(seed=seed)
+    rng_crit = RNG(seed=seed)
+
+    mocker.patch(
+        'bg3sim.engine.attack.resolve_attack_roll', return_value=HitOutcome.HIT
+    )
+    hit_result = resolve_attack(rng_hit, profile=attack_profile, target_ac=100)
+
+    mocker.patch(
+        'bg3sim.engine.attack.resolve_attack_roll', return_value=HitOutcome.CRIT
+    )
+    crit_result = resolve_attack(rng_crit, profile=attack_profile, target_ac=100)
+
+    assert hit_result.outcome == HitOutcome.HIT
+    assert crit_result.outcome == HitOutcome.CRIT
+    assert crit_result.damage > hit_result.damage
