@@ -1,0 +1,52 @@
+import pytest
+
+from bg3sim.domain.attacks import AttackProfile
+from bg3sim.domain.d20 import D20TestSpec
+from bg3sim.domain.damages import DamageComponent, DamageProfile
+from bg3sim.domain.dice import DicePool
+from bg3sim.domain.sources import SourceKind, SourceRef
+from bg3sim.domain.turns import TurnPlan
+from bg3sim.domain.types import RollMode
+from bg3sim.engine.rng import RNG
+from bg3sim.engine.simulation import simulate_turns
+
+
+def test_simulate_turns_invalid_n_turns() -> None:
+    rng = RNG(seed=123)
+    plan = TurnPlan(actions=[], bonus_actions=[])
+    with pytest.raises(ValueError, match='n_turns must be positive'):
+        simulate_turns(rng=rng, plan=plan, target_ac=10, n_turns=0)
+
+
+def test_simulate_turns_deterministic() -> None:
+    src = SourceRef(kind=SourceKind.WEAPON, name='Test Sword')
+    dmg = DamageProfile(
+        components=[
+            DamageComponent(
+                source=src,
+                pool=DicePool.from_label('1d6'),
+                flat_bonus=2,
+                damage_type='slashing',
+            )
+        ]
+    )
+
+    attack = AttackProfile(
+        name='swing',
+        attack_bonus=999,  # basically always hit except nat 1; keep AC tiny
+        damage=dmg,
+        spec=D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False),
+        crit_min=20,
+    )
+
+    plan = TurnPlan(actions=[attack, attack], bonus_actions=[attack])
+
+    rng1 = RNG(seed=123)
+    rng2 = RNG(seed=123)
+
+    sim1 = simulate_turns(rng=rng1, plan=plan, target_ac=1, n_turns=200)
+    sim2 = simulate_turns(rng=rng2, plan=plan, target_ac=1, n_turns=200)
+
+    assert sim1.damage_per_turn == sim2.damage_per_turn
+    assert sim1.mean_damage == sim2.mean_damage
+    assert sim1.max_damage == sim2.max_damage

@@ -1,9 +1,12 @@
 from dataclasses import dataclass
+from typing import Sequence
 
 from bg3sim.domain.attacks import AttackProfile, AttackResult
+from bg3sim.domain.turns import TurnPlan, TurnResult
 from bg3sim.domain.types import HitOutcome
 from bg3sim.engine.attack import resolve_attack
 from bg3sim.engine.rng import RNG
+from bg3sim.engine.turn import resolve_turn
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,3 +51,36 @@ def simulate_attacks(
         hit_rate=hit_rate,
         crit_rate=crit_rate,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class TurnsSimResult:
+    turns: Sequence[TurnResult]
+
+    @property
+    def damage_per_turn(self) -> list[int]:
+        return [t.total_damage for t in self.turns]
+
+    @property
+    def mean_damage(self) -> float:
+        dpt = self.damage_per_turn
+        return sum(dpt) / len(dpt) if dpt else 0.0
+
+    @property
+    def max_damage(self) -> int:
+        dpt = self.damage_per_turn
+        return max(dpt) if dpt else 0
+
+
+def simulate_turns(
+    rng: RNG, plan: TurnPlan, target_ac: int, n_turns: int
+) -> TurnsSimResult:
+    if n_turns <= 0:
+        raise ValueError('n_turns must be positive')
+
+    turn_results: list[TurnResult] = []
+    for _ in range(n_turns):
+        turn_res = resolve_turn(rng=rng, plan=plan, target_ac=target_ac)
+        turn_results.append(turn_res)
+
+    return TurnsSimResult(turns=turn_results)
