@@ -21,4 +21,4 @@ def resolve_attack(
         crit_min=profile.crit_min,
     )
     damage = roll_damage(rng, profile=profile.damage, hit_outcome=hit_outcome)
-    return AttackResult(outcome=hit_outcome, damage=damage)
+    return AttackResult(hit_outcome=hit_outcome, damage_result=damage)

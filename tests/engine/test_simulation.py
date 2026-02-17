@@ -2,8 +2,9 @@ import pytest
 
 from bg3sim.domain.attacks import AttackProfile
 from bg3sim.domain.d20 import D20TestSpec
-from bg3sim.domain.damage import DamageComponent, DamageProfile
+from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import DicePool
+from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.types import RollMode
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import AttackSimSummary, simulate_attacks
@@ -13,7 +14,10 @@ from bg3sim.engine.simulation import AttackSimSummary, simulate_attacks
 def attack_profile():
     """Reusable AttackProfile instance for tests."""
     damage_component = DamageComponent(
-        pool=DicePool.from_label('1d6'), flat_bonus=2, damage_type='slashing'
+        pool=DicePool.from_label('1d6'),
+        source=SourceRef(kind=SourceKind.WEAPON, name='Test Sword'),
+        flat_bonus=2,
+        damage_type='slashing',
     )
     damage_profile = DamageProfile(components=[damage_component])
     spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)

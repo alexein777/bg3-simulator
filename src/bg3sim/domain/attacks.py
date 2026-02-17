@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from bg3sim.domain.d20 import D20TestSpec
-from bg3sim.domain.damage import DamageProfile
+from bg3sim.domain.damages import DamageProfile, DamageResult
 from bg3sim.domain.types import HitOutcome
 
 
@@ -32,5 +32,5 @@ class AttackResult:
     The result of an attack roll, including the hit outcome and damage dealt.
     """
 
-    outcome: HitOutcome
-    damage: int
+    hit_outcome: HitOutcome
+    damage_result: DamageResult

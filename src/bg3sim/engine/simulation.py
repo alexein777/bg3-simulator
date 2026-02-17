@@ -30,11 +30,11 @@ def simulate_attacks(
 
     for _ in range(n):
         result = resolve_attack(rng, profile=profile, target_ac=target_ac)
-        total_damage += result.damage
+        total_damage += result.damage_result.total
 
-        if result.outcome in (HitOutcome.HIT, HitOutcome.CRIT):
+        if result.hit_outcome in (HitOutcome.HIT, HitOutcome.CRIT):
             hits += 1
-        if result.outcome == HitOutcome.CRIT:
+        if result.hit_outcome == HitOutcome.CRIT:
             crits += 1
 
     mean_damage = total_damage / n

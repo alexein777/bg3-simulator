@@ -1,0 +1,21 @@
+from dataclasses import dataclass
+from enum import Enum
+from typing import FrozenSet
+
+
+class SourceKind(Enum):
+    WEAPON = 'weapon'
+    SPELL = 'spell'
+    FEAT = 'feat'
+    CLASS_FEATURE = 'class_feature'
+    ITEM = 'item'
+    CONDITION = 'condition'
+    OTHER = 'other'
+
+
+@dataclass(frozen=True, slots=True)
+class SourceRef:
+    kind: SourceKind
+    name: str
+    description: str = ''
+    tags: FrozenSet[str] = frozenset()
