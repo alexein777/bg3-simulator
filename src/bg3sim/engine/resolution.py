@@ -1,7 +1,7 @@
-from bg3sim.engine.rng import RNG
 from bg3sim.domain.d20 import D20TestSpec
-from bg3sim.engine.rolls import roll_d20_test
 from bg3sim.domain.types import HitOutcome
+from bg3sim.engine.rng import RNG
+from bg3sim.engine.rolls import roll_d20_test
 
 
 def resolve_attack_roll(
@@ -16,14 +16,18 @@ def resolve_attack_roll(
     # Nat 1 always misses
     if roll == 1:
         return HitOutcome.MISS
-    
-    # Nat 20 (or crit_min) always hits and is a crit
+
+    # Nat 20 always crits
+    if roll == 20:
+        return HitOutcome.CRIT
+
+    # Check if the attack hits
+    hit = (roll + attack_bonus) >= target_ac
+    if not hit:
+        return HitOutcome.MISS
+
+    # Check if the attack crits
     if roll >= crit_min:
         return HitOutcome.CRIT
-    
-    # Otherwise, compare to target AC
-    if roll + attack_bonus >= target_ac:
-        return HitOutcome.HIT
-    
-    # Total roll is less than target AC, it's a miss
-    return HitOutcome.MISS
+
+    return HitOutcome.HIT
