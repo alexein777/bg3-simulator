@@ -86,16 +86,16 @@ def test_dice_pool_roll_length() -> None:
     rng = RNG(seed=42)
     die = Die(6)
     pool = DicePool(die, 3)
-    rolls = pool.roll(rng)
-    assert len(rolls) == 3
+    roll = pool.roll(rng)
+    assert len(roll.rolls) == 3
 
 
 def test_dice_pool_roll_range() -> None:
     rng = RNG(seed=42)
     die = Die(6)
     pool = DicePool(die, 5)
-    rolls = pool.roll(rng)
-    for result in rolls:
+    roll = pool.roll(rng)
+    for result in roll.rolls:
         assert 1 <= result <= 6
 
 
@@ -103,8 +103,8 @@ def test_dice_pool_total_range() -> None:
     rng = RNG(seed=42)
     die = Die(6)
     pool = DicePool(die, 4)
-    total = pool.total(rng)
-    assert 4 <= total <= 24
+    roll = pool.roll(rng)
+    assert 4 <= roll.total <= 24
 
 
 def test_dice_pool_expected_value() -> None:
@@ -147,10 +147,10 @@ def test_dice_pool_roll_deterministic() -> None:
 
     die = Die(8)
     pool = DicePool(die, 4)
-    rolls1 = pool.roll(rng1)
-    rolls2 = pool.roll(rng2)
+    roll1 = pool.roll(rng1)
+    roll2 = pool.roll(rng2)
 
-    assert rolls1 == rolls2
+    assert roll1.rolls == roll2.rolls
 
 
 def test_dice_pool_total_deterministic() -> None:
@@ -160,10 +160,10 @@ def test_dice_pool_total_deterministic() -> None:
 
     die = Die(8)
     pool = DicePool(die, 4)
-    total1 = pool.total(rng1)
-    total2 = pool.total(rng2)
+    roll1 = pool.roll(rng1)
+    roll2 = pool.roll(rng2)
 
-    assert total1 == total2
+    assert roll1.total == roll2.total
 
 
 def test_dice_pool_roll_different_seeds() -> None:
@@ -172,26 +172,26 @@ def test_dice_pool_roll_different_seeds() -> None:
 
     die = Die(8)
     pool = DicePool(die, 10)
-    rolls1 = pool.roll(rng1)
-    rolls2 = pool.roll(rng2)
+    roll1 = pool.roll(rng1)
+    roll2 = pool.roll(rng2)
 
-    assert rolls1 != rolls2
+    assert roll1.rolls != roll2.rolls
 
 
 def test_dice_pool_roll_known_total() -> None:
     rng = RNG(seed=0)
     die = Die(6)
     pool = DicePool(die, 3)
-    total = pool.total(rng)
-    assert total == 9
+    roll = pool.roll(rng)
+    assert roll.total == 9
 
 
 def test_dice_pool_roll_with_total_consistency() -> None:
     rng = RNG(seed=7)
     pool = DicePool(die=Die(6), count=4)
 
-    rolls, total = pool.roll_with_total(rng)
-    assert total == sum(rolls)
+    roll = pool.roll(rng)
+    assert roll.total == sum(roll.rolls)
 
 
 def test_d6_mean_approx() -> None:
@@ -199,7 +199,7 @@ def test_d6_mean_approx() -> None:
     pool = DicePool(die=Die(6), count=1)
 
     n = 50_000
-    avg = sum(pool.total(rng) for _ in range(n)) / n
+    avg = sum(pool.roll(rng).total for _ in range(n)) / n
 
     # mean of d6 is 3.5; allow small tolerance
     assert abs(avg - 3.5) < 0.05

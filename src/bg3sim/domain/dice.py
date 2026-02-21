@@ -61,16 +61,10 @@ class DicePool:
                 f'Count must be at most {self._count_cap} dice to prevent abuse'
             )
 
-    def roll(self, rng: RNG) -> list[int]:
-        return [self.die.roll(rng) for _ in range(self.count)]
-
-    def total(self, rng: RNG) -> int:
-        return sum(self.roll(rng))
-
-    def roll_with_total(self, rng: RNG) -> tuple[list[int], int]:
-        rolls = self.roll(rng)
+    def roll(self, rng: RNG) -> 'PoolRoll':
+        rolls = [self.die.roll(rng) for _ in range(self.count)]
         total = sum(rolls)
-        return rolls, total
+        return PoolRoll(pool=self, rolls=rolls, total=total)
 
     @property
     def expected_value(self) -> float:
@@ -94,3 +88,14 @@ class DicePool:
         sides = int(match.group('sides'))
         die = Die(sides)
         return cls(die=die, count=count)
+
+
+@dataclass(frozen=True, slots=True)
+class PoolRoll:
+    """
+    The result of rolling a DicePool, including individual rolls and total.
+    """
+
+    pool: DicePool
+    rolls: list[int]
+    total: int
