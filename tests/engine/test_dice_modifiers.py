@@ -34,32 +34,34 @@ def test_reroll_once_if_in_does_reroll() -> None:
     assert modified_roll.rolls[0] != 1  # For this RNG, only the first 1 is rerolled
 
 
-def test_reroll_once_if_in_does_not_reroll() -> None:
-    rng = RNG(seed=42)
+def test_reroll_once_if_in_rerolls_each_matching_die(mocker) -> None:
     die = Die(6)
     pool = DicePool(die, 5)
+    initial = PoolRoll(pool=pool, rolls=(1, 2, 1, 4, 1))
 
-    # Create a roll with no 1s, so nothing should be rerolled
-    initial_roll = PoolRoll(pool=pool, rolls=[2, 3, 4, 5, 6])
-    modifier = RerollOnceIfIn(values=frozenset({1}))
-    modified_roll = modifier.apply(rng, initial_roll)
+    # Force deterministic rerolls: return 6, 5, 1 (note last is allowed)
+    seq = iter([6, 5, 1])
+    mocker.patch('bg3sim.domain.dice.Die.roll', lambda x, y: next(seq))
 
-    # The rolls should be unchanged
-    assert modified_roll.rolls == [2, 3, 4, 5, 6]
+    rng = RNG(seed=0)
+    m = RerollOnceIfIn(values=frozenset({1}))
+    out = m.apply(rng, initial)
+
+    assert out.rolls == [6, 2, 5, 4, 1]
 
 
-def test_roll_each_die_twice_keep_higher() -> None:
-    rng = RNG(seed=42)
+def test_roll_each_die_twice_keep_higher(mocker) -> None:
     die = Die(6)
     pool = DicePool(die, 5)
+    initial = PoolRoll(pool=pool, rolls=(1, 2, 3, 4, 5))
 
-    # Create a roll with known values
-    initial_roll = PoolRoll(pool=pool, rolls=[1, 2, 3, 4, 5])
-    modifier = RollEachDieTwiceKeepHigher()
-    modified_roll = modifier.apply(rng, initial_roll)
+    # Second rolls for each die: [2, 1, 6, 4, 1]
+    seq = iter([2, 1, 6, 4, 1])
+    mocker.patch('bg3sim.domain.dice.Die.roll', lambda x, y: next(seq))
 
-    # Each die should be rolled twice and the higher result kept
-    assert len(modified_roll.rolls) == 5
-    for original, modified in zip(initial_roll.rolls, modified_roll.rolls):
-        # The modified roll should be at least as high as the original
-        assert modified >= original
+    rng = RNG(seed=0)
+    m = RollEachDieTwiceKeepHigher()
+    out = m.apply(rng, initial)
+
+    # max per die: [2, 2, 6, 4, 5]
+    assert out.rolls == [2, 2, 6, 4, 5]
