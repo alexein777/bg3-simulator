@@ -124,12 +124,13 @@ def test_roll_pool_applies_modifiers_in_order(mocker) -> None:
 def test_roll_pool_no_modifiers(mocker) -> None:
     die = Die(6)
     pool = DicePool(die, 3)
-    initial_roll = PoolRoll(pool=pool, rolls=(1, 2, 3))
-
-    mocker.patch('bg3sim.domain.dice.DicePool.roll', return_value=initial_roll)
 
     rng = RNG(seed=0)
-    final_roll = roll_pool(rng, pool)
 
-    # With no modifiers, the final roll should be the same as the initial roll
-    assert final_roll.rolls == (1, 2, 3)
+    # Patch the class method so we can verify it isn't invoked
+    apply_mock = mocker.patch.object(PoolRollModifier, "apply", autospec=True)
+
+    _ = roll_pool(rng, pool)
+
+    # Ensure that PoolRollModifier.apply was never called
+    apply_mock.assert_not_called()
