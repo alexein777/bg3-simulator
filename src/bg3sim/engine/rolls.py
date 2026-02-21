@@ -13,24 +13,21 @@ def roll_d20_test(rng: RNG, spec: D20TestSpec) -> int:
     Roll a d20 test applying advantage/disadvantage and optional Halfling Luck.
     Halfling Luck: if a die shows natural 1, reroll it once (must accept new roll).
     Returns the final face value (1..20).
+    Note: Halfling Luck applies only to the first roll, not the second roll
+    in advantage/disadvantage.
     """
-    num = 2 if spec.mode in (RollMode.ADVANTAGE, RollMode.DISADVANTAGE) else 1
-    rolls: list[int] = []
-
-    for _ in range(num):
-        r = _D20.roll(rng)
-
-        if spec.halfling_luck and r == 1:
-            r = _D20.roll(rng)
-
-        rolls.append(r)
+    first_roll = _D20.roll(rng)
+    if spec.halfling_luck and first_roll == 1:
+        first_roll = _D20.roll(rng)
 
     if spec.mode == RollMode.ADVANTAGE:
-        return max(rolls)
-    if spec.mode == RollMode.DISADVANTAGE:
-        return min(rolls)
-
-    return rolls[0]
+        second_roll = _D20.roll(rng)
+        return max(first_roll, second_roll)
+    elif spec.mode == RollMode.DISADVANTAGE:
+        second_roll = _D20.roll(rng)
+        return min(first_roll, second_roll)
+    else:
+        return first_roll
 
 
 def roll_pool(
