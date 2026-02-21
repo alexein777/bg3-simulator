@@ -3,6 +3,7 @@ import pytest
 from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import AppliedPoolModifier, DicePool, Die, PoolRollModifier
 from bg3sim.domain.sources import SourceKind, SourceRef
+from bg3sim.domain.types import DamageType
 
 
 def test_damage_component_dice_modifiers_derived_from_applied_modifiers(mocker) -> None:
@@ -42,4 +43,6 @@ def test_damage_profile_defaults() -> None:
     component = DamageComponent(pool=pool, source=source)
 
     assert component.flat_bonus == 0
-    assert component.damage_type == 'untyped'
+    assert component.damage_type == DamageType.UNTYPED
+    assert component.applied_modifiers == ()
+    assert component.dice_modifiers == ()

@@ -11,3 +11,20 @@ class HitOutcome(Enum):
     HIT = 'hit'
     CRIT = 'crit'
     MISS = 'miss'
+
+
+class DamageType(Enum):
+    UNTYPED = 'untyped'
+    SLASHING = 'slashing'
+    PIERCING = 'piercing'
+    BLUDGEONING = 'bludgeoning'
+    FIRE = 'fire'
+    COLD = 'cold'
+    LIGHTNING = 'lightning'
+    THUNDER = 'thunder'
+    POISON = 'poison'
+    ACID = 'acid'
+    FORCE = 'force'
+    NECROTIC = 'necrotic'
+    RADIANT = 'radiant'
+    PSYCHIC = 'psychic'

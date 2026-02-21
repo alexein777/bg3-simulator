@@ -3,6 +3,7 @@ from typing import Sequence
 
 from bg3sim.domain.dice import AppliedPoolModifier, DicePool, PoolRollModifier
 from bg3sim.domain.sources import SourceRef
+from bg3sim.domain.types import DamageType
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,7 +15,7 @@ class DamageComponent:
     pool: DicePool
     source: SourceRef
     flat_bonus: int = 0
-    damage_type: str = 'untyped'  # TODO: Add Enum later
+    damage_type: DamageType = DamageType.UNTYPED
     applied_modifiers: Sequence[AppliedPoolModifier] = ()
 
     _dice_modifiers: Sequence[PoolRollModifier] = ()
