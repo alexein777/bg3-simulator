@@ -47,7 +47,7 @@ def test_reroll_once_if_in_rerolls_each_matching_die(mocker) -> None:
     m = RerollOnceIfIn(values=frozenset({1}))
     out = m.apply(rng, initial)
 
-    assert out.rolls == [6, 2, 5, 4, 1]
+    assert out.rolls == (6, 2, 5, 4, 1)
 
 
 def test_roll_each_die_twice_keep_higher(mocker) -> None:
@@ -64,4 +64,4 @@ def test_roll_each_die_twice_keep_higher(mocker) -> None:
     out = m.apply(rng, initial)
 
     # max per die: [2, 2, 6, 4, 5]
-    assert out.rolls == [2, 2, 6, 4, 5]
+    assert out.rolls == (2, 2, 6, 4, 5)

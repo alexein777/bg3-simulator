@@ -62,7 +62,7 @@ class DicePool:
             )
 
     def roll(self, rng: RNG) -> 'PoolRoll':
-        rolls = [self.die.roll(rng) for _ in range(self.count)]
+        rolls = tuple([self.die.roll(rng) for _ in range(self.count)])
         return PoolRoll(pool=self, rolls=rolls)
 
     @property

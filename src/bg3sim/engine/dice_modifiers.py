@@ -41,6 +41,7 @@ class RerollOnceIfIn(PoolRollModifier):
             else:
                 modified_rolls.append(die_roll)
 
+        modified_rolls = tuple(modified_rolls)
         return PoolRoll(pool=roll.pool, rolls=modified_rolls)
 
 
@@ -59,4 +60,5 @@ class RollEachDieTwiceKeepHigher(PoolRollModifier):
             higher_roll = max(first_roll, second_roll)
             modified_rolls.append(higher_roll)
 
+        modified_rolls = tuple(modified_rolls)
         return PoolRoll(pool=roll.pool, rolls=modified_rolls)
