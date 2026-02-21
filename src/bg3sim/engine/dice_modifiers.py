@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import ClassVar, Iterable
 
 from bg3sim.domain.dice import PoolRoll, PoolRollModifier
 from bg3sim.engine.rng import RNG
@@ -19,18 +19,19 @@ class RerollOnceIfIn(PoolRollModifier):
     _max_value: ClassVar[int] = 20
 
     def __post_init__(self) -> None:
+        # be permissive in what we accept
         if not isinstance(self.values, frozenset):
-            raise ValueError('values must be a frozenset of integers')
+            if isinstance(self.values, Iterable):
+                object.__setattr__(self, 'values', frozenset(self.values))
+            else:
+                raise TypeError('values must be an iterable of ints')
 
         if not self.values:
             raise ValueError('values set cannot be empty')
 
-        for value in self.values:
-            if not (self._min_value <= value <= self._max_value):
-                raise ValueError(
-                    f'Invalid die value in values set: {value}.'
-                    f' Must be between {self._min_value} and {self._max_value}.'
-                )
+        for v in self.values:
+            if not (self._min_value <= v <= self._max_value):
+                raise ValueError(f'Invalid die value in values set: {v}…')
 
     def apply(self, rng: RNG, roll: PoolRoll) -> PoolRoll:
         modified_rolls = []
