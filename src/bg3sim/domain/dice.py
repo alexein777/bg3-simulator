@@ -63,8 +63,7 @@ class DicePool:
 
     def roll(self, rng: RNG) -> 'PoolRoll':
         rolls = [self.die.roll(rng) for _ in range(self.count)]
-        total = sum(rolls)
-        return PoolRoll(pool=self, rolls=rolls, total=total)
+        return PoolRoll(pool=self, rolls=rolls)
 
     @property
     def expected_value(self) -> float:
@@ -118,3 +117,15 @@ class PoolRoll:
         sides = self.pool.die.sides
         if any(r < 1 or r > sides for r in self.rolls):
             raise ValueError('roll out of bounds for die sides')
+
+
+class PoolRollModifier(Protocol):
+    """
+    Protocol for objects that can modify a PoolRoll, such as buffs or debuffs.
+    """
+
+    def apply(self, rng: RNG, roll: PoolRoll) -> PoolRoll:
+        """
+        Apply the modifier to the given PoolRoll, returning a new modified PoolRoll.
+        """
+        ...
