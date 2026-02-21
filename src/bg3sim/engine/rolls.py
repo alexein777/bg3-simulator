@@ -34,7 +34,9 @@ def roll_d20_test(rng: RNG, spec: D20TestSpec) -> int:
 
 
 def roll_pool(
-    rng: RNG, pool: DicePool, modifiers: Sequence[PoolRollModifier] = ()
+    rng: RNG,
+    pool: DicePool,
+    modifiers: Sequence[PoolRollModifier] = (),
 ) -> PoolRoll:
     """
     Roll a dice pool and apply any modifiers in order.

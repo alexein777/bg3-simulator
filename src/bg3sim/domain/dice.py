@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 from typing import ClassVar, Protocol, Sequence
 
+from bg3sim.domain.sources import SourceRef
 from bg3sim.engine.rng import RNG
 
 
@@ -129,3 +130,9 @@ class PoolRollModifier(Protocol):
         Apply the modifier to the given PoolRoll, returning a new modified PoolRoll.
         """
         ...
+
+
+@dataclass(frozen=True, slots=True)
+class AppliedPoolModifier:
+    source: SourceRef
+    modifier: PoolRollModifier

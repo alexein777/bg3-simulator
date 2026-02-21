@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Sequence
 
-from bg3sim.domain.dice import DicePool, PoolRollModifier
+from bg3sim.domain.dice import AppliedPoolModifier, DicePool, PoolRollModifier
 from bg3sim.domain.sources import SourceRef
 
 
@@ -15,7 +15,20 @@ class DamageComponent:
     source: SourceRef
     flat_bonus: int = 0
     damage_type: str = 'untyped'  # TODO: Add Enum later
-    dice_modifiers: Sequence[PoolRollModifier] = ()
+    applied_modifiers: Sequence[AppliedPoolModifier] = ()
+
+    _dice_modifiers: Sequence[PoolRollModifier] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            '_dice_modifiers',
+            tuple(m.modifier for m in self.applied_modifiers),
+        )
+
+    @property
+    def dice_modifiers(self) -> Sequence[PoolRollModifier]:
+        return self._dice_modifiers
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,4 +55,6 @@ class DamageContribution:
 @dataclass(frozen=True, slots=True)
 class DamageResult:
     total: int
+    contributions: Sequence[DamageContribution]
+    contributions: Sequence[DamageContribution]
     contributions: Sequence[DamageContribution]
