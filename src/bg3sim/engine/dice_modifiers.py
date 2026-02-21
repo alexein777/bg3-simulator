@@ -19,12 +19,11 @@ class RerollOnceIfIn(PoolRollModifier):
     _max_value: ClassVar[int] = 20
 
     def __post_init__(self) -> None:
-        # be permissive in what we accept
+        if not isinstance(self.values, Iterable):
+            raise TypeError('values must be an iterable of ints')
+
         if not isinstance(self.values, frozenset):
-            if isinstance(self.values, Iterable):
-                object.__setattr__(self, 'values', frozenset(self.values))
-            else:
-                raise TypeError('values must be an iterable of ints')
+            object.__setattr__(self, 'values', frozenset(self.values))
 
         if not self.values:
             raise ValueError('values set cannot be empty')
@@ -42,7 +41,6 @@ class RerollOnceIfIn(PoolRollModifier):
             else:
                 modified_rolls.append(die_roll)
 
-        modified_rolls = tuple(modified_rolls)
         return PoolRoll(pool=roll.pool, rolls=modified_rolls)
 
 
@@ -61,5 +59,4 @@ class RollEachDieTwiceKeepHigher(PoolRollModifier):
             higher_roll = max(first_roll, second_roll)
             modified_rolls.append(higher_roll)
 
-        modified_rolls = tuple(modified_rolls)
         return PoolRoll(pool=roll.pool, rolls=modified_rolls)

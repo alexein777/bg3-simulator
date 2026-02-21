@@ -215,6 +215,22 @@ def test_pool_roll_invalid_number_of_rolls() -> None:
         PoolRoll(pool=pool, rolls=[1, 2, 3])
 
 
+def test_pool_roll_input_is_normalized_and_immutable() -> None:
+    pool = DicePool(die=Die(6), count=3)
+    source = [2, 3, 4]
+    pr = PoolRoll(pool=pool, rolls=source)
+
+    # internal representation should be a tuple and not alias the original list
+    assert isinstance(pr.rolls, tuple)
+    assert pr.rolls == (2, 3, 4)
+    source[0] = 6
+    assert pr.rolls == (2, 3, 4)
+
+    # should be frozen dataclass: attempts to assign must raise
+    with pytest.raises(Exception):
+        pr.rolls = (1, 1, 1)
+
+
 def test_pool_roll_rolls_out_of_bounds() -> None:
     pool = DicePool(die=Die(6), count=2)
 

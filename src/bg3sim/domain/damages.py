@@ -57,5 +57,3 @@ class DamageContribution:
 class DamageResult:
     total: int
     contributions: Sequence[DamageContribution]
-    contributions: Sequence[DamageContribution]
-    contributions: Sequence[DamageContribution]

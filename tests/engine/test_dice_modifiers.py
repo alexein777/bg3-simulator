@@ -6,8 +6,10 @@ from bg3sim.engine.rng import RNG
 
 
 def test_reroll_once_if_in_invalid_values() -> None:
-    with pytest.raises(ValueError, match='values must be a frozenset of integers'):
-        RerollOnceIfIn(values=[1, 2, 3])  # type: ignore
+    # any iterable is allowed; it will be converted internally
+    modifier = RerollOnceIfIn(values=[1, 2, 3])  # type: ignore
+    assert isinstance(modifier.values, frozenset)
+    assert modifier.values == frozenset({1, 2, 3})
 
     with pytest.raises(ValueError, match='values set cannot be empty'):
         RerollOnceIfIn(values=frozenset())

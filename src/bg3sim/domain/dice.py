@@ -94,16 +94,24 @@ class DicePool:
 class PoolRoll:
     """
     The result of rolling a DicePool, including individual rolls and total.
+
+    ``rolls`` is stored internally as a ``tuple`` for immutability and fast
+    membership/iteration.  Callers may pass any sequence or iterable of ints;
+    it will be coerced automatically.
     """
 
     pool: DicePool
-    rolls: Sequence[int]
+    rolls: tuple[int]  # callers may supply any sequence; converted in __post_init__
 
     @property
     def total(self) -> int:
         return sum(self.rolls)
 
     def __post_init__(self) -> None:
+        # normalize input to a tuple so downstream code can rely on immutability
+        if not isinstance(self.rolls, tuple):
+            object.__setattr__(self, 'rolls', tuple(self.rolls))
+
         if len(self.rolls) != self.pool.count:
             raise ValueError(
                 f'Number of rolls ({len(self.rolls)}) does not match pool count '
