@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from enum import Enum
-from typing import FrozenSet
+from typing import FrozenSet, Iterable
 
 
 class SourceKind(Enum):
@@ -19,3 +19,10 @@ class SourceRef:
     name: str
     description: str = ''
     tags: FrozenSet[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.tags, Iterable):
+            raise TypeError('tags must be an iterable of strings')
+
+        if not isinstance(self.tags, frozenset):
+            object.__setattr__(self, 'tags', frozenset(self.tags))
