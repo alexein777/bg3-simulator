@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import ClassVar, Protocol, Sequence
 
 from bg3sim.engine.rng import RNG
 
@@ -97,5 +97,24 @@ class PoolRoll:
     """
 
     pool: DicePool
-    rolls: list[int]
-    total: int
+    rolls: Sequence[int]
+
+    @property
+    def total(self) -> int:
+        return sum(self.rolls)
+
+    def __post_init__(self) -> None:
+        if len(self.rolls) != self.pool.count:
+            raise ValueError(
+                f'Number of rolls ({len(self.rolls)}) does not match pool count '
+                f'({self.pool.count})'
+            )
+
+        if self.total != sum(self.rolls):
+            raise ValueError(
+                f'Total ({self.total}) does not match sum of rolls ({sum(self.rolls)})'
+            )
+
+        sides = self.pool.die.sides
+        if any(r < 1 or r > sides for r in self.rolls):
+            raise ValueError('roll out of bounds for die sides')

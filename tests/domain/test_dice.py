@@ -2,7 +2,7 @@ import dataclasses
 
 import pytest
 
-from bg3sim.domain.dice import DicePool, Die
+from bg3sim.domain.dice import DicePool, Die, PoolRoll
 from bg3sim.engine.rng import RNG
 
 
@@ -203,3 +203,32 @@ def test_d6_mean_approx() -> None:
 
     # mean of d6 is 3.5; allow small tolerance
     assert abs(avg - 3.5) < 0.05
+
+
+def test_pool_roll_immutable() -> None:
+    rng = RNG(seed=0)
+    pool = DicePool(die=Die(6), count=2)
+    roll = pool.roll(rng)
+
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        roll.rolls[0] = 5
+
+
+def test_pool_roll_invalid_number_of_rolls() -> None:
+    pool = DicePool(die=Die(6), count=2)
+
+    with pytest.raises(ValueError):
+        PoolRoll(pool=pool, rolls=[1], total=1)
+
+    with pytest.raises(ValueError):
+        PoolRoll(pool=pool, rolls=[1, 2, 3], total=6)
+
+
+def test_pool_roll_rolls_out_of_bounds() -> None:
+    pool = DicePool(die=Die(6), count=2)
+
+    with pytest.raises(ValueError):
+        PoolRoll(pool=pool, rolls=[0, 3], total=3)
+
+    with pytest.raises(ValueError):
+        PoolRoll(pool=pool, rolls=[1, 7], total=8)
