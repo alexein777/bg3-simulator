@@ -1,6 +1,7 @@
 from bg3sim.domain.damages import DamageContribution, DamageProfile, DamageResult
 from bg3sim.domain.types import HitOutcome
 from bg3sim.engine.rng import RNG
+from bg3sim.engine.rolls import roll_pool
 
 
 def roll_damage(
@@ -25,11 +26,15 @@ def roll_damage(
     contributions = []
     for component in profile.components:
         # Roll once for the component; for crits we roll again and add both.
-        first_roll = component.pool.roll(rng)
+        first_roll = roll_pool(
+            rng, pool=component.pool, modifiers=component.dice_modifiers
+        )
         amount = first_roll.total
 
         if hit_outcome == HitOutcome.CRIT:
-            second_roll = component.pool.roll(rng)
+            second_roll = roll_pool(
+                rng, pool=component.pool, modifiers=component.dice_modifiers
+            )
             amount += second_roll.total
 
         # Add flat bonus once per component
