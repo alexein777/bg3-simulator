@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Sequence
 
-from bg3sim.domain.dice import DicePool
+from bg3sim.domain.dice import DicePool, PoolRollModifier
 from bg3sim.domain.sources import SourceRef
 
 
@@ -15,6 +15,7 @@ class DamageComponent:
     source: SourceRef
     flat_bonus: int = 0
     damage_type: str = 'untyped'  # TODO: Add Enum later
+    dice_modifiers: Sequence[PoolRollModifier] = ()
 
 
 @dataclass(frozen=True, slots=True)
