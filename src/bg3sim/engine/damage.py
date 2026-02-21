@@ -27,16 +27,14 @@ def roll_damage(
         # Roll once for the component; for crits we roll again and add both.
         first_roll = component.pool.total(rng)
         amount = first_roll
-        total += first_roll
 
         if hit_outcome == HitOutcome.CRIT:
             second_roll = component.pool.total(rng)
             amount += second_roll
-            total += second_roll
 
         # Add flat bonus once per component
         amount += component.flat_bonus
-        total += component.flat_bonus
+        total += amount
 
         contributions.append(
             DamageContribution(
