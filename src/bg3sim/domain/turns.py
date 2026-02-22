@@ -31,4 +31,4 @@ class TurnResult:
 
     @property
     def total_damage(self) -> int:
-        return sum(a.damage_result.total for a in self.attacks)
+        return sum(a.total_damage for a in self.attacks)
