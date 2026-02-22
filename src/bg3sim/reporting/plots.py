@@ -122,8 +122,9 @@ def plot_damage_histogram(
     *,
     bins: int = 30,
     label: Optional[str] = None,
+    color: Optional[str] = None,
 ) -> None:
-    ax.hist(damage_per_turn, bins=bins, label=label)
+    ax.hist(damage_per_turn, bins=bins, label=label, color=color)
     ax.set_xlabel('Damage')
     ax.set_ylabel('Frequency')
 
