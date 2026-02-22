@@ -1,8 +1,36 @@
 from dataclasses import dataclass
+from typing import Sequence
 
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageProfile, DamageResult
+from bg3sim.domain.dice import DicePool
+from bg3sim.domain.sources import SourceRef
 from bg3sim.domain.types import HitOutcome
+
+
+@dataclass(frozen=True, slots=True)
+class AttackBonusComponent:
+    source: SourceRef
+    flat: int = 0
+    pool: DicePool | None = None  # e.g. 1d4 Bless
+
+    def __post_init__(self) -> None:
+        if self.pool is None and self.flat == 0:
+            raise ValueError('AttackBonusComponent must have dice or flat bonus')
+
+
+@dataclass(frozen=True, slots=True)
+class AttackBonus:
+    components: Sequence[AttackBonusComponent]
+
+    def __post_init__(self) -> None:
+        if len(self.components) == 0:
+            raise ValueError('AttackBonus must have at least one component')
+
+    @classmethod
+    def flat(cls, value: int, source: SourceRef) -> 'AttackBonus':
+        component = AttackBonusComponent(source=source, flat=value)
+        return cls(components=(component,))
 
 
 @dataclass(frozen=True, slots=True)
