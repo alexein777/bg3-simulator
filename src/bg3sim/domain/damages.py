@@ -12,8 +12,8 @@ class DamageComponent:
     A single component of damage, e.g. "2d6 fire damage" or "3 slashing damage".
     """
 
-    pool: DicePool
     source: SourceRef
+    pool: DicePool | None = None
     flat_bonus: int = 0
     damage_type: DamageType = DamageType.UNTYPED
     applied_modifiers: Sequence[AppliedPoolModifier] = ()
@@ -21,11 +21,24 @@ class DamageComponent:
     _dice_modifiers: Sequence[PoolRollModifier] = ()
 
     def __post_init__(self) -> None:
+        if self.pool is None and self.flat_bonus <= 0:
+            raise ValueError(
+                'DamageComponent must have either a dice pool or a flat bonus > 0'
+            )
+
         object.__setattr__(
             self,
             '_dice_modifiers',
             tuple(m.modifier for m in self.applied_modifiers),
         )
+
+    @property
+    def has_pool(self) -> bool:
+        return self.pool is not None
+
+    @property
+    def has_flat_bonus(self) -> bool:
+        return self.flat_bonus > 0
 
     @property
     def dice_modifiers(self) -> Sequence[PoolRollModifier]:

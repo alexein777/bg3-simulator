@@ -6,6 +6,35 @@ from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.types import DamageType
 
 
+def test_damage_component_requires_pool_or_flat_bonus() -> None:
+    source = SourceRef(kind=SourceKind.WEAPON, name='Test Sword')
+
+    with pytest.raises(
+        ValueError,
+        match='DamageComponent must have either a dice pool or a flat bonus',
+    ):
+        DamageComponent(source=source)
+
+
+def test_damage_component_allows_pool_only() -> None:
+    pool = DicePool(die=Die(6), count=2)
+    source = SourceRef(kind=SourceKind.WEAPON, name='Test Sword')
+
+    component = DamageComponent(pool=pool, source=source)
+
+    assert component.pool == pool
+    assert component.flat_bonus == 0
+
+
+def test_damage_component_allows_flat_bonus_only() -> None:
+    source = SourceRef(kind=SourceKind.WEAPON, name='Test Sword')
+
+    component = DamageComponent(flat_bonus=5, source=source)
+
+    assert component.pool is None
+    assert component.flat_bonus == 5
+
+
 def test_damage_component_dice_modifiers_derived_from_applied_modifiers(mocker) -> None:
     pool = DicePool(die=Die(6), count=2)
     source = SourceRef(kind=SourceKind.WEAPON, name='Test Sword')
