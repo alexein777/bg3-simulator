@@ -11,18 +11,18 @@ from bg3sim.domain.types import HitOutcome
 @dataclass(frozen=True, slots=True)
 class AttackBonusComponent:
     source: SourceRef
-    flat: int | None = (
-        None  # We differentiate between "0 flat bonus" and "no flat bonus"
-    )
-    pool: DicePool | None = None  # e.g. 1d4 Bless
+    flat: int = 0
+    pool: DicePool | None = None
 
     def __post_init__(self) -> None:
-        if self.pool is None and self.flat is None:
-            raise ValueError('AttackBonusComponent must have dice or flat bonus')
+        if self.pool is None and self.flat == 0:
+            raise ValueError(
+                'AttackBonusComponent must have dice or non-zero flat bonus'
+            )
 
     @property
     def has_flat(self) -> bool:
-        return self.flat is not None
+        return self.flat != 0
 
     @property
     def has_pool(self) -> bool:

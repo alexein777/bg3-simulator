@@ -5,12 +5,19 @@ from bg3sim.domain.dice import DicePool
 from bg3sim.domain.sources import SourceKind, SourceRef
 
 
-def test_attack_profile_crit_min_validation() -> None:
+@pytest.fixture
+def attack_bonus() -> AttackBonus:
+    src = SourceRef(kind=SourceKind.OTHER, name='Test Source')
+    component = AttackBonusComponent(source=src, flat=2)
+    return AttackBonus(components=(component,))
+
+
+def test_attack_profile_crit_min_validation(attack_bonus) -> None:
     pool = DicePool.from_label('1d6')
     with pytest.raises(ValueError, match='crit_min must be in \\[1, 20\\]'):
         AttackProfile(
             name='Invalid Crit Min',
-            attack_bonus=5,
+            attack_bonus=attack_bonus,
             damage=pool,
             crit_min=0,  # Invalid crit_min
         )
@@ -18,7 +25,7 @@ def test_attack_profile_crit_min_validation() -> None:
     with pytest.raises(ValueError, match='crit_min must be in \\[1, 20\\]'):
         AttackProfile(
             name='Invalid Crit Min',
-            attack_bonus=5,
+            attack_bonus=attack_bonus,
             damage=pool,
             crit_min=21,  # Invalid crit_min
         )
@@ -26,7 +33,7 @@ def test_attack_profile_crit_min_validation() -> None:
 
 def test_attack_bonus_component_validation() -> None:
     with pytest.raises(
-        ValueError, match='AttackBonusComponent must have dice or flat bonus'
+        ValueError, match='AttackBonusComponent must have dice or non-zero flat bonus'
     ):
         src = SourceRef(kind=SourceKind.OTHER, name='Test Source')
         AttackBonusComponent(source=src)  # No flat or pool
@@ -41,7 +48,7 @@ def test_attack_bonus_component_validation() -> None:
     src_pool = SourceRef(kind=SourceKind.OTHER, name='Dice Bonus')
     pool = DicePool.from_label('1d4')
     component_pool = AttackBonusComponent(source=src_pool, pool=pool)
-    assert component_pool.flat is None
+    assert component_pool.flat == 0
     assert component_pool.pool == pool
 
 
@@ -78,5 +85,5 @@ def test_attack_bonus_pool_constructor() -> None:
 
     assert len(bonus.components) == 1
     assert component.source == src
-    assert component.flat is None
+    assert component.flat == 0
     assert component.pool == pool

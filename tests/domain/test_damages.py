@@ -11,7 +11,7 @@ def test_damage_component_requires_pool_or_flat_bonus() -> None:
 
     with pytest.raises(
         ValueError,
-        match='DamageComponent must have either a dice pool or a flat bonus',
+        match='DamageComponent must have either a dice pool or a positive flat bonus',
     ):
         DamageComponent(source=source)
 

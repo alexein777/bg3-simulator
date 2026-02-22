@@ -82,8 +82,9 @@ def test_resolve_attack_roll_total_equals_ac_is_hit(mocker):
     roll = 2  # Fix the natural roll to 2 for deterministic testing
 
     for ac in range(2, 31):
+        flat_bonus = 1 if ac - roll == 0 else ac - roll
         attack_bonus = AttackBonus.flat(
-            ac - roll, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
+            flat_bonus, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
         )  # Set bonus so that total roll equals AC
         mocker.patch('bg3sim.engine.resolution.roll_d20_test', return_value=roll)
         res = resolve_attack_roll(
@@ -98,8 +99,9 @@ def test_resolve_attack_roll_total_less_than_ac_is_miss(mocker):
     roll = 2  # Fix the natural roll to 2 for deterministic testing
 
     for ac in range(2, 31):
+        flat_bonus = -1 if ac - roll - 1 == 0 else ac - roll - 1
         attack_bonus = AttackBonus.flat(
-            ac - roll - 1, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
+            flat_bonus, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
         )  # Set bonus so that total roll is 1 less than AC
         mocker.patch('bg3sim.engine.resolution.roll_d20_test', return_value=roll)
         res = resolve_attack_roll(

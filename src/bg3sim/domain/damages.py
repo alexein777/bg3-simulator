@@ -13,8 +13,8 @@ class DamageComponent:
     """
 
     source: SourceRef
-    pool: DicePool | None = None
     flat_bonus: int = 0
+    pool: DicePool | None = None
     damage_type: DamageType = DamageType.UNTYPED
     applied_modifiers: Sequence[AppliedPoolModifier] = ()
 
@@ -23,7 +23,7 @@ class DamageComponent:
     def __post_init__(self) -> None:
         if self.pool is None and self.flat_bonus <= 0:
             raise ValueError(
-                'DamageComponent must have either a dice pool or a flat bonus > 0'
+                'DamageComponent must have either a dice pool or a positive flat bonus'
             )
 
         object.__setattr__(
