@@ -41,7 +41,7 @@ def test_attack_bonus_component_validation() -> None:
     src_pool = SourceRef(kind=SourceKind.OTHER, name='Dice Bonus')
     pool = DicePool.from_label('1d4')
     component_pool = AttackBonusComponent(source=src_pool, pool=pool)
-    assert component_pool.flat == 0
+    assert component_pool.flat is None
     assert component_pool.pool == pool
 
 
@@ -68,3 +68,15 @@ def test_attack_bonus_flat_constructor() -> None:
     assert component.source == src
     assert component.flat == 4
     assert component.pool is None
+
+
+def test_attack_bonus_pool_constructor() -> None:
+    src = SourceRef(kind=SourceKind.OTHER, name='Pool Bonus Source')
+    pool = DicePool.from_label('1d6')
+    bonus = AttackBonus.pool(pool=pool, source=src)
+    component = bonus.components[0]
+
+    assert len(bonus.components) == 1
+    assert component.source == src
+    assert component.flat is None
+    assert component.pool == pool

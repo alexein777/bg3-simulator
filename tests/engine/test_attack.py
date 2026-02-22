@@ -1,6 +1,6 @@
 import pytest
 
-from bg3sim.domain.attacks import AttackProfile
+from bg3sim.domain.attacks import AttackBonus, AttackProfile, AttackRollResult
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import DicePool
@@ -20,10 +20,13 @@ def attack_profile():
         damage_type='slashing',
     )
     damage_profile = DamageProfile(components=[damage_component])
+    attack_bonus = AttackBonus.flat(
+        7, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
+    )
 
     return AttackProfile(
         name='test_attack',
-        attack_bonus=7,
+        attack_bonus=attack_bonus,
         damage=damage_profile,
         spec=D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False),
         crit_min=20,
@@ -31,8 +34,13 @@ def attack_profile():
 
 
 def test_resolve_attack_miss_deals_zero_damage(mocker, attack_profile) -> None:
+    attack_roll_miss = AttackRollResult(
+        natural_roll=1,  # Nat 1 for auto-miss
+        bonus_result=attack_profile.attack_bonus,
+        hit_outcome=HitOutcome.MISS,
+    )
     mocker.patch(
-        'bg3sim.engine.attack.resolve_attack_roll', return_value=HitOutcome.MISS
+        'bg3sim.engine.attack.resolve_attack_roll', return_value=attack_roll_miss
     )
 
     rng = RNG(seed=123)
@@ -43,8 +51,13 @@ def test_resolve_attack_miss_deals_zero_damage(mocker, attack_profile) -> None:
 
 
 def test_resolve_attack_hit_deals_damage(mocker, attack_profile) -> None:
+    attack_roll_hit = AttackRollResult(
+        natural_roll=10,  # Arbitrary roll that would hit with the given bonus
+        bonus_result=attack_profile.attack_bonus,
+        hit_outcome=HitOutcome.HIT,
+    )
     mocker.patch(
-        'bg3sim.engine.attack.resolve_attack_roll', return_value=HitOutcome.HIT
+        'bg3sim.engine.attack.resolve_attack_roll', return_value=attack_roll_hit
     )
 
     rng = RNG(seed=123)
@@ -58,13 +71,23 @@ def test_resolve_attack_crit_deals_damage_more_than_hit(mocker, attack_profile) 
     rng_hit = RNG(seed=seed)
     rng_crit = RNG(seed=seed)
 
+    attack_roll_hit = AttackRollResult(
+        natural_roll=10,  # Arbitrary roll that would hit with the given bonus
+        bonus_result=attack_profile.attack_bonus,
+        hit_outcome=HitOutcome.HIT,
+    )
     mocker.patch(
-        'bg3sim.engine.attack.resolve_attack_roll', return_value=HitOutcome.HIT
+        'bg3sim.engine.attack.resolve_attack_roll', return_value=attack_roll_hit
     )
     hit_result = resolve_attack(rng_hit, profile=attack_profile, target_ac=100)
 
+    attack_roll_crit = AttackRollResult(
+        natural_roll=20,  # Critical hit roll
+        bonus_result=attack_profile.attack_bonus,
+        hit_outcome=HitOutcome.CRIT,
+    )
     mocker.patch(
-        'bg3sim.engine.attack.resolve_attack_roll', return_value=HitOutcome.CRIT
+        'bg3sim.engine.attack.resolve_attack_roll', return_value=attack_roll_crit
     )
     crit_result = resolve_attack(rng_crit, profile=attack_profile, target_ac=100)
 

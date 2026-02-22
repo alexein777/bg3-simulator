@@ -13,12 +13,17 @@ def resolve_attack(
     Resolve an attack against a target with the given AC,
     returning the hit outcome and damage dealt.
     """
-    hit_outcome = resolve_attack_roll(
+    attack_roll_result = resolve_attack_roll(
         rng=rng,
         spec=profile.spec,
         attack_bonus=profile.attack_bonus,
         target_ac=target_ac,
         crit_min=profile.crit_min,
     )
-    damage = roll_damage(rng, profile=profile.damage, hit_outcome=hit_outcome)
-    return AttackResult(hit_outcome=hit_outcome, damage_result=damage)
+    damage_result = roll_damage(
+        rng, profile=profile.damage, hit_outcome=attack_roll_result.hit_outcome
+    )
+    return AttackResult(
+        attack_roll_result=attack_roll_result,
+        damage_result=damage_result,
+    )

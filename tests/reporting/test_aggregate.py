@@ -1,10 +1,10 @@
 import pytest
 
-from bg3sim.domain.attacks import AttackResult
+from bg3sim.domain.attacks import AttackBonusRollResult, AttackResult, AttackRollResult
 from bg3sim.domain.damages import DamageContribution, DamageResult
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import TurnResult
-from bg3sim.domain.types import HitOutcome
+from bg3sim.domain.types import DamageType, HitOutcome
 from bg3sim.engine.simulation import TurnsSimResult
 from bg3sim.reporting.aggregate import (
     max_single_turn_damage_by_source,
@@ -13,10 +13,17 @@ from bg3sim.reporting.aggregate import (
 )
 
 
-def _make_attack(source: SourceRef, amount: int, damage_type: str) -> AttackResult:
+def _make_attack(
+    source: SourceRef, amount: int, damage_type: DamageType
+) -> AttackResult:
     contrib = DamageContribution(source=source, damage_type=damage_type, amount=amount)
     dmg = DamageResult(total=amount, contributions=[contrib])
-    return AttackResult(hit_outcome=HitOutcome.HIT, damage_result=dmg)
+    attack_roll_result = AttackRollResult(
+        natural_roll=15,
+        bonus_result=AttackBonusRollResult(total=5, contributions=[]),
+        hit_outcome=HitOutcome.HIT,
+    )
+    return AttackResult(attack_roll_result=attack_roll_result, damage_result=dmg)
 
 
 def test_total_damage_by_source_sums_across_turns():
@@ -25,13 +32,13 @@ def test_total_damage_by_source_sums_across_turns():
 
     turn1 = TurnResult(
         attacks=[
-            _make_attack(s1, 5, 'slashing'),
-            _make_attack(s2, 8, 'radiant'),
+            _make_attack(s1, 5, DamageType.SLASHING),
+            _make_attack(s2, 8, DamageType.RADIANT),
         ]
     )
     turn2 = TurnResult(
         attacks=[
-            _make_attack(s1, 7, 'slashing'),
+            _make_attack(s1, 7, DamageType.SLASHING),
         ]
     )
 
@@ -46,9 +53,9 @@ def test_total_damage_by_source_sums_across_turns():
 def test_max_single_turn_damage_by_source():
     s = SourceRef(kind=SourceKind.WEAPON, name='Sword')
 
-    turn1 = TurnResult(attacks=[_make_attack(s, 5, 'slashing')])
-    turn2 = TurnResult(attacks=[_make_attack(s, 9, 'slashing')])
-    turn3 = TurnResult(attacks=[_make_attack(s, 4, 'slashing')])
+    turn1 = TurnResult(attacks=[_make_attack(s, 5, DamageType.SLASHING)])
+    turn2 = TurnResult(attacks=[_make_attack(s, 9, DamageType.SLASHING)])
+    turn3 = TurnResult(attacks=[_make_attack(s, 4, DamageType.SLASHING)])
 
     sim = TurnsSimResult(turns=[turn1, turn2, turn3])
 
@@ -63,9 +70,9 @@ def test_total_damage_by_type():
 
     turn = TurnResult(
         attacks=[
-            _make_attack(s1, 6, 'slashing'),
-            _make_attack(s2, 8, 'radiant'),
-            _make_attack(s1, 3, 'slashing'),
+            _make_attack(s1, 6, DamageType.SLASHING),
+            _make_attack(s2, 8, DamageType.RADIANT),
+            _make_attack(s1, 3, DamageType.SLASHING),
         ]
     )
 
@@ -73,8 +80,8 @@ def test_total_damage_by_type():
 
     result = total_damage_by_type(sim)
 
-    assert result['slashing'] == 9
-    assert result['radiant'] == 8
+    assert result[DamageType.SLASHING] == 9
+    assert result[DamageType.RADIANT] == 8
 
 
 def test_empty_simulation_returns_empty_dicts():

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import ClassVar, Iterable
 
-from bg3sim.domain.dice import PoolRoll, PoolRollModifier
+from bg3sim.domain.dice import DicePool, PoolRoll, PoolRollModifier
 from bg3sim.engine.rng import RNG
 
 

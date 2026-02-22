@@ -1,11 +1,11 @@
 import pytest
 
-from bg3sim.domain.attacks import AttackProfile
+from bg3sim.domain.attacks import AttackBonus, AttackProfile
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import DicePool
 from bg3sim.domain.sources import SourceKind, SourceRef
-from bg3sim.domain.types import RollMode
+from bg3sim.domain.types import DamageType, RollMode
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import AttackSimSummary, simulate_attacks
 
@@ -17,14 +17,17 @@ def attack_profile():
         pool=DicePool.from_label('1d6'),
         source=SourceRef(kind=SourceKind.WEAPON, name='Test Sword'),
         flat_bonus=2,
-        damage_type='slashing',
+        damage_type=DamageType.SLASHING,
     )
     damage_profile = DamageProfile(components=[damage_component])
+    attack_bonus = AttackBonus.flat(
+        5, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
+    )
     spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
 
     return AttackProfile(
         name='test_attack',
-        attack_bonus=5,
+        attack_bonus=attack_bonus,
         damage=damage_profile,
         spec=spec,
         crit_min=20,
