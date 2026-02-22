@@ -6,9 +6,11 @@ from typing import FrozenSet, Iterable
 class SourceKind(Enum):
     WEAPON = 'weapon'
     SPELL = 'spell'
-    FEAT = 'feat'
-    CLASS_FEATURE = 'class_feature'
     ITEM = 'item'
+    FEAT = 'feat'
+    ATTRIBUTE = 'attribute'
+    PROFICIENCY = 'proficiency'
+    CLASS_FEATURE = 'class_feature'
     CONDITION = 'condition'
     OTHER = 'other'
 
