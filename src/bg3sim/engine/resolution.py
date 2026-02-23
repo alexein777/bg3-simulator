@@ -45,9 +45,8 @@ def resolve_attack_roll(
 
     Policy (BG3-like):
         - Nat 1 always misses
-        - Nat 20 always crits
-        - Otherwise, compare total to AC to determine hit vs miss
-        - If hit, compare natural roll to crit_min to determine hit vs crit
+        - Nat >= crit_min always crits
+        - Otherwise compare total (nat + bonus) to AC for hit vs miss
     """
     natural = roll_d20_test(rng, spec=spec)
     bonus = roll_attack_bonus(rng, attack_bonus=attack_bonus)
@@ -59,8 +58,8 @@ def resolve_attack_roll(
             natural_roll=natural, bonus_result=bonus, hit_outcome=HitOutcome.MISS
         )
 
-    # Nat 20 always crits
-    if natural == 20:
+    # Check if the attack crits (only nat compares to crit_min)
+    if natural >= crit_min:
         return AttackRollResult(
             natural_roll=natural, bonus_result=bonus, hit_outcome=HitOutcome.CRIT
         )
@@ -70,12 +69,6 @@ def resolve_attack_roll(
     if not hit:
         return AttackRollResult(
             natural_roll=natural, bonus_result=bonus, hit_outcome=HitOutcome.MISS
-        )
-
-    # Check if the attack crits (only nat compares to crit_min)
-    if natural >= crit_min:
-        return AttackRollResult(
-            natural_roll=natural, bonus_result=bonus, hit_outcome=HitOutcome.CRIT
         )
 
     # Otherwise it's a normal hit

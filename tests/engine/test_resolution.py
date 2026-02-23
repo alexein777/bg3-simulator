@@ -137,21 +137,17 @@ def test_resolve_attack_roll_expanded_crit_range(mocker):
         assert res.hit_outcome == HitOutcome.CRIT
 
 
-def test_resolve_attack_roll_expanded_crit_range_but_roll_misses_on_high_ac(mocker):
+def test_resolve_attack_roll_expanded_crit_range_roll_hits_regardless_of_ac(mocker):
     rng = RNG(seed=123)
     spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
-    flat_bonus = 2
+    flat_bonus = -1000
     attack_bonus = AttackBonus.flat(
         flat_bonus, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
     )
+    target_ac = 1000
 
     for crit_min in range(2, 20):
-        # Patch the function used by `resolve_attack_roll` so it always returns `crit_min`.
-        # `resolution` imports `roll_d20_test` at module scope, so patch that target.
         mocker.patch('bg3sim.engine.resolution.roll_d20_test', return_value=crit_min)
-        target_ac = (
-            crit_min + flat_bonus + 1
-        )  # So the roll would miss due to high AC, even though it meets `crit_min`
 
         res = resolve_attack_roll(
             rng=rng,
@@ -161,4 +157,4 @@ def test_resolve_attack_roll_expanded_crit_range_but_roll_misses_on_high_ac(mock
             crit_min=crit_min,
         )
 
-        assert res.hit_outcome == HitOutcome.MISS
+        assert res.hit_outcome == HitOutcome.CRIT
