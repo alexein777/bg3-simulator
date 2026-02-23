@@ -28,11 +28,6 @@ class AttackBonusComponent:
     def has_pool(self) -> bool:
         return self.pool is not None
 
-    # mirror the API on DamageComponent; unused today but nice for symmetry
-    @property
-    def apply_modifiers(self) -> bool:
-        return False
-
 
 @dataclass(frozen=True, slots=True)
 class AttackBonus:
