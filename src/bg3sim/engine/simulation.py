@@ -71,6 +71,54 @@ class TurnsSimResult:
         dpt = self.damage_per_turn
         return max(dpt) if dpt else 0
 
+    @property
+    def total_attacks(self) -> int:
+        return sum(len(t.attacks) for t in self.turns)
+
+    @property
+    def hit_rate(self) -> float:
+        total_hits = sum(
+            1
+            for t in self.turns
+            for a in t.attacks
+            if a.hit_outcome in (HitOutcome.HIT, HitOutcome.CRIT)
+        )
+        return total_hits / self.total_attacks if self.total_attacks > 0 else 0.0
+
+    @property
+    def crit_rate(self) -> float:
+        total_crits = sum(
+            1 for t in self.turns for a in t.attacks if a.hit_outcome == HitOutcome.CRIT
+        )
+        return total_crits / self.total_attacks if self.total_attacks > 0 else 0.0
+
+    @property
+    def miss_rate(self) -> float:
+        total_misses = sum(
+            1 for t in self.turns for a in t.attacks if a.hit_outcome == HitOutcome.MISS
+        )
+        return total_misses / self.total_attacks if self.total_attacks > 0 else 0.0
+
+    @property
+    def nat1_rate(self) -> float:
+        total_nat1 = sum(
+            1
+            for t in self.turns
+            for a in t.attacks
+            if a.attack_roll_result.natural_roll == 1
+        )
+        return total_nat1 / self.total_attacks if self.total_attacks > 0 else 0.0
+
+    @property
+    def nat20_rate(self) -> float:
+        total_nat20 = sum(
+            1
+            for t in self.turns
+            for a in t.attacks
+            if a.attack_roll_result.natural_roll == 20
+        )
+        return total_nat20 / self.total_attacks if self.total_attacks > 0 else 0.0
+
 
 def simulate_turns(
     rng: RNG, plan: TurnPlan, target_ac: int, n_turns: int

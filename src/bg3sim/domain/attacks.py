@@ -28,6 +28,11 @@ class AttackBonusComponent:
     def has_pool(self) -> bool:
         return self.pool is not None
 
+    # mirror the API on DamageComponent; unused today but nice for symmetry
+    @property
+    def apply_modifiers(self) -> bool:
+        return False
+
 
 @dataclass(frozen=True, slots=True)
 class AttackBonus:
@@ -98,7 +103,7 @@ class AttackResult:
     The result of an attack roll, including the hit outcome and damage dealt.
     """
 
-    attack_roll_result: AttackBonusRollResult
+    attack_roll_result: AttackRollResult
     damage_result: DamageResult
 
     @property
