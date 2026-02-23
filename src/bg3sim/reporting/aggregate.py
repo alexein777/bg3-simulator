@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 from bg3sim.domain.sources import SourceRef
+from bg3sim.domain.types import DamageType
 from bg3sim.engine.simulation import TurnsSimResult
 
 
@@ -34,8 +35,8 @@ def max_single_turn_damage_by_source(sim: TurnsSimResult) -> dict[SourceRef, int
     return dict(best)
 
 
-def total_damage_by_type(sim: TurnsSimResult) -> dict[str, int]:
-    acc: dict[str, int] = defaultdict(int)
+def total_damage_by_type(sim: TurnsSimResult) -> dict[DamageType, int]:
+    acc: dict[DamageType, int] = defaultdict(int)
 
     for turn in sim.turns:
         for attack in turn.attacks:
