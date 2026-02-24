@@ -8,7 +8,7 @@ from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import TurnPlan
 from bg3sim.domain.types import DamageType, RollMode
 from bg3sim.engine.rng import RNG
-from bg3sim.engine.simulation import simulate_turns
+from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
 
 
 def test_simulate_turns_invalid_n_turns() -> None:
@@ -51,5 +51,9 @@ def test_simulate_turns_deterministic() -> None:
     sim2 = simulate_turns(rng=rng2, plan=plan, target_ac=1, n_turns=200)
 
     assert sim1.damage_per_turn == sim2.damage_per_turn
-    assert sim1.mean_damage == sim2.mean_damage
-    assert sim1.max_damage == sim2.max_damage
+    assert sim1.all_attacks == sim2.all_attacks
+
+
+def test_turns_simresult_empty_rejected() -> None:
+    with pytest.raises(ValueError):
+        TurnsSimResult(turns=[])

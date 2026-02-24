@@ -8,10 +8,9 @@ from bg3sim.engine.simulation import TurnsSimResult
 def total_damage_by_source(sim: TurnsSimResult) -> dict[SourceRef, int]:
     acc: dict[SourceRef, int] = defaultdict(int)
 
-    for turn in sim.turns:
-        for attack in turn.attacks:
-            for c in attack.damage_result.contributions:
-                acc[c.source] += c.amount
+    for attack in sim.all_attacks:
+        for c in attack.damage_result.contributions:
+            acc[c.source] += c.amount
 
     return dict(acc)
 
@@ -38,9 +37,8 @@ def max_single_turn_damage_by_source(sim: TurnsSimResult) -> dict[SourceRef, int
 def total_damage_by_type(sim: TurnsSimResult) -> dict[DamageType, int]:
     acc: dict[DamageType, int] = defaultdict(int)
 
-    for turn in sim.turns:
-        for attack in turn.attacks:
-            for c in attack.damage_result.contributions:
-                acc[c.damage_type] += c.amount
+    for attack in sim.all_attacks:
+        for c in attack.damage_result.contributions:
+            acc[c.damage_type] += c.amount
 
     return dict(acc)

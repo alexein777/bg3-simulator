@@ -57,67 +57,20 @@ def simulate_attacks(
 class TurnsSimResult:
     turns: Sequence[TurnResult]
 
+    def __post_init__(self) -> None:
+        # guard against nonsensical results, callers should always have at
+        # least one turn; this makes downstream reporting logic simpler.
+        if not self.turns:
+            raise ValueError('TurnsSimResult requires at least one turn')
+
     @property
     def damage_per_turn(self) -> list[int]:
         return [t.total_damage for t in self.turns]
 
     @property
-    def mean_damage(self) -> float:
-        dpt = self.damage_per_turn
-        return sum(dpt) / len(dpt) if dpt else 0.0
-
-    @property
-    def max_damage(self) -> int:
-        dpt = self.damage_per_turn
-        return max(dpt) if dpt else 0
-
-    @property
-    def total_attacks(self) -> int:
-        return sum(len(t.attacks) for t in self.turns)
-
-    @property
-    def hit_rate(self) -> float:
-        total_hits = sum(
-            1
-            for t in self.turns
-            for a in t.attacks
-            if a.hit_outcome in (HitOutcome.HIT, HitOutcome.CRIT)
-        )
-        return total_hits / self.total_attacks if self.total_attacks > 0 else 0.0
-
-    @property
-    def crit_rate(self) -> float:
-        total_crits = sum(
-            1 for t in self.turns for a in t.attacks if a.hit_outcome == HitOutcome.CRIT
-        )
-        return total_crits / self.total_attacks if self.total_attacks > 0 else 0.0
-
-    @property
-    def miss_rate(self) -> float:
-        total_misses = sum(
-            1 for t in self.turns for a in t.attacks if a.hit_outcome == HitOutcome.MISS
-        )
-        return total_misses / self.total_attacks if self.total_attacks > 0 else 0.0
-
-    @property
-    def nat1_rate(self) -> float:
-        total_nat1 = sum(
-            1
-            for t in self.turns
-            for a in t.attacks
-            if a.attack_roll_result.natural_roll == 1
-        )
-        return total_nat1 / self.total_attacks if self.total_attacks > 0 else 0.0
-
-    @property
-    def nat20_rate(self) -> float:
-        total_nat20 = sum(
-            1
-            for t in self.turns
-            for a in t.attacks
-            if a.attack_roll_result.natural_roll == 20
-        )
-        return total_nat20 / self.total_attacks if self.total_attacks > 0 else 0.0
+    def all_attacks(self) -> list[AttackResult]:
+        """Flatten every attack executed during the simulation."""
+        return [a for t in self.turns for a in t.attacks]
 
 
 def simulate_turns(

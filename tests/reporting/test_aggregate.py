@@ -84,9 +84,6 @@ def test_total_damage_by_type():
     assert result[DamageType.RADIANT] == 8
 
 
-def test_empty_simulation_returns_empty_dicts():
-    sim = TurnsSimResult(turns=[])
-
-    assert total_damage_by_source(sim) == {}
-    assert max_single_turn_damage_by_source(sim) == {}
-    assert total_damage_by_type(sim) == {}
+def test_empty_simulation_is_invalid():
+    with pytest.raises(ValueError):
+        TurnsSimResult(turns=[])
