@@ -195,3 +195,41 @@ class TurnSimulationMetrics:
         if self._nat1_rate is None:
             raise ValueError('Metrics not calculated yet, call calculate() first')
         return self._nat1_rate
+
+    @property
+    def summary(self) -> str:
+        """A human‑readable summary of the calculated metrics.
+
+        The returned string is suitable for logging or quick inspection.  By
+        implementing this as a *property* rather than a method we keep the
+        API consistent with the other statistics attributes (``total_damage``
+        etc.); the caller still has to call ``calculate()`` first, and an
+        attempt to access ``.summary`` early raises the same ``ValueError``.
+        ``summary()`` as a method would also be acceptable, but there’s no
+        parameterisation needed and treating it like an attribute feels more
+        natural for simple reporting information.
+        """
+        if not self._calculated:
+            raise ValueError('Metrics not calculated yet, call calculate() first')
+
+        # build the lines first; values are formatted independently so that we
+        # can figure out the maximum width of the value column and right‑justify
+        # everything.
+        pairs: list[tuple[str, str]] = [
+            ('DPR/DPT (Mean damage)', f'{self.mean_damage:.2f}'),
+            ('Max single turn damage', str(self.max_damage)),
+            ('Hit rate', f'{self.hit_rate:.2%}'),
+            ('Crit rate', f'{self.crit_rate:.2%}'),
+            ('Miss rate', f'{self.miss_rate:.2%}'),
+            ('Nat1 rate', f'{self.nat1_rate:.2%}'),
+        ]
+
+        # determine column widths
+        label_width = max(len(lbl) for lbl, _ in pairs)
+        value_width = max(len(val) for _, val in pairs)
+
+        lines: list[str] = []
+        for lbl, val in pairs:
+            lines.append(f'{lbl:<{label_width}} : {val:>{value_width}}')
+
+        return '\n'.join(lines)

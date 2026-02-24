@@ -188,3 +188,39 @@ def test_turnsimulationmetrics_access_metrics_raises_errors_if_not_calculated(
 
     with pytest.raises(ValueError, match=safe):
         tm.nat1_rate
+
+
+def test_turnsimulationmetrics_summary_alignment(fake_attack) -> None:
+    # construct a scenario where we know all the relevant metrics
+    a = fake_attack(3, outcome=HitOutcome.HIT)
+    b = fake_attack(0, outcome=HitOutcome.MISS)
+    t = TurnResult((a, b))
+    sim = TurnsSimResult(turns=(t,))
+
+    tm = TurnSimulationMetrics(sim).calculate()
+    # sanity check of underlying numbers
+    assert tm.total_damage == 3
+    assert tm.max_damage == 3
+    assert tm.mean_damage == 3.0
+    assert tm.hit_rate == 0.5
+    assert tm.crit_rate == 0.0
+    assert tm.miss_rate == 0.5
+    assert tm.nat1_rate == 0.0
+
+    summary = tm.summary
+    # every line should contain a colon separating label and value
+    lines = summary.splitlines()
+    assert len(lines) == 6
+
+    # labels should be left‑justified, values right‑justified; we can check that
+    # the colon positions are all equal
+    colon_positions = [line.index(':') for line in lines]
+    assert len(set(colon_positions)) == 1
+
+    # the values themselves should line up (same end column) as well
+    ends = [len(line) for line in lines]
+    assert len(set(ends)) == 1
+
+    # ensure the text contains the expected formatted numbers
+    assert 'Mean damage' in summary
+    assert '3.00' in summary
