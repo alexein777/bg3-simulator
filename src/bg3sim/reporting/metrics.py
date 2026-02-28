@@ -93,6 +93,23 @@ def nat1_rate(turns: Sequence[TurnResult]) -> float:
     return count / len(attacks)
 
 
+def ecdf(values: Sequence[int]) -> tuple[list[int], list[float]]:
+    """
+    Empirical CDF.
+
+    Returns:
+      x: sorted values
+      y: cumulative probabilities in (0, 1], i.e. y[i] = (i+1)/n
+    """
+    if not values:
+        return [], []
+
+    x = sorted(values)
+    n = len(x)
+    y = [(i + 1) / n for i in range(n)]
+    return x, y
+
+
 @dataclass
 class TurnSimulationMetrics:
     """Aggregate statistics about a simulation result.

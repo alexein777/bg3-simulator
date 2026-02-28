@@ -10,6 +10,7 @@ from bg3sim.engine.simulation import TurnsSimResult
 from bg3sim.reporting.metrics import (
     TurnSimulationMetrics,
     crit_rate,
+    ecdf,
     hit_rate,
     max_damage,
     mean_damage,
@@ -117,6 +118,12 @@ def test_rates_with_data(fake_attack) -> None:
     assert hit_rate(turns) == 2 / 3
     assert crit_rate(turns) == 1 / 3
     assert miss_rate(turns) == 1 / 3
+
+
+def test_ecdf_basic() -> None:
+    x, y = ecdf([3, 1, 2, 2])
+    assert x == [1, 2, 2, 3]
+    assert y == [0.25, 0.5, 0.75, 1.0]
 
 
 def test_turnsimulationmetrics_integration(fake_attack) -> None:
