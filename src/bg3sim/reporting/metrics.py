@@ -93,6 +93,15 @@ def nat1_rate(turns: Sequence[TurnResult]) -> float:
     return count / len(attacks)
 
 
+def running_mean(values: Sequence[int]) -> list[float]:
+    out: list[float] = []
+    total = 0
+    for i, v in enumerate(values, start=1):
+        total += v
+        out.append(total / i)
+    return out
+
+
 def ecdf(values: Sequence[int]) -> tuple[list[int], list[float]]:
     """
     Empirical CDF.

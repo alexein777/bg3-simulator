@@ -7,6 +7,7 @@ from typing import Callable, Optional, Sequence
 import matplotlib.pyplot as plt
 
 from bg3sim.domain.sources import SourceRef
+from bg3sim.reporting.metrics import ecdf, running_mean
 
 PlotFunc = Callable[[plt.Axes, object], None]
 
@@ -75,15 +76,6 @@ class PlotFigure:
         return path
 
 
-def _running_mean(values: Sequence[int]) -> list[float]:
-    out: list[float] = []
-    total = 0
-    for i, v in enumerate(values, start=1):
-        total += v
-        out.append(total / i)
-    return out
-
-
 # -----------------------------
 # Plot primitives (ax-based)
 # -----------------------------
@@ -109,7 +101,7 @@ def plot_running_average(
     label: Optional[str] = None,
     color: Optional[str] = None,
 ) -> None:
-    avg = _running_mean(damage_per_turn)
+    avg = running_mean(damage_per_turn)
     x = range(1, len(avg) + 1)
     ax.plot(x, avg, label=label, color=color)
     ax.set_xlabel('Turn')
@@ -127,6 +119,34 @@ def plot_damage_histogram(
     ax.hist(damage_per_turn, bins=bins, label=label, color=color)
     ax.set_xlabel('Damage')
     ax.set_ylabel('Frequency')
+
+
+def plot_damage_ecdf(
+    ax: plt.Axes,
+    damage_per_turn: Sequence[int],
+    *,
+    label: Optional[str] = None,
+    color: Optional[str] = None,
+    show_grid: bool = True,
+) -> None:
+    """
+    Plot ECDF of damage per turn.
+
+    Interpretation:
+      - For any damage threshold d on x-axis, y gives P(Damage <= d).
+      - So P(Damage >= d) = 1 - ECDF(d - epsilon).
+    """
+    x, y = ecdf(damage_per_turn)
+    if not x:
+        return
+
+    ax.step(x, y, where='post', label=label, color=color)
+    ax.set_xlabel('Damage per turn')
+    ax.set_ylabel('P(Damage ≤ x)')
+    ax.set_ylim(0.0, 1.0)
+
+    if show_grid:
+        ax.grid(True, which='both', axis='both')
 
 
 def plot_bar_by_source(

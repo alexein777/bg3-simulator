@@ -15,6 +15,7 @@ from bg3sim.reporting.metrics import (
     max_damage,
     mean_damage,
     miss_rate,
+    running_mean,
     total_damage,
 )
 
@@ -118,6 +119,16 @@ def test_rates_with_data(fake_attack) -> None:
     assert hit_rate(turns) == 2 / 3
     assert crit_rate(turns) == 1 / 3
     assert miss_rate(turns) == 1 / 3
+
+
+def test_running_mean_empty_for_no_values() -> None:
+    assert running_mean([]) == []
+
+
+def test_running_mean_basic() -> None:
+    values = [1, 2, 3, 4]
+    expected = [1.0, 1.5, 2.0, 2.5]
+    assert running_mean(values) == expected
 
 
 def test_ecdf_basic() -> None:
