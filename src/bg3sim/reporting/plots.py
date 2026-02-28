@@ -185,3 +185,13 @@ def plot_bar_by_damage_type(
 
     ax.set_xticks(range(len(labels)))
     ax.set_xticklabels(labels, rotation=45 if rotate_labels else 0, ha='right')
+
+
+def add_vertical_line(
+    ax: plt.Axes,
+    x: float,
+    *,
+    label: Optional[str] = None,
+    linestyle: str = '--',
+) -> None:
+    ax.axvline(x=x, linestyle=linestyle, label=label)
