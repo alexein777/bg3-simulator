@@ -64,3 +64,19 @@ class TurnResult:
     @property
     def total_damage(self) -> int:
         return sum(a.total_damage for a in self.attacks)
+
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class TurnBudgetSpec:
+    actions: int = 1
+    bonus_actions: int = 1
+
+    def __post_init__(self) -> None:
+        if self.actions < 0:
+            raise ValueError('Number of actions cannot be negative')
+
+        if self.bonus_actions < 0:
+            raise ValueError('Number of bonus actions cannot be negative')

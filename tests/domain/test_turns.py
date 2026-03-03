@@ -9,7 +9,14 @@ from bg3sim.domain.attacks import (
 )
 from bg3sim.domain.damages import DamageContribution, DamageProfile, DamageResult
 from bg3sim.domain.sources import SourceKind, SourceRef
-from bg3sim.domain.turns import ActionCost, ActionType, TurnPlan, TurnResult, TurnStep
+from bg3sim.domain.turns import (
+    ActionCost,
+    ActionType,
+    TurnBudgetSpec,
+    TurnPlan,
+    TurnResult,
+    TurnStep,
+)
 from bg3sim.domain.types import HitOutcome
 
 
@@ -107,3 +114,11 @@ def test_turn_result_total_damage_sums_all_attacks(attack_res1, attack_res2) -> 
         res.total_damage
         == attack_res1.damage_result.total + attack_res2.damage_result.total
     )
+
+
+def test_turn_budget_spec_invalid_negative_actions_or_bonus_actions() -> None:
+    with pytest.raises(ValueError, match='Number of actions cannot be negative'):
+        TurnBudgetSpec(actions=-1)
+
+    with pytest.raises(ValueError, match='Number of bonus actions cannot be negative'):
+        TurnBudgetSpec(bonus_actions=-1)
