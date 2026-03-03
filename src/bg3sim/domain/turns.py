@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Sequence
 
@@ -23,7 +23,9 @@ class ActionCost:
 
 @dataclass(frozen=True, slots=True)
 class TurnStep:
-    cost: ActionCost = ActionCost(ActionType.ACTION, amount=1)
+    cost: ActionCost = field(
+        default_factory=lambda: ActionCost(ActionType.ACTION, amount=1)
+    )
     attack: AttackProfile | None = None
     name: str = ''
 
