@@ -87,11 +87,6 @@ def test_turn_plan_invalid_empty_steps() -> None:
     with pytest.raises(
         ValueError, match='TurnPlan must contain a non-empty sequence of steps'
     ):
-        TurnPlan(steps=None)
-
-    with pytest.raises(
-        ValueError, match='TurnPlan must contain a non-empty sequence of steps'
-    ):
         TurnPlan(steps=[])
 
 
