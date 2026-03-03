@@ -12,12 +12,9 @@ def resolve_turn(rng: RNG, plan: TurnPlan, target_ac: int) -> TurnResult:
         raise ValueError('Target AC must be a positive integer')
 
     attacks = []
-    for attack_profile in plan.actions:
-        attack = resolve_attack(rng, profile=attack_profile, target_ac=target_ac)
-        attacks.append(attack)
-
-    for attack_profile in plan.bonus_actions:
-        attack = resolve_attack(rng, profile=attack_profile, target_ac=target_ac)
-        attacks.append(attack)
+    for step in plan.steps:
+        if step.is_attack():
+            attack = resolve_attack(rng, profile=step.attack, target_ac=target_ac)
+            attacks.append(attack)
 
     return TurnResult(attacks=attacks)

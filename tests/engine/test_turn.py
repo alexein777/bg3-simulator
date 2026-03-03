@@ -5,7 +5,7 @@ from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import DicePool
 from bg3sim.domain.sources import SourceKind, SourceRef
-from bg3sim.domain.turns import TurnPlan
+from bg3sim.domain.turns import ActionCost, ActionType, TurnPlan, TurnStep
 from bg3sim.domain.types import DamageType, RollMode
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
@@ -13,7 +13,7 @@ from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
 
 def test_simulate_turns_invalid_n_turns() -> None:
     rng = RNG(seed=123)
-    plan = TurnPlan(actions=[], bonus_actions=[])
+    plan = TurnPlan(steps=[TurnStep()])
     with pytest.raises(ValueError, match='n_turns must be positive'):
         simulate_turns(rng=rng, plan=plan, target_ac=10, n_turns=0)
 
@@ -42,7 +42,12 @@ def test_simulate_turns_deterministic() -> None:
         crit_min=20,
     )
 
-    plan = TurnPlan(actions=[attack, attack], bonus_actions=[attack])
+    attack_steps = (
+        TurnStep(cost=ActionCost(ActionType.ACTION), attack=attack),
+        TurnStep(cost=ActionCost(ActionType.ACTION), attack=attack),
+        TurnStep(cost=ActionCost(ActionType.BONUS_ACTION), attack=attack),
+    )
+    plan = TurnPlan(steps=attack_steps)
 
     rng1 = RNG(seed=123)
     rng2 = RNG(seed=123)
