@@ -107,13 +107,3 @@ def test_turn_result_total_damage_sums_all_attacks(attack_res1, attack_res2) -> 
         res.total_damage
         == attack_res1.damage_result.total + attack_res2.damage_result.total
     )
-    assert len(res.attacks) == 2
-    assert (
-        res.total_damage
-        == attack_res1.damage_result.total + attack_res2.damage_result.total
-    )
-    assert len(res.attacks) == 2
-    assert (
-        res.total_damage
-        == attack_res1.damage_result.total + attack_res2.damage_result.total
-    )
