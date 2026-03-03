@@ -23,8 +23,12 @@ class ActionCost:
 
 @dataclass(frozen=True, slots=True)
 class TurnStep:
-    profile: AttackProfile
-    cost: ActionCost
+    cost: ActionCost = ActionCost(ActionType.ACTION, amount=1)
+    attack: AttackProfile | None = None
+    name: str = ''
+
+    def is_attack(self) -> bool:
+        return self.attack is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,13 +38,11 @@ class TurnPlan:
     v1: deterministic sequence; no conditional branches/resources yet.
     """
 
-    actions: Sequence[AttackProfile] = ()
-    bonus_actions: Sequence[AttackProfile] = ()
+    steps: Sequence[TurnStep] = ()
 
     def __post_init__(self) -> None:
-        # allow empty sequences, but not None
-        if self.actions is None or self.bonus_actions is None:
-            raise ValueError('actions/bonus_actions cannot be None')
+        if not self.steps:
+            raise ValueError('TurnPlan must contain a non-empty sequence of steps')
 
 
 @dataclass(frozen=True, slots=True)

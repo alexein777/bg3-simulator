@@ -1,15 +1,31 @@
 import pytest
 
 from bg3sim.domain.attacks import (
+    AttackBonus,
     AttackBonusRollResult,
     AttackProfile,
     AttackResult,
     AttackRollResult,
 )
-from bg3sim.domain.damages import DamageContribution, DamageResult
+from bg3sim.domain.damages import DamageContribution, DamageProfile, DamageResult
 from bg3sim.domain.sources import SourceKind, SourceRef
-from bg3sim.domain.turns import TurnPlan, TurnResult
+from bg3sim.domain.turns import ActionCost, ActionType, TurnPlan, TurnResult, TurnStep
 from bg3sim.domain.types import HitOutcome
+
+
+@pytest.fixture
+# use the pytest-mock plugin (``mocker`` fixture) so we can avoid constructing the
+# full ``AttackBonus`` and ``DamageProfile`` objects which have non-trivial
+# validation and behaviour.  ``AttackProfile`` is just a frozen dataclass that
+# stores whatever you give it, so a simple mock is sufficient for these tests.
+def attack_profile(mocker) -> AttackProfile:
+    fake_bonus = mocker.Mock(spec=AttackBonus)
+    fake_damage = mocker.Mock(spec=DamageProfile)
+    return AttackProfile(
+        name="Test profile",
+        attack_bonus=fake_bonus,
+        damage=fake_damage,
+    )
 
 
 @pytest.fixture
@@ -54,14 +70,29 @@ def attack_res2() -> AttackResult:
     )
 
 
-def test_turn_plan_invalid_empty_actions() -> None:
-    with pytest.raises(ValueError, match='actions cannot be None'):
-        TurnPlan(actions=None)  # type: ignore
+def test_turn_step_defaults() -> None:
+    step = TurnStep()
+    assert step.cost.kind == ActionType.ACTION
+    assert step.cost.amount == 1
+    assert step.attack is None
+    assert step.name == ''
 
 
-def test_turn_plan_invalid_empty_bonus_actions() -> None:
-    with pytest.raises(ValueError, match='bonus_actions cannot be None'):
-        TurnPlan(bonus_actions=None)  # type: ignore
+def test_turn_step_is_attack_present(attack_profile) -> None:
+    step = TurnStep(attack=attack_profile)
+    assert step.is_attack()
+
+
+def test_turn_plan_invalid_empty_steps() -> None:
+    with pytest.raises(
+        ValueError, match='TurnPlan must contain a non-empty sequence of steps'
+    ):
+        TurnPlan(steps=None)
+
+    with pytest.raises(
+        ValueError, match='TurnPlan must contain a non-empty sequence of steps'
+    ):
+        TurnPlan(steps=[])
 
 
 def test_turn_result_total_damage_is_zero_for_no_attacks() -> None:
