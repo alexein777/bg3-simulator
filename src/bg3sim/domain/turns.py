@@ -1,7 +1,30 @@
 from dataclasses import dataclass
+from enum import Enum
 from typing import Sequence
 
 from bg3sim.domain.attacks import AttackProfile, AttackResult
+
+
+class ActionType(Enum):
+    ACTION = 'action'
+    BONUS_ACTION = 'bonus_action'
+    FREE = 'free'
+
+
+@dataclass(frozen=True, slots=True)
+class ActionCost:
+    kind: ActionType
+    amount: int = 1
+
+    def __post_init__(self) -> None:
+        if self.amount <= 0:
+            raise ValueError('amount must be positive')
+
+
+@dataclass(frozen=True, slots=True)
+class TurnStep:
+    profile: AttackProfile
+    cost: ActionCost
 
 
 @dataclass(frozen=True, slots=True)
