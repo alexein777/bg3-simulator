@@ -70,6 +70,11 @@ def attack_res2() -> AttackResult:
     )
 
 
+def test_turn_step_invalid_free_attack(attack_profile) -> None:
+    with pytest.raises(ValueError, match='Attack actions cannot be free'):
+        TurnStep(cost=ActionCost(kind=ActionType.FREE), attack=attack_profile)
+
+
 def test_turn_step_defaults() -> None:
     step = TurnStep()
     assert step.cost.kind == ActionType.ACTION

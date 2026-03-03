@@ -29,6 +29,10 @@ class TurnStep:
     attack: AttackProfile | None = None
     name: str = ''
 
+    def __post_init__(self) -> None:
+        if self.is_attack and self.cost.kind == ActionType.FREE:
+            raise ValueError('Attack actions cannot be free')
+
     @property
     def is_attack(self) -> bool:
         return self.attack is not None
