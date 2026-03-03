@@ -99,6 +99,7 @@ def running_mean(values: Sequence[int]) -> list[float]:
     for i, v in enumerate(values, start=1):
         total += v
         out.append(total / i)
+
     return out
 
 
