@@ -27,6 +27,7 @@ class TurnStep:
     attack: AttackProfile | None = None
     name: str = ''
 
+    @property
     def is_attack(self) -> bool:
         return self.attack is not None
 

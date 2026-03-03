@@ -13,7 +13,7 @@ def resolve_turn(rng: RNG, plan: TurnPlan, target_ac: int) -> TurnResult:
 
     attacks = []
     for step in plan.steps:
-        if step.is_attack():
+        if step.is_attack:
             attack = resolve_attack(rng, profile=step.attack, target_ac=target_ac)
             attacks.append(attack)
 

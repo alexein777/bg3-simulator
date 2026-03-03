@@ -80,7 +80,7 @@ def test_turn_step_defaults() -> None:
 
 def test_turn_step_is_attack_present(attack_profile) -> None:
     step = TurnStep(attack=attack_profile)
-    assert step.is_attack()
+    assert step.is_attack
 
 
 def test_turn_plan_invalid_empty_steps() -> None:
