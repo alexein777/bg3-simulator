@@ -76,11 +76,6 @@ def test_turns_simresult_empty_rejected() -> None:
         TurnsSimResult(turns=[])
 
 
-def test_turns_simresult_empty_rejected() -> None:
-    with pytest.raises(ValueError):
-        TurnsSimResult(turns=[])
-
-
 def test_resolve_turn_raises_if_plan_exceeds_budget() -> None:
     plan = TurnPlan(
         steps=(
