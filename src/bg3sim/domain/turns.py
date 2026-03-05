@@ -66,9 +66,6 @@ class TurnResult:
         return sum(a.total_damage for a in self.attacks)
 
 
-from dataclasses import dataclass
-
-
 @dataclass(frozen=True, slots=True)
 class TurnBudgetSpec:
     actions: int = 1
