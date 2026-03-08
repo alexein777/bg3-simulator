@@ -3,6 +3,7 @@ from enum import Enum
 from typing import Sequence
 
 from bg3sim.domain.attacks import AttackProfile, AttackResult
+from bg3sim.domain.types import HitOutcome
 
 
 class ActionType(Enum):
@@ -64,6 +65,20 @@ class TurnResult:
     @property
     def total_damage(self) -> int:
         return sum(a.total_damage for a in self.attacks)
+
+    @property
+    def last_attack(self) -> AttackResult | None:
+        return self.attacks[-1] if self.attacks else None
+
+    @property
+    def had_hit(self) -> bool:
+        outcomes = [a.hit_outcome for a in self.attacks]
+        return any(o in (HitOutcome.HIT, HitOutcome.CRIT) for o in outcomes)
+
+    @property
+    def had_crit(self) -> bool:
+        outcomes = [a.hit_outcome for a in self.attacks]
+        return any(o == HitOutcome.CRIT for o in outcomes)
 
 
 @dataclass(frozen=True, slots=True)

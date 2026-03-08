@@ -20,6 +20,23 @@ from bg3sim.domain.turns import (
 from bg3sim.domain.types import HitOutcome
 
 
+def _make_attack_result(hit_outcome: HitOutcome) -> AttackResult:
+    return AttackResult(
+        attack_roll_result=AttackRollResult(
+            natural_roll=10,
+            bonus_result=AttackBonusRollResult(
+                total=5,
+                contributions=(),
+            ),
+            hit_outcome=hit_outcome,
+        ),
+        damage_result=DamageResult(
+            total=0,
+            contributions=(),
+        ),
+    )
+
+
 @pytest.fixture
 # use the pytest-mock plugin (``mocker`` fixture) so we can avoid constructing the
 # full ``AttackBonus`` and ``DamageProfile`` objects which have non-trivial
@@ -114,6 +131,75 @@ def test_turn_result_total_damage_sums_all_attacks(attack_res1, attack_res2) -> 
         res.total_damage
         == attack_res1.damage_result.total + attack_res2.damage_result.total
     )
+
+
+def test_turn_result_last_attack_empty() -> None:
+    res = TurnResult(attacks=())
+    assert res.last_attack is None
+
+
+def test_turn_context_last_attack_returns_last() -> None:
+    attack1 = _make_attack_result(HitOutcome.HIT)
+    attack2 = _make_attack_result(HitOutcome.CRIT)
+
+    res = TurnResult(attacks=(attack1, attack2))
+
+    assert res.last_attack == attack2
+
+
+def test_turn_result_had_hit_false_for_empty() -> None:
+    res = TurnResult(attacks=())
+    assert res.had_hit is False
+
+
+def test_turn_result_had_hit_false_for_all_misses() -> None:
+    attack1 = _make_attack_result(HitOutcome.MISS)
+    attack2 = _make_attack_result(HitOutcome.MISS)
+
+    res = TurnResult(attacks=(attack1, attack2))
+
+    assert res.had_hit is False
+
+
+def test_turn_result_had_hit_true_for_hit() -> None:
+    attack1 = _make_attack_result(HitOutcome.MISS)
+    attack2 = _make_attack_result(HitOutcome.HIT)
+
+    res = TurnResult(attacks=(attack1, attack2))
+
+    assert res.had_hit is True
+
+
+def test_turn_result_had_hit_true_for_crit() -> None:
+    attack1 = _make_attack_result(HitOutcome.MISS)
+    attack2 = _make_attack_result(HitOutcome.CRIT)
+
+    res = TurnResult(attacks=(attack1, attack2))
+
+    assert res.had_hit is True
+
+
+def test_turn_result_had_crit_false_for_empty() -> None:
+    res = TurnResult(attacks=())
+    assert res.had_crit is False
+
+
+def test_turn_result_had_crit_false_without_crits() -> None:
+    attack1 = _make_attack_result(HitOutcome.MISS)
+    attack2 = _make_attack_result(HitOutcome.HIT)
+
+    res = TurnResult(attacks=(attack1, attack2))
+
+    assert res.had_crit is False
+
+
+def test_turn_result_had_crit_true_when_any_crit() -> None:
+    attack1 = _make_attack_result(HitOutcome.HIT)
+    attack2 = _make_attack_result(HitOutcome.CRIT)
+
+    res = TurnResult(attacks=(attack1, attack2))
+
+    assert res.had_crit is True
 
 
 def test_turn_budget_spec_invalid_negative_actions_or_bonus_actions() -> None:

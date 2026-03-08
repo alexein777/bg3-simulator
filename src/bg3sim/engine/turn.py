@@ -2,7 +2,6 @@ from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan, TurnResult
 from bg3sim.domain.validation import validate_turn_plan
 from bg3sim.engine.action_economy import ActionBudget
 from bg3sim.engine.attack import resolve_attack
-from bg3sim.engine.context import TurnContext
 from bg3sim.engine.rng import RNG
 
 
@@ -24,7 +23,7 @@ def resolve_turn(
     budget = ActionBudget.from_spec(budget_spec)
 
     attacks = []
-    ctx = TurnContext(attacks=attacks)
+    result = TurnResult(attacks=())
     for step in plan.steps:
         if not budget.can_pay(step.cost):
             raise RuntimeError(
@@ -37,6 +36,6 @@ def resolve_turn(
         if step.is_attack:
             attack = resolve_attack(rng, profile=step.attack, target_ac=target_ac)
             attacks.append(attack)
-            ctx = TurnContext(attacks=attacks)
+            result = TurnResult(attacks=tuple(attacks))
 
     return TurnResult(attacks=attacks)
