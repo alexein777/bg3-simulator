@@ -5,12 +5,19 @@ from bg3sim.domain.turns import ActionType, TurnBudgetSpec, TurnPlan
 
 def required_budget(plan: TurnPlan) -> tuple[int, int]:
     """
-    Returns (actions_required, bonus_actions_required) for the plan.
+    Returns (actions_required, bonus_actions_required) for the mandatory
+    (unconditional) steps in the plan.
+
     FREE steps cost nothing.
+    Conditional steps are optional and therefore are NOT counted here.
     """
     actions = 0
     bonus_actions = 0
+
     for step in plan.steps:
+        if step.is_conditional:
+            continue
+
         if step.cost.kind == ActionType.ACTION:
             actions += step.cost.amount
         elif step.cost.kind == ActionType.BONUS_ACTION:

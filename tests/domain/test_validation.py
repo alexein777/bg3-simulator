@@ -58,6 +58,29 @@ def test_required_budget_sums_ok() -> None:
     assert bonus4 == 0
 
 
+def test_required_budget_does_not_count_conditional_steps(mocker) -> None:
+    condition = mocker.Mock(satisified=object())
+    plan = TurnPlan(
+        steps=[
+            TurnStep(ActionCost(ActionType.ACTION, 1)),
+            TurnStep(
+                ActionCost(ActionType.ACTION, 1),
+                condition=condition,  # any condition should do since we ignore it
+            ),
+            TurnStep(ActionCost(ActionType.BONUS_ACTION, 1)),
+            TurnStep(
+                ActionCost(ActionType.BONUS_ACTION, 1),
+                condition=condition,  # any condition should do since we ignore it
+            ),
+        ]
+    )
+
+    actions, bonus = required_budget(plan)
+
+    assert actions == 1
+    assert bonus == 1
+
+
 def test_validate_turn_plan_ok_default_budget() -> None:
     plan = TurnPlan(
         steps=[
