@@ -20,22 +20,35 @@ def resolve_turn(
         raise ValueError('Target AC must be a positive integer')
 
     validate_turn_plan(plan=plan, budget=budget_spec)
-    budget = ActionBudget.from_spec(budget_spec)
 
+    budget = ActionBudget.from_spec(budget_spec)
     attacks = []
-    result = TurnResult(attacks=())
+    turn = TurnResult(attacks=())
+
     for step in plan.steps:
+        # Skip steps whose conditions aren't satisfied by the current turn result
+        if not step.satisfied(turn):
+            continue
+
         if not budget.can_pay(step.cost):
+            if step.is_conditional:
+                # If we can't pay for a conditional step, we can just skip it
+                continue
+
+            # If we can't pay for a non-conditional step, that's an error in the
+            # turn plan or budget spec (shouldn't happen because we validate turn plan
+            # against buddget spec beforehand)
             raise RuntimeError(
                 'Unexpected error during turn resolution: '
                 'insufficient budget to pay for turn step'
             )
 
+        # Pay for the step before executing it
         budget = budget.pay(step.cost)
 
         if step.is_attack:
             attack = resolve_attack(rng, profile=step.attack, target_ac=target_ac)
             attacks.append(attack)
-            result = TurnResult(attacks=tuple(attacks))
+            turn = TurnResult(attacks=tuple(attacks))
 
     return TurnResult(attacks=attacks)
