@@ -23,37 +23,6 @@ class ActionCost:
 
 
 @dataclass(frozen=True, slots=True)
-class TurnStep:
-    cost: ActionCost = field(
-        default_factory=lambda: ActionCost(ActionType.ACTION, amount=1)
-    )
-    attack: AttackProfile | None = None
-    name: str = ''
-
-    def __post_init__(self) -> None:
-        if self.is_attack and self.cost.kind == ActionType.FREE:
-            raise ValueError('Attack actions cannot be free')
-
-    @property
-    def is_attack(self) -> bool:
-        return self.attack is not None
-
-
-@dataclass(frozen=True, slots=True)
-class TurnPlan:
-    """
-    A declarative plan for what happens in one turn.
-    v1: deterministic sequence; no conditional branches/resources yet.
-    """
-
-    steps: Sequence[TurnStep] = ()
-
-    def __post_init__(self) -> None:
-        if not self.steps:
-            raise ValueError('TurnPlan must contain a non-empty sequence of steps')
-
-
-@dataclass(frozen=True, slots=True)
 class TurnResult:
     """
     One simulated turn: list of executed attacks (actions + bonus actions),
@@ -79,6 +48,54 @@ class TurnResult:
     def had_crit(self) -> bool:
         outcomes = [a.hit_outcome for a in self.attacks]
         return any(o == HitOutcome.CRIT for o in outcomes)
+
+
+@dataclass(frozen=True, slots=True)
+class TurnStep:
+    cost: ActionCost = field(
+        default_factory=lambda: ActionCost(ActionType.ACTION, amount=1)
+    )
+    attack: AttackProfile | None = None
+    condition: object | None = None  # object to avoid circular import with Predicate
+    name: str = ''
+
+    def __post_init__(self) -> None:
+        if self.is_attack and self.cost.kind == ActionType.FREE:
+            raise ValueError('Attack actions cannot be free')
+
+        if self.condition is not None and not hasattr(self.condition, 'satisfied'):
+            raise ValueError(
+                'Condition must have a satisfied() method that takes a TurnResult '
+                'parameter and returns a boolean'
+            )
+
+    @property
+    def is_attack(self) -> bool:
+        return self.attack is not None
+
+    @property
+    def is_conditional(self) -> bool:
+        return self.condition is not None
+
+    def satisfied(self, turn_result: TurnResult) -> bool:
+        if not self.is_conditional:
+            return True
+
+        return self.condition.satisfied(turn_result)
+
+
+@dataclass(frozen=True, slots=True)
+class TurnPlan:
+    """
+    A declarative plan for what happens in one turn.
+    v1: deterministic sequence; no conditional branches/resources yet.
+    """
+
+    steps: Sequence[TurnStep] = ()
+
+    def __post_init__(self) -> None:
+        if not self.steps:
+            raise ValueError('TurnPlan must contain a non-empty sequence of steps')
 
 
 @dataclass(frozen=True, slots=True)

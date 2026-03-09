@@ -8,6 +8,7 @@ from bg3sim.domain.attacks import (
     AttackRollResult,
 )
 from bg3sim.domain.damages import DamageContribution, DamageProfile, DamageResult
+from bg3sim.domain.predicates import HadCrit
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import (
     ActionCost,
@@ -110,6 +111,43 @@ def test_turn_step_defaults() -> None:
 def test_turn_step_is_attack_present(attack_profile) -> None:
     step = TurnStep(attack=attack_profile)
     assert step.is_attack
+
+
+def test_turn_step_is_conditional_false_by_default() -> None:
+    step = TurnStep()
+    assert step.is_conditional is False
+
+
+def test_turn_step_is_conditional_true_when_condition_present() -> None:
+    step = TurnStep(condition=HadCrit())
+    assert step.is_conditional is True
+
+
+def test_turn_step_condition_is_not_predicate() -> None:
+    match = (
+        r'Condition must have a satisfied\(\) method that takes a TurnResult '
+        r'parameter and returns a boolean'
+    )
+    with pytest.raises(ValueError, match=match):
+        TurnStep(condition=object())
+
+
+def test_turn_step_satisfied_returns_true_when_no_condition() -> None:
+    step = TurnStep()
+    turn = TurnResult(attacks=())
+    assert step.satisfied(turn) is True
+
+
+def test_turn_step_satisfied_false_when_condition_not_met(attack_res1) -> None:
+    step = TurnStep(condition=HadCrit())
+    turn = TurnResult(attacks=(attack_res1,))  # HIT, not CRIT
+    assert step.satisfied(turn) is False
+
+
+def test_turn_step_satisfied_true_when_condition_met(attack_res2) -> None:
+    step = TurnStep(condition=HadCrit())
+    turn = TurnResult(attacks=(attack_res2,))  # CRIT
+    assert step.satisfied(turn) is True
 
 
 def test_turn_plan_invalid_empty_steps() -> None:
