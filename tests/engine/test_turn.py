@@ -346,3 +346,39 @@ def test_resolve_turn_all_conditionals_executed_if_conditions_met_and_budget_all
 
     assert len(res.attacks) == 4
     assert all(a == attack_res2 for a in res.attacks)
+
+
+def test_resolve_turn_allows_plan_with_conditional_step_exceeding_budget_if_optional(
+    mocker,
+    attack_profile,
+    attack_res1,
+) -> None:
+    mocker.patch(
+        'bg3sim.engine.turn.resolve_attack',
+        return_value=attack_res1,
+    )
+
+    plan = TurnPlan(
+        steps=(
+            TurnStep(
+                cost=ActionCost(ActionType.ACTION, 1),
+                attack=attack_profile,
+            ),
+            TurnStep(
+                cost=ActionCost(ActionType.BONUS_ACTION, 1),
+                attack=attack_profile,
+                condition=HadCrit(),
+            ),
+        )
+    )
+
+    # budget has no bonus action; plan should still be valid because conditional
+    # step is optional
+    res = resolve_turn(
+        RNG(seed=1),
+        plan=plan,
+        target_ac=10,
+        budget_spec=TurnBudgetSpec(actions=1, bonus_actions=0),
+    )
+
+    assert len(res.attacks) == 1
