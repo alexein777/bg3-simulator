@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Protocol, Sequence
 
+from bg3sim.domain.turns import TurnResult
 from bg3sim.domain.types import HitOutcome
 
 
@@ -12,9 +13,9 @@ class Predicate(Protocol):
     once in this turn").
     """
 
-    def satisfied(self, turn_result: 'TurnResult') -> bool: ...
+    def satisfied(self, turn_result: TurnResult) -> bool: ...
 
-    def __call__(self, turn_result: 'TurnResult') -> bool:
+    def __call__(self, turn_result: TurnResult) -> bool:
         return self.satisfied(turn_result)
 
 
@@ -22,7 +23,7 @@ class Predicate(Protocol):
 class And(Predicate):
     predicates: Sequence[Predicate]
 
-    def satisfied(self, turn_result: 'TurnResult') -> bool:
+    def satisfied(self, turn_result: TurnResult) -> bool:
         return all(pred(turn_result) for pred in self.predicates)
 
 
@@ -30,7 +31,7 @@ class And(Predicate):
 class Or(Predicate):
     predicates: Sequence[Predicate]
 
-    def satisfied(self, turn_result: 'TurnResult') -> bool:
+    def satisfied(self, turn_result: TurnResult) -> bool:
         return any(pred(turn_result) for pred in self.predicates)
 
 
@@ -38,25 +39,25 @@ class Or(Predicate):
 class Not(Predicate):
     predicate: Predicate
 
-    def satisfied(self, turn_result: 'TurnResult') -> bool:
+    def satisfied(self, turn_result: TurnResult) -> bool:
         return not self.predicate(turn_result)
 
 
 @dataclass(frozen=True, slots=True)
 class HadHit(Predicate):
-    def satisfied(self, turn_result: 'TurnResult') -> bool:
+    def satisfied(self, turn_result: TurnResult) -> bool:
         return turn_result.had_hit
 
 
 @dataclass(frozen=True, slots=True)
 class HadCrit(Predicate):
-    def satisfied(self, turn_result: 'TurnResult') -> bool:
+    def satisfied(self, turn_result: TurnResult) -> bool:
         return turn_result.had_crit
 
 
 @dataclass(frozen=True, slots=True)
 class LastAttackWasCrit(Predicate):
-    def satisfied(self, turn_result: 'TurnResult') -> bool:
+    def satisfied(self, turn_result: TurnResult) -> bool:
         last_attack = turn_result.last_attack
         if last_attack is None:
             return False
