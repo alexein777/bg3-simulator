@@ -263,4 +263,9 @@ def test_turnsimulationmetrics_summary_alignment(fake_attack) -> None:
 
     # ensure the text contains the expected formatted numbers
     assert 'Mean damage' in summary
+    assert 'Median damage' in summary
+    assert 'Hit rate' in summary
+    assert 'Crit rate' in summary
+    assert 'Miss rate' in summary
+    assert '3.0' in summary
     assert '3.00' in summary
