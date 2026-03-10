@@ -14,6 +14,7 @@ from bg3sim.reporting.metrics import (
     hit_rate,
     max_damage,
     mean_damage,
+    median_damage,
     miss_rate,
     running_mean,
     total_damage,
@@ -98,6 +99,26 @@ def test_mean_damage_deterministic(fake_attack) -> None:
     t2 = TurnResult([fake_attack(4)])
     t3 = TurnResult([fake_attack(5)])
     assert mean_damage((t1, t2, t3)) == 4.0
+
+
+def test_median_damage_is_none_for_no_turns() -> None:
+    assert median_damage([]) is None
+
+
+def test_median_damage_is_zero_for_turns_with_no_attacks(turns_w_no_attacks) -> None:
+    assert median_damage(turns_w_no_attacks) == 0
+
+
+def test_median_damage_deterministic(fake_attack) -> None:
+    # three turns with totals 3, 4, 5 -> median 4.0
+    t1 = TurnResult([fake_attack(3)])
+    t2 = TurnResult([fake_attack(4)])
+    t3 = TurnResult([fake_attack(5)])
+    assert median_damage((t1, t2, t3)) == 4.0
+
+    # four turns with totals 3, 4, 5, 6 -> median (4 + 5) / 2 = 4.5
+    t4 = TurnResult([fake_attack(6)])
+    assert median_damage((t1, t2, t3, t4)) == 4.5
 
 
 def test_rates_zero_for_no_turns_or_attacks(turns_w_no_attacks) -> None:
@@ -220,6 +241,7 @@ def test_turnsimulationmetrics_summary_alignment(fake_attack) -> None:
     assert tm.total_damage == 3
     assert tm.max_damage == 3
     assert tm.mean_damage == 3.0
+    assert tm.median_damage == 3.0
     assert tm.hit_rate == 0.5
     assert tm.crit_rate == 0.0
     assert tm.miss_rate == 0.5
@@ -228,7 +250,7 @@ def test_turnsimulationmetrics_summary_alignment(fake_attack) -> None:
     summary = tm.summary
     # every line should contain a colon separating label and value
     lines = summary.splitlines()
-    assert len(lines) == 6
+    assert len(lines) == 7
 
     # labels should be left‑justified, values right‑justified; we can check that
     # the colon positions are all equal

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from statistics import mean
+from statistics import mean, median
 from typing import Sequence
 
 from bg3sim.domain.attacks import AttackResult
@@ -46,6 +46,19 @@ def mean_damage(turns: Sequence[TurnResult]) -> float | None:
         return None
 
     return mean(t.total_damage for t in turns)
+
+
+def median_damage(turns: Sequence[TurnResult]) -> float | None:
+    """Median damage per turn across all turns in *turns*.
+
+    Returns ``None`` when no turns are supplied; otherwise performs a standard
+    median calculation.  If all provided turns contain zero damage, the result
+    will naturally be ``0.0``.
+    """
+    if not turns:
+        return None
+
+    return median(t.total_damage for t in turns)
 
 
 def hit_rate(turns: Sequence[TurnResult]) -> float:
@@ -137,6 +150,7 @@ class TurnSimulationMetrics:
     _total_damage: int | None = None
     _max_damage: int | None = None
     _mean_damage: float | None = None
+    _median_damage: float | None = None
     _hit_rate: float | None = None
     _crit_rate: float | None = None
     _miss_rate: float | None = None
@@ -175,6 +189,7 @@ class TurnSimulationMetrics:
         self._total_damage = total_damage(self.turn_sim_result.turns)
         self._max_damage = max_damage(self.turn_sim_result.turns)
         self._mean_damage = mean_damage(self.turn_sim_result.turns)
+        self._median_damage = median_damage(self.turn_sim_result.turns)
         self._hit_rate = hit_rate(self.turn_sim_result.turns)
         self._crit_rate = crit_rate(self.turn_sim_result.turns)
         self._miss_rate = miss_rate(self.turn_sim_result.turns)
@@ -198,6 +213,12 @@ class TurnSimulationMetrics:
         if self._mean_damage is None:
             raise ValueError('Metrics not calculated yet, call calculate() first')
         return self._mean_damage
+
+    @property
+    def median_damage(self) -> float:
+        if self._median_damage is None:
+            raise ValueError('Metrics not calculated yet, call calculate() first')
+        return self._median_damage
 
     @property
     def hit_rate(self) -> float:
@@ -244,6 +265,7 @@ class TurnSimulationMetrics:
         # everything.
         pairs: list[tuple[str, str]] = [
             ('DPR/DPT (Mean damage)', f'{self.mean_damage:.2f}'),
+            ('DPR/DPT (Median damage)', f'{self.median_damage:.2f}'),
             ('Max single turn damage', str(self.max_damage)),
             ('Hit rate', f'{self.hit_rate:.2%}'),
             ('Crit rate', f'{self.crit_rate:.2%}'),
