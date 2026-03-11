@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import matplotlib
+import pytest
 
 matplotlib.use('Agg')  # headless backend for CI
 
@@ -11,6 +12,7 @@ from bg3sim.reporting.plots import (
     plot_bar_by_source,
     plot_damage_histogram,
     plot_damage_per_turn,
+    plot_metric_vs_ac,
     plot_running_average,
 )
 
@@ -90,3 +92,36 @@ def test_save_writes_png(tmp_path) -> None:
 
     assert out.exists()
     assert out.stat().st_size > 0
+
+
+def test_plot_metric_vs_ac_adds_line_and_labels() -> None:
+    ac = [12, 13, 14, 15]
+    mean_damage = [22.0, 19.0, 15.5, 12.0]
+
+    fig = PlotFigure(name='metric-vs-ac')
+    fig.plot(plot_metric_vs_ac, ac, mean_damage, metric_name='Mean damage', label='A')
+
+    assert len(fig.ax.lines) == 1
+    assert fig.ax.get_xlabel() == 'Armor Class (AC)'
+    assert fig.ax.get_ylabel() == 'Mean damage'
+
+
+def test_plot_metric_vs_ac_supports_multiple_series_on_same_axes() -> None:
+    ac = [12, 14, 16]
+    hit_rate = [0.92, 0.82, 0.7]
+    crit_rate = [0.18, 0.15, 0.12]
+
+    fig = PlotFigure(name='rates-vs-ac')
+    fig.plot(plot_metric_vs_ac, ac, hit_rate, metric_name='Rate', label='Hit rate')
+    fig.plot(plot_metric_vs_ac, ac, crit_rate, metric_name='Rate', label='Crit rate')
+    fig.finalize(legend=True)
+
+    assert len(fig.ax.lines) == 2
+    assert fig.ax.get_legend() is not None
+
+
+def test_plot_metric_vs_ac_raises_for_mismatched_lengths() -> None:
+    fig = PlotFigure(name='bad-input')
+
+    with pytest.raises(ValueError, match='same length'):
+        fig.plot(plot_metric_vs_ac, [12, 13], [0.5], metric_name='Hit rate')

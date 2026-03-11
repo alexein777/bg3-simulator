@@ -1,40 +1,51 @@
 from dataclasses import dataclass
+from typing import Iterable
 
-from bg3sim.domain.attacks import AttackProfile
+from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 from bg3sim.engine.rng import RNG
-from bg3sim.engine.simulation import AttackSimSummary, simulate_attacks
+from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
+from bg3sim.reporting.metrics import TurnSimulationMetrics
 
 
 @dataclass(frozen=True, slots=True)
 class SweepRow:
     ac: int
-    mean_damage: float
-    hit_rate: float
-    crit_rate: float
+    result: TurnsSimResult
+    metrics: TurnSimulationMetrics
+
+    @classmethod
+    def get_by_ac(cls, rows: Iterable['SweepRow'], ac: int) -> 'SweepRow':
+        for row in rows:
+            if row.ac == ac:
+                return row
+
+        raise ValueError(f'No row found for AC {ac}')
 
 
 def sweep_ac(
-    *,
-    profile: AttackProfile,
-    ac_min: int,
-    ac_max: int,
-    n: int,
-    seed: int,
+    rng: RNG,
+    plan: TurnPlan,
+    ac_range: Iterable[int],
+    n_turns: int,
+    budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
 ) -> list[SweepRow]:
-    rows: list[SweepRow] = []
-    rng = RNG(seed=seed)
+    sorted_ac_range = sorted(ac_range)
+    if not sorted_ac_range:
+        raise ValueError('AC range cannot be empty')
 
-    for ac in range(ac_min, ac_max + 1):
-        summary: AttackSimSummary = simulate_attacks(
-            rng=rng, profile=profile, target_ac=ac, n=n
+    if sorted_ac_range[0] <= 0:
+        raise ValueError('AC values must be positive integers')
+
+    if n_turns <= 0:
+        raise ValueError('Number of turns must be a positive integer')
+
+    rows = []
+    for ac in ac_range:
+        sim_res = simulate_turns(
+            rng, plan=plan, target_ac=ac, n_turns=n_turns, budget_spec=budget_spec
         )
-        rows.append(
-            SweepRow(
-                ac=ac,
-                mean_damage=summary.mean_damage,
-                hit_rate=summary.hit_rate,
-                crit_rate=summary.crit_rate,
-            )
-        )
+        metrics = TurnSimulationMetrics(sim_res).calculate()
+        row = SweepRow(ac=ac, result=sim_res, metrics=metrics)
+        rows.append(row)
 
     return rows

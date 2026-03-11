@@ -81,6 +81,50 @@ class PlotFigure:
 # -----------------------------
 
 
+def plot_(
+    ax: plt.Axes,
+    ys: Sequence[float | int],
+    xs: Sequence[float | int],
+    *,
+    label: Optional[str] = None,
+    color: Optional[str] = None,
+    xlabel: Optional[str] = None,
+    ylabel: Optional[str] = None,
+) -> None:
+    ax.plot(xs, ys, label=label, color=color)
+    if xlabel:
+        ax.set_xlabel(xlabel)
+    if ylabel:
+        ax.set_ylabel(ylabel)
+
+
+def plot_metric_vs_ac(
+    ax: plt.Axes,
+    ac_values: Sequence[int],
+    metric_values: Sequence[float],
+    *,
+    label: Optional[str] = None,
+    color: Optional[str] = None,
+    metric_name: str = 'Metric',
+    marker: Optional[str] = None,
+) -> None:
+    """Plot a metric series against Armor Class values.
+
+    This is a reusable primitive for sweeps such as mean damage vs AC,
+    hit rate vs AC, and crit rate vs AC.
+    """
+
+    if len(ac_values) != len(metric_values):
+        raise ValueError('ac_values and metric_values must have same length')
+
+    if not ac_values:
+        return
+
+    ax.plot(ac_values, metric_values, label=label, color=color, marker=marker)
+    ax.set_xlabel('Armor Class (AC)')
+    ax.set_ylabel(metric_name)
+
+
 def plot_damage_per_turn(
     ax: plt.Axes,
     damage_per_turn: Sequence[int],
