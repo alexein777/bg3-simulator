@@ -7,7 +7,7 @@ from typing import Callable, Optional, Sequence
 import matplotlib.pyplot as plt
 
 from bg3sim.domain.sources import SourceRef
-from bg3sim.reporting.metrics import ecdf, running_mean
+from bg3sim.reporting.math import ecdf, running_mean
 
 PlotFunc = Callable[[plt.Axes, object], None]
 

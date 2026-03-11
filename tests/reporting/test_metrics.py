@@ -10,13 +10,11 @@ from bg3sim.engine.simulation import TurnsSimResult
 from bg3sim.reporting.metrics import (
     TurnSimulationMetrics,
     crit_rate,
-    ecdf,
     hit_rate,
     max_damage,
     mean_damage,
     median_damage,
     miss_rate,
-    running_mean,
     total_damage,
     zero_damage_rate,
 )
@@ -157,22 +155,6 @@ def test_rates_with_data(fake_attack) -> None:
     assert crit_rate(turns) == 1 / 3
     assert miss_rate(turns) == 1 / 3
     assert zero_damage_rate(turns) == 0.0  # one turn jas zero damage but others don't
-
-
-def test_running_mean_empty_for_no_values() -> None:
-    assert running_mean([]) == []
-
-
-def test_running_mean_basic() -> None:
-    values = [1, 2, 3, 4]
-    expected = [1.0, 1.5, 2.0, 2.5]
-    assert running_mean(values) == expected
-
-
-def test_ecdf_basic() -> None:
-    x, y = ecdf([3, 1, 2, 2])
-    assert x == [1, 2, 2, 3]
-    assert y == [0.25, 0.5, 0.75, 1.0]
 
 
 def test_turnsimulationmetrics_integration(fake_attack) -> None:
