@@ -81,23 +81,6 @@ class PlotFigure:
 # -----------------------------
 
 
-def plot_(
-    ax: plt.Axes,
-    ys: Sequence[float | int],
-    xs: Sequence[float | int],
-    *,
-    label: Optional[str] = None,
-    color: Optional[str] = None,
-    xlabel: Optional[str] = None,
-    ylabel: Optional[str] = None,
-) -> None:
-    ax.plot(xs, ys, label=label, color=color)
-    if xlabel:
-        ax.set_xlabel(xlabel)
-    if ylabel:
-        ax.set_ylabel(ylabel)
-
-
 def plot_metric_vs_ac(
     ax: plt.Axes,
     ac_values: Sequence[int],
