@@ -27,3 +27,21 @@ def ecdf(values: Sequence[int]) -> tuple[list[int], list[float]]:
     n = len(x)
     y = [(i + 1) / n for i in range(n)]
     return x, y
+
+
+def percentile(values: Sequence[int], p: float) -> float:
+    """p‑th percentile of *values*."""
+    if not values:
+        raise ValueError("Cannot compute percentile of empty sequence")
+
+    if not (0 <= p <= 100):
+        raise ValueError("Percentile must be between 0 and 100")
+
+    sorted_values = sorted(values)
+    n = len(sorted_values)
+    rank = p / 100 * (n - 1)
+    lower_idx = int(rank)
+    upper_idx = min(lower_idx + 1, n - 1)
+    weight = rank - lower_idx
+
+    return (1 - weight) * sorted_values[lower_idx] + weight * sorted_values[upper_idx]

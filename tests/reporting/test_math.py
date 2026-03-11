@@ -1,4 +1,6 @@
-from bg3sim.reporting.math import ecdf, running_mean
+import pytest
+
+from bg3sim.reporting.math import ecdf, percentile, running_mean
 
 
 def test_running_mean_empty_for_no_values() -> None:
@@ -53,3 +55,38 @@ def test_ecdf_invariants() -> None:
     assert len(y) == len(values)
     assert y[-1] == 1.0
     assert all(curr >= prev for prev, curr in zip(y, y[1:]))
+
+
+def test_percentile_raises_for_empty_values() -> None:
+    with pytest.raises(ValueError, match='empty sequence'):
+        percentile([], 50)
+
+
+def test_percentile_raises_for_invalid_p() -> None:
+    with pytest.raises(ValueError, match='between 0 and 100'):
+        percentile([1, 2, 3], -0.1)
+
+    with pytest.raises(ValueError, match='between 0 and 100'):
+        percentile([1, 2, 3], 100.1)
+
+
+def test_percentile_boundary_values() -> None:
+    values = [3, 1, 2, 10]
+    assert percentile(values, 0) == 1
+    assert percentile(values, 100) == 10
+
+
+def test_percentile_interpolates_even_sized_sample() -> None:
+    values = [1, 2, 3, 4]
+    assert percentile(values, 50) == 2.5
+
+
+def test_percentile_interpolates_between_adjacent_points() -> None:
+    values = [10, 20, 30, 40]
+    assert percentile(values, 25) == 17.5
+    assert percentile(values, 75) == 32.5
+
+
+def test_percentile_handles_unsorted_negative_and_duplicate_values() -> None:
+    values = [4, -2, 4, 0]
+    assert percentile(values, 50) == 2.0
