@@ -61,6 +61,16 @@ def median_damage(turns: Sequence[TurnResult]) -> float | None:
     return median(t.total_damage for t in turns)
 
 
+def zero_damage_rate(turns: Sequence[TurnResult]) -> float:
+    """Fraction of turns in *turns* that dealt zero damage."""
+
+    if not turns:
+        return 0.0
+
+    count = sum(1 for t in turns if t.total_damage == 0)
+    return count / len(turns)
+
+
 def hit_rate(turns: Sequence[TurnResult]) -> float:
     """Fraction of attacks in *turns* that were hits (including crits)."""
 
@@ -151,6 +161,7 @@ class TurnSimulationMetrics:
     _max_damage: int | None = None
     _mean_damage: float | None = None
     _median_damage: float | None = None
+    _zero_damage_rate: float | None = None
     _hit_rate: float | None = None
     _crit_rate: float | None = None
     _miss_rate: float | None = None
@@ -190,6 +201,7 @@ class TurnSimulationMetrics:
         self._max_damage = max_damage(self.turn_sim_result.turns)
         self._mean_damage = mean_damage(self.turn_sim_result.turns)
         self._median_damage = median_damage(self.turn_sim_result.turns)
+        self._zero_damage_rate = zero_damage_rate(self.turn_sim_result.turns)
         self._hit_rate = hit_rate(self.turn_sim_result.turns)
         self._crit_rate = crit_rate(self.turn_sim_result.turns)
         self._miss_rate = miss_rate(self.turn_sim_result.turns)
@@ -219,6 +231,12 @@ class TurnSimulationMetrics:
         if self._median_damage is None:
             raise ValueError('Metrics not calculated yet, call calculate() first')
         return self._median_damage
+
+    @property
+    def zero_damage_rate(self) -> float:
+        if self._zero_damage_rate is None:
+            raise ValueError('Metrics not calculated yet, call calculate() first')
+        return self._zero_damage_rate
 
     @property
     def hit_rate(self) -> float:
@@ -271,6 +289,7 @@ class TurnSimulationMetrics:
             ('Crit rate', f'{self.crit_rate:.2%}'),
             ('Miss rate', f'{self.miss_rate:.2%}'),
             ('Nat1 rate', f'{self.nat1_rate:.2%}'),
+            ('Zero damage rate', f'{self.zero_damage_rate:.2%}'),
         ]
 
         # determine column widths
