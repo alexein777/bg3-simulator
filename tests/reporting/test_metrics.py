@@ -15,6 +15,8 @@ from bg3sim.reporting.metrics import (
     mean_damage,
     median_damage,
     miss_rate,
+    p90_damage,
+    p95_damage,
     total_damage,
     zero_damage_rate,
 )
@@ -120,6 +122,28 @@ def test_median_damage_deterministic(fake_attack) -> None:
     assert median_damage((t1, t2, t3, t4)) == 4.5
 
 
+def test_percentiles_is_none_for_no_turns() -> None:
+    assert p90_damage([]) is None
+    assert p95_damage([]) is None
+
+
+def test_percentiles_is_zero_for_turns_with_no_attacks(turns_w_no_attacks) -> None:
+    assert p90_damage(turns_w_no_attacks) == 0
+    assert p95_damage(turns_w_no_attacks) == 0
+
+
+def test_percentiles_deterministic(fake_attack) -> None:
+    # five turns with totals 1, 2, 3, 4, 5 -> p90 = 4.6, p95 = 4.8
+    t1 = TurnResult([fake_attack(1)])
+    t2 = TurnResult([fake_attack(2)])
+    t3 = TurnResult([fake_attack(3)])
+    t4 = TurnResult([fake_attack(4)])
+    t5 = TurnResult([fake_attack(5)])
+    turns = (t1, t2, t3, t4, t5)
+    assert p90_damage(turns) == 4.6
+    assert p95_damage(turns) == 4.8
+
+
 def test_zero_damage_rate_zero_for_no_turns_or_attacks(turns_w_no_attacks) -> None:
     assert zero_damage_rate([]) == 0.0
     assert zero_damage_rate(turns_w_no_attacks) == 1.0  # all turns have zero damage
@@ -174,6 +198,8 @@ def test_turnsimulationmetrics_integration(fake_attack) -> None:
     # two turns with totals 6 and 10 → mean 8.0
     assert tm.mean_damage == 8.0
     assert tm.median_damage == 8.0
+    assert tm.p90_damage == 9.6  # 90th percentile of [6, 10] is 9.6
+    assert tm.p95_damage == 9.8  # 95th percentile of [
     # four attacks: hit, miss, crit, miss
     assert tm.hit_rate == 0.5
     assert tm.crit_rate == 0.25
@@ -243,6 +269,8 @@ def test_turnsimulationmetrics_summary_alignment(fake_attack) -> None:
     assert tm.max_damage == 3
     assert tm.mean_damage == 3.0
     assert tm.median_damage == 3.0
+    assert tm.p90_damage == 3.0
+    assert tm.p95_damage == 3.0
     assert tm.hit_rate == 0.5
     assert tm.crit_rate == 0.0
     assert tm.miss_rate == 0.5
@@ -252,7 +280,7 @@ def test_turnsimulationmetrics_summary_alignment(fake_attack) -> None:
     summary = tm.summary
     # every line should contain a colon separating label and value
     lines = summary.splitlines()
-    assert len(lines) == 8
+    assert len(lines) == 10
 
     # labels should be left‑justified, values right‑justified; we can check that
     # the colon positions are all equal
@@ -266,9 +294,11 @@ def test_turnsimulationmetrics_summary_alignment(fake_attack) -> None:
     # ensure the text contains the expected formatted numbers
     assert 'Mean damage' in summary
     assert 'Median damage' in summary
+    assert 'P90 damage' in summary
+    assert 'P95 damage' in summary
+    assert 'Zero damage rate' in summary
     assert 'Hit rate' in summary
     assert 'Crit rate' in summary
     assert 'Miss rate' in summary
-    assert 'Zero damage rate' in summary
     assert '3.0' in summary
     assert '3.00' in summary

@@ -6,6 +6,7 @@ from bg3sim.domain.attacks import AttackResult
 from bg3sim.domain.turns import TurnResult
 from bg3sim.domain.types import HitOutcome
 from bg3sim.engine.simulation import TurnsSimResult
+from bg3sim.reporting.math import percentile
 
 
 def _all_attacks(turns: Sequence[TurnResult]) -> Sequence[AttackResult]:
@@ -59,6 +60,32 @@ def median_damage(turns: Sequence[TurnResult]) -> float | None:
         return None
 
     return median(t.total_damage for t in turns)
+
+
+def p90_damage(turns: Sequence[TurnResult]) -> float | None:
+    """90‑th percentile of damage per turn across all turns in *turns*.
+
+    Returns ``None`` when no turns are supplied; otherwise performs a standard
+    percentile calculation.  If all provided turns contain zero damage, the
+    result will naturally be ``0.0``.
+    """
+    if not turns:
+        return None
+
+    return percentile([t.total_damage for t in turns], p=90)
+
+
+def p95_damage(turns: Sequence[TurnResult]) -> float | None:
+    """95‑th percentile of damage per turn across all turns in *turns*.
+
+    Returns ``None`` when no turns are supplied; otherwise performs a standard
+    percentile calculation.  If all provided turns contain zero damage, the
+    result will naturally be ``0.0``.
+    """
+    if not turns:
+        return None
+
+    return percentile([t.total_damage for t in turns], p=95)
 
 
 def zero_damage_rate(turns: Sequence[TurnResult]) -> float:
@@ -134,6 +161,8 @@ class TurnSimulationMetrics:
     _max_damage: int | None = None
     _mean_damage: float | None = None
     _median_damage: float | None = None
+    _p90_damage: float | None = None
+    _p95_damage: float | None = None
     _zero_damage_rate: float | None = None
     _hit_rate: float | None = None
     _crit_rate: float | None = None
@@ -174,6 +203,8 @@ class TurnSimulationMetrics:
         self._max_damage = max_damage(self.turn_sim_result.turns)
         self._mean_damage = mean_damage(self.turn_sim_result.turns)
         self._median_damage = median_damage(self.turn_sim_result.turns)
+        self._p90_damage = p90_damage(self.turn_sim_result.turns)
+        self._p95_damage = p95_damage(self.turn_sim_result.turns)
         self._zero_damage_rate = zero_damage_rate(self.turn_sim_result.turns)
         self._hit_rate = hit_rate(self.turn_sim_result.turns)
         self._crit_rate = crit_rate(self.turn_sim_result.turns)
@@ -204,6 +235,18 @@ class TurnSimulationMetrics:
         if self._median_damage is None:
             raise ValueError('Metrics not calculated yet, call calculate() first')
         return self._median_damage
+
+    @property
+    def p90_damage(self) -> float:
+        if self._p90_damage is None:
+            raise ValueError('Metrics not calculated yet, call calculate() first')
+        return self._p90_damage
+
+    @property
+    def p95_damage(self) -> float:
+        if self._p95_damage is None:
+            raise ValueError('Metrics not calculated yet, call calculate() first')
+        return self._p95_damage
 
     @property
     def zero_damage_rate(self) -> float:
@@ -257,12 +300,14 @@ class TurnSimulationMetrics:
         pairs: list[tuple[str, str]] = [
             ('DPR/DPT (Mean damage)', f'{self.mean_damage:.2f}'),
             ('DPR/DPT (Median damage)', f'{self.median_damage:.2f}'),
+            ('P90 damage', f'{self.p90_damage:.2f}'),
+            ('P95 damage', f'{self.p95_damage:.2f}'),
             ('Max single turn damage', str(self.max_damage)),
+            ('Zero damage rate', f'{self.zero_damage_rate:.2%}'),
             ('Hit rate', f'{self.hit_rate:.2%}'),
             ('Crit rate', f'{self.crit_rate:.2%}'),
             ('Miss rate', f'{self.miss_rate:.2%}'),
             ('Nat1 rate', f'{self.nat1_rate:.2%}'),
-            ('Zero damage rate', f'{self.zero_damage_rate:.2%}'),
         ]
 
         # determine column widths
