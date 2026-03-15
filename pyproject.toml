@@ -13,10 +13,15 @@ description = "Baldur's Gate 3 combat simulator for DPR/DPS analysis and probabi
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
-authors = [
-    { name = "Aleksandar Mladenovic" }
+authors = [{ name = "Aleksandar Mladenovic" }]
+keywords = [
+    "bg3",
+    "baldurs gate 3",
+    "simulation",
+    "probability",
+    "dpr",
+    "statistics",
 ]
-keywords = ["bg3", "baldurs gate 3", "simulation", "probability", "dpr", "statistics"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
@@ -38,6 +43,10 @@ dependencies = [
 
     # Validation
     "pydantic>=2.5",
+
+    # Web
+    "fastapi",
+    "uvicorn[standard]",
 ]
 
 [project.optional-dependencies]
@@ -56,6 +65,9 @@ dev = [
     "ipykernel>=6.25",
     "ipywidgets>=8.1",
     "ipyprogress>=0.1",
+
+    # HTTP client for testing FastAPI endpoints
+    "httpx>=0.28",
 ]
 
 # CLI entry point
@@ -67,7 +79,7 @@ bg3sim = "bg3sim.cli.main:app"
 # ============================================================
 
 [tool.setuptools]
-package-dir = {"" = "src"}
+package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -82,19 +94,8 @@ target-version = "py312"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = [
-    "E",
-    "F",
-    "I",
-    "B",
-    "UP",
-    "C4",
-    "SIM",
-    "ANN",
-]
-ignore = [
-    "ANN101",
-]
+select = ["E", "F", "I", "B", "UP", "C4", "SIM", "ANN"]
+ignore = ["ANN101"]
 
 [tool.ruff.format]
 quote-style = "single"
