@@ -6,6 +6,7 @@ from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import DicePool
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.types import DamageType, RollMode
+from bg3sim.engine.exceptions import SimulationParameterError
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import AttackSimSummary, simulate_attacks
 
@@ -37,12 +38,12 @@ def attack_profile():
 def test_simulate_attacks_invalid_n(attack_profile):
     rng = RNG(seed=123)
     with pytest.raises(
-        ValueError, match='Number of attacks must be a positive integer'
+        SimulationParameterError, match='Number of attacks must be a positive integer'
     ):
         simulate_attacks(rng, profile=attack_profile, target_ac=10, n=0)
 
     with pytest.raises(
-        ValueError, match='Number of attacks must be a positive integer'
+        SimulationParameterError, match='Number of attacks must be a positive integer'
     ):
         simulate_attacks(rng, profile=attack_profile, target_ac=10, n=-5)
 

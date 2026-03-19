@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from bg3sim.domain.turns import ActionCost, ActionType, TurnBudgetSpec
+from bg3sim.engine.exceptions import EngineInvariantError, EngineValidationError
 
 
 @dataclass(frozen=True, slots=True)
@@ -10,10 +11,14 @@ class ActionBudget:
 
     def __post_init__(self) -> None:
         if self.actions_left < 0:
-            raise ValueError('Remaining number of actions cannot be negative')
+            raise EngineValidationError(
+                'Remaining number of actions cannot be negative'
+            )
 
         if self.bonus_actions_left < 0:
-            raise ValueError('Remaining number of bonus actions cannot be negative')
+            raise EngineValidationError(
+                'Remaining number of bonus actions cannot be negative'
+            )
 
     @classmethod
     def from_spec(cls, spec: TurnBudgetSpec) -> 'ActionBudget':
@@ -27,7 +32,7 @@ class ActionBudget:
         if cost.kind == ActionType.FREE:
             return True
 
-        raise ValueError(f'Unknown ActionType: {cost.kind}')
+        raise EngineInvariantError(f'Unknown ActionType: {cost.kind}')
 
     def pay(self, cost: ActionCost) -> 'ActionBudget':
         if not self.can_pay(cost):
@@ -45,4 +50,4 @@ class ActionBudget:
         if cost.kind == ActionType.FREE:
             return self
 
-        raise ValueError(f'Unknown ActionType: {cost.kind}')
+        raise EngineInvariantError(f'Unknown ActionType: {cost.kind}')

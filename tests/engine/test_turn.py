@@ -25,6 +25,7 @@ from bg3sim.domain.turns import (
     TurnStep,
 )
 from bg3sim.domain.types import DamageType, HitOutcome, RollMode
+from bg3sim.engine.exceptions import SimulationParameterError
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
 from bg3sim.engine.turn import resolve_turn
@@ -86,7 +87,7 @@ def attack_res2() -> AttackResult:
 def test_simulate_turns_invalid_n_turns() -> None:
     rng = RNG(seed=123)
     plan = TurnPlan(steps=[TurnStep()])
-    with pytest.raises(ValueError, match='n_turns must be positive'):
+    with pytest.raises(SimulationParameterError, match='n_turns must be positive'):
         simulate_turns(rng=rng, plan=plan, target_ac=10, n_turns=0)
 
 
@@ -137,7 +138,7 @@ def test_simulate_turns_deterministic() -> None:
 
 
 def test_turns_simresult_empty_rejected() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(SimulationParameterError):
         TurnsSimResult(turns=[])
 
 
@@ -158,7 +159,9 @@ def test_resolve_turn_raises_if_plan_exceeds_budget() -> None:
 
 def test_resolve_turn_raises_if_target_ac_invalid() -> None:
     plan = TurnPlan(steps=(TurnStep(),))
-    with pytest.raises(ValueError, match='Target AC must be a positive integer'):
+    with pytest.raises(
+        SimulationParameterError, match='Target AC must be a positive integer'
+    ):
         resolve_turn(RNG(seed=1), plan=plan, target_ac=0)
 
 

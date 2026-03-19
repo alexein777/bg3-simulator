@@ -2,6 +2,10 @@ from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan, TurnResult
 from bg3sim.domain.validation import validate_turn_plan
 from bg3sim.engine.action_economy import ActionBudget
 from bg3sim.engine.attack import resolve_attack
+from bg3sim.engine.exceptions import (
+    SimulationParameterError,
+    TurnResolutionInvariantError,
+)
 from bg3sim.engine.rng import RNG
 
 
@@ -17,7 +21,7 @@ def resolve_turn(
     If budget is not sufficient to support turn plan, fail early.
     """
     if target_ac <= 0:
-        raise ValueError('Target AC must be a positive integer')
+        raise SimulationParameterError('Target AC must be a positive integer')
 
     validate_turn_plan(plan=plan, budget=budget_spec)
 
@@ -38,7 +42,7 @@ def resolve_turn(
             # If we can't pay for a non-conditional step, that's an error in the
             # turn plan or budget spec (shouldn't happen because we validate turn plan
             # against buddget spec beforehand)
-            raise RuntimeError(
+            raise TurnResolutionInvariantError(
                 'Unexpected error during turn resolution: '
                 'insufficient budget to pay for turn step'
             )

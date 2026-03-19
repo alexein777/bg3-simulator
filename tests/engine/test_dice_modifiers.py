@@ -2,6 +2,7 @@ import pytest
 
 from bg3sim.domain.dice import DicePool, Die, PoolRoll
 from bg3sim.engine.dice_modifiers import RerollOnceIfIn, RollEachDieTwiceKeepHigher
+from bg3sim.engine.exceptions import EngineValidationError
 from bg3sim.engine.rng import RNG
 
 
@@ -10,13 +11,13 @@ def test_reroll_once_if_in_invalid_values() -> None:
     modifier = RerollOnceIfIn(values=[1, 2, 3])  # type: ignore
     assert modifier.values == frozenset({1, 2, 3})
 
-    with pytest.raises(ValueError, match='values set cannot be empty'):
+    with pytest.raises(EngineValidationError, match='values set cannot be empty'):
         RerollOnceIfIn(values=frozenset())
 
-    with pytest.raises(ValueError, match='Invalid die value in values set: 0'):
+    with pytest.raises(EngineValidationError, match='Invalid die value in values set: 0'):
         RerollOnceIfIn(values=frozenset({0}))
 
-    with pytest.raises(ValueError, match='Invalid die value in values set: 21'):
+    with pytest.raises(EngineValidationError, match='Invalid die value in values set: 21'):
         RerollOnceIfIn(values=frozenset({21}))
 
 

@@ -5,6 +5,7 @@ from bg3sim.domain.attacks import AttackProfile, AttackResult
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan, TurnResult
 from bg3sim.domain.types import HitOutcome
 from bg3sim.engine.attack import resolve_attack
+from bg3sim.engine.exceptions import SimulationParameterError
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.turn import resolve_turn
 
@@ -25,7 +26,7 @@ def simulate_attacks(
     n: int,
 ) -> AttackSimSummary:
     if n <= 0:
-        raise ValueError('Number of attacks must be a positive integer')
+        raise SimulationParameterError('Number of attacks must be a positive integer')
 
     total_damage = 0
     hits = 0
@@ -61,7 +62,7 @@ class TurnsSimResult:
         # guard against nonsensical results, callers should always have at
         # least one turn; this makes downstream reporting logic simpler.
         if not self.turns:
-            raise ValueError('TurnsSimResult requires at least one turn')
+            raise SimulationParameterError('TurnsSimResult requires at least one turn')
 
     @property
     def damage_per_turn(self) -> list[int]:
@@ -81,7 +82,7 @@ def simulate_turns(
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
 ) -> TurnsSimResult:
     if n_turns <= 0:
-        raise ValueError('n_turns must be positive')
+        raise SimulationParameterError('n_turns must be positive')
 
     turn_results: list[TurnResult] = []
     for _ in range(n_turns):

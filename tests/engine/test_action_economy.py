@@ -2,16 +2,17 @@ import pytest
 
 from bg3sim.domain.turns import ActionCost, ActionType, TurnBudgetSpec
 from bg3sim.engine.action_economy import ActionBudget
+from bg3sim.engine.exceptions import EngineValidationError
 
 
 def test_action_budget_invalid_negative_actions_or_bonus_actions_left() -> None:
     with pytest.raises(
-        ValueError, match='Remaining number of actions cannot be negative'
+        EngineValidationError, match='Remaining number of actions cannot be negative'
     ):
         ActionBudget(actions_left=-1, bonus_actions_left=5)
 
     with pytest.raises(
-        ValueError, match='Remaining number of bonus actions cannot be negative'
+        EngineValidationError, match='Remaining number of bonus actions cannot be negative'
     ):
         ActionBudget(actions_left=5, bonus_actions_left=-1)
 
