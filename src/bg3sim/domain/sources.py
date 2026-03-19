@@ -30,4 +30,3 @@ class SourceRef:
 
         if not isinstance(self.tags, frozenset):
             object.__setattr__(self, 'tags', frozenset(self.tags))
-            object.__setattr__(self, 'tags', frozenset(self.tags))
