@@ -6,7 +6,9 @@ import pytest
 from bg3sim.domain.attacks import AttackResult
 from bg3sim.domain.turns import TurnResult
 from bg3sim.domain.types import HitOutcome
+from bg3sim.engine.exceptions import SimulationParameterError
 from bg3sim.engine.simulation import TurnsSimResult
+from bg3sim.reporting.exceptions import ReportingValidationError
 from bg3sim.reporting.metrics import (
     TurnSimulationMetrics,
     crit_rate,
@@ -232,12 +234,12 @@ def test_turnsimulationmetrics_integration(fake_attack) -> None:
 
 def test_turnsimulationmetrics_invalid_input() -> None:
     # no turns -> error in constructor
-    with pytest.raises(ValueError):
+    with pytest.raises(SimulationParameterError):
         TurnSimulationMetrics(TurnsSimResult(turns=()))
 
     # turns but no attacks
     empty_turn = TurnResult(())
-    with pytest.raises(ValueError):
+    with pytest.raises(ReportingValidationError):
         TurnSimulationMetrics(TurnsSimResult(turns=(empty_turn,)))
 
 
@@ -255,25 +257,25 @@ def test_turnsimulationmetrics_access_metrics_raises_errors_if_not_calculated(
     error_msg = 'Metrics not calculated yet, call calculate() first'
     safe = re.escape(error_msg)
 
-    with pytest.raises(ValueError, match=safe):
+    with pytest.raises(ReportingValidationError, match=safe):
         tm.total_damage
 
-    with pytest.raises(ValueError, match=safe):
+    with pytest.raises(ReportingValidationError, match=safe):
         tm.max_damage
 
-    with pytest.raises(ValueError, match=safe):
+    with pytest.raises(ReportingValidationError, match=safe):
         tm.mean_damage
 
-    with pytest.raises(ValueError, match=safe):
+    with pytest.raises(ReportingValidationError, match=safe):
         tm.hit_rate
 
-    with pytest.raises(ValueError, match=safe):
+    with pytest.raises(ReportingValidationError, match=safe):
         tm.crit_rate
 
-    with pytest.raises(ValueError, match=safe):
+    with pytest.raises(ReportingValidationError, match=safe):
         tm.miss_rate
 
-    with pytest.raises(ValueError, match=safe):
+    with pytest.raises(ReportingValidationError, match=safe):
         tm.nat1_rate
 
 

@@ -6,6 +6,7 @@ from bg3sim.domain.attacks import AttackResult
 from bg3sim.domain.turns import TurnResult
 from bg3sim.domain.types import HitOutcome
 from bg3sim.engine.simulation import TurnsSimResult
+from bg3sim.reporting.exceptions import ReportingValidationError
 from bg3sim.reporting.math import percentile
 
 
@@ -188,10 +189,12 @@ class TurnSimulationMetrics:
 
     def __post_init__(self) -> None:
         if not self.turn_sim_result.turns:
-            raise ValueError('TurnSimulationMetrics requires at least one turn')
+            raise ReportingValidationError(
+                'TurnSimulationMetrics requires at least one turn'
+            )
 
         if not self.turn_sim_result.all_attacks:
-            raise ValueError(
+            raise ReportingValidationError(
                 'TurnSimulationMetrics requires at least one attack across all turns'
             )
 
@@ -233,73 +236,97 @@ class TurnSimulationMetrics:
     @property
     def total_damage(self) -> int:
         if self._total_damage is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._total_damage
 
     @property
     def max_damage(self) -> int:
         if self._max_damage is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._max_damage
 
     @property
     def mean_damage(self) -> float:
         if self._mean_damage is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._mean_damage
 
     @property
     def stddev_damage(self) -> float:
         if self._stddev_damage is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._stddev_damage
 
     @property
     def median_damage(self) -> float:
         if self._median_damage is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._median_damage
 
     @property
     def p90_damage(self) -> float:
         if self._p90_damage is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._p90_damage
 
     @property
     def p95_damage(self) -> float:
         if self._p95_damage is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._p95_damage
 
     @property
     def zero_damage_rate(self) -> float:
         if self._zero_damage_rate is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._zero_damage_rate
 
     @property
     def hit_rate(self) -> float:
         if self._hit_rate is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._hit_rate
 
     @property
     def crit_rate(self) -> float:
         if self._crit_rate is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._crit_rate
 
     @property
     def miss_rate(self) -> float:
         if self._miss_rate is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._miss_rate
 
     @property
     def nat1_rate(self) -> float:
         if self._nat1_rate is None:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
         return self._nat1_rate
 
     @property
@@ -310,13 +337,16 @@ class TurnSimulationMetrics:
         implementing this as a *property* rather than a method we keep the
         API consistent with the other statistics attributes (``total_damage``
         etc.); the caller still has to call ``calculate()`` first, and an
-        attempt to access ``.summary`` early raises the same ``ValueError``.
+        attempt to access ``.summary`` early raises the same
+        ``ReportingValidationError``.
         ``summary()`` as a method would also be acceptable, but there’s no
         parameterisation needed and treating it like an attribute feels more
         natural for simple reporting information.
         """
         if not self._calculated:
-            raise ValueError('Metrics not calculated yet, call calculate() first')
+            raise ReportingValidationError(
+                'Metrics not calculated yet, call calculate() first'
+            )
 
         # build the lines first; values are formatted independently so that we
         # can figure out the maximum width of the value column and right‑justify

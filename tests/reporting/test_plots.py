@@ -6,6 +6,7 @@ import pytest
 matplotlib.use('Agg')  # headless backend for CI
 
 from bg3sim.domain.sources import SourceKind, SourceRef
+from bg3sim.reporting.exceptions import ReportingValidationError
 from bg3sim.reporting.plots import (
     PlotFigure,
     plot_bar_by_damage_type,
@@ -123,5 +124,5 @@ def test_plot_metric_vs_ac_supports_multiple_series_on_same_axes() -> None:
 def test_plot_metric_vs_ac_raises_for_mismatched_lengths() -> None:
     fig = PlotFigure(name='bad-input')
 
-    with pytest.raises(ValueError, match='same length'):
+    with pytest.raises(ReportingValidationError, match='same length'):
         fig.plot(plot_metric_vs_ac, [12, 13], [0.5], metric_name='Hit rate')

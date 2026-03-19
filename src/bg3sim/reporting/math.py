@@ -1,5 +1,7 @@
 from typing import Sequence
 
+from bg3sim.reporting.exceptions import MathValidationError
+
 
 def running_mean(values: Sequence[int]) -> list[float]:
     """Running mean (cumulative average) of *values*."""
@@ -32,10 +34,10 @@ def ecdf(values: Sequence[int]) -> tuple[list[int], list[float]]:
 def percentile(values: Sequence[int], p: float) -> float:
     """p‑th percentile of *values*."""
     if not values:
-        raise ValueError("Cannot compute percentile of empty sequence")
+        raise MathValidationError('Cannot compute percentile of empty sequence')
 
     if not (0 <= p <= 100):
-        raise ValueError("Percentile must be between 0 and 100")
+        raise MathValidationError('Percentile must be between 0 and 100')
 
     sorted_values = sorted(values)
     n = len(sorted_values)

@@ -7,6 +7,7 @@ from typing import Callable, Optional, Sequence
 import matplotlib.pyplot as plt
 
 from bg3sim.domain.sources import SourceRef
+from bg3sim.reporting.exceptions import ReportingValidationError
 from bg3sim.reporting.math import ecdf, running_mean
 
 PlotFunc = Callable[[plt.Axes, object], None]
@@ -98,7 +99,9 @@ def plot_metric_vs_ac(
     """
 
     if len(ac_values) != len(metric_values):
-        raise ValueError('ac_values and metric_values must have same length')
+        raise ReportingValidationError(
+            'ac_values and metric_values must have same length'
+        )
 
     if not ac_values:
         return

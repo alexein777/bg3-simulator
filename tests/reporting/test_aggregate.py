@@ -5,6 +5,7 @@ from bg3sim.domain.damages import DamageContribution, DamageResult
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import TurnResult
 from bg3sim.domain.types import DamageType, HitOutcome
+from bg3sim.engine.exceptions import SimulationParameterError
 from bg3sim.engine.simulation import TurnsSimResult
 from bg3sim.reporting.aggregate import (
     max_single_turn_damage_by_source,
@@ -85,5 +86,5 @@ def test_total_damage_by_type():
 
 
 def test_empty_simulation_is_invalid():
-    with pytest.raises(ValueError):
+    with pytest.raises(SimulationParameterError):
         TurnsSimResult(turns=[])

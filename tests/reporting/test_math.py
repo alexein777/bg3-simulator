@@ -1,5 +1,6 @@
 import pytest
 
+from bg3sim.reporting.exceptions import MathValidationError
 from bg3sim.reporting.math import ecdf, percentile, running_mean
 
 
@@ -58,15 +59,15 @@ def test_ecdf_invariants() -> None:
 
 
 def test_percentile_raises_for_empty_values() -> None:
-    with pytest.raises(ValueError, match='empty sequence'):
+    with pytest.raises(MathValidationError, match='empty sequence'):
         percentile([], 50)
 
 
 def test_percentile_raises_for_invalid_p() -> None:
-    with pytest.raises(ValueError, match='between 0 and 100'):
+    with pytest.raises(MathValidationError, match='between 0 and 100'):
         percentile([1, 2, 3], -0.1)
 
-    with pytest.raises(ValueError, match='between 0 and 100'):
+    with pytest.raises(MathValidationError, match='between 0 and 100'):
         percentile([1, 2, 3], 100.1)
 
 
