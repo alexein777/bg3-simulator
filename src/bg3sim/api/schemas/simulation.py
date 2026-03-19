@@ -31,6 +31,7 @@ class TurnSimulationResponseSchema(BaseModel):
             seed=result.seed,
             metrics=TurnMetricsResponse(
                 mean_damage=result.metrics.mean_damage,
+                stddev_damage=result.metrics.stddev_damage,
                 median_damage=result.metrics.median_damage,
                 p90_damage=result.metrics.p90_damage,
                 p95_damage=result.metrics.p95_damage,
@@ -77,6 +78,7 @@ class AcSweepResponseSchema(BaseModel):
                     sample_size=row.sample_size,
                     metrics=TurnMetricsResponse(
                         mean_damage=row.metrics.mean_damage,
+                        stddev_damage=row.metrics.stddev_damage,
                         median_damage=row.metrics.median_damage,
                         p90_damage=row.metrics.p90_damage,
                         p95_damage=row.metrics.p95_damage,

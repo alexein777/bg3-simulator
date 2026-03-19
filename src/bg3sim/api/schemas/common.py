@@ -5,6 +5,7 @@ class TurnMetricsResponse(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     mean_damage: float
+    stddev_damage: float
     median_damage: float
     p90_damage: float
     p95_damage: float

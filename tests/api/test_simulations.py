@@ -49,6 +49,7 @@ class DummySimulationService:
             seed=req.seed,
             metrics=SimpleNamespace(
                 mean_damage=18.5,
+                stddev_damage=4.2,
                 median_damage=17.0,
                 p90_damage=30.0,
                 p95_damage=35.0,
@@ -69,6 +70,7 @@ class DummySimulationService:
             sample_size=req.n_turns,
             metrics=SimpleNamespace(
                 mean_damage=22.0,
+                stddev_damage=3.8,
                 median_damage=21.0,
                 p90_damage=34.0,
                 p95_damage=37.0,
@@ -86,6 +88,7 @@ class DummySimulationService:
             sample_size=req.n_turns,
             metrics=SimpleNamespace(
                 mean_damage=18.5,
+                stddev_damage=4.2,
                 median_damage=17.0,
                 p90_damage=30.0,
                 p95_damage=35.0,
@@ -119,6 +122,7 @@ def test_simulate_turns_returns_payload() -> None:
         'seed': 123,
         'metrics': {
             'mean_damage': 18.5,
+            'stddev_damage': 4.2,
             'median_damage': 17.0,
             'p90_damage': 30.0,
             'p95_damage': 35.0,
@@ -172,6 +176,7 @@ def test_sweep_ac_returns_rows() -> None:
                 'sample_size': 1000,
                 'metrics': {
                     'mean_damage': 22.0,
+                    'stddev_damage': 3.8,
                     'median_damage': 21.0,
                     'p90_damage': 34.0,
                     'p95_damage': 37.0,
@@ -189,6 +194,7 @@ def test_sweep_ac_returns_rows() -> None:
                 'sample_size': 1000,
                 'metrics': {
                     'mean_damage': 18.5,
+                    'stddev_damage': 4.2,
                     'median_damage': 17.0,
                     'p90_damage': 30.0,
                     'p95_damage': 35.0,
