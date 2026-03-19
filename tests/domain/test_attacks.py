@@ -2,6 +2,7 @@ import pytest
 
 from bg3sim.domain.attacks import AttackBonus, AttackBonusComponent, AttackProfile
 from bg3sim.domain.dice import DicePool
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.sources import SourceKind, SourceRef
 
 
@@ -14,7 +15,7 @@ def attack_bonus() -> AttackBonus:
 
 def test_attack_profile_crit_min_validation(attack_bonus) -> None:
     pool = DicePool.from_label('1d6')
-    with pytest.raises(ValueError, match='crit_min must be in \\[1, 20\\]'):
+    with pytest.raises(InvalidInputError, match='crit_min must be in \\[1, 20\\]'):
         AttackProfile(
             name='Invalid Crit Min',
             attack_bonus=attack_bonus,
@@ -22,7 +23,7 @@ def test_attack_profile_crit_min_validation(attack_bonus) -> None:
             crit_min=0,  # Invalid crit_min
         )
 
-    with pytest.raises(ValueError, match='crit_min must be in \\[1, 20\\]'):
+    with pytest.raises(InvalidInputError, match='crit_min must be in \\[1, 20\\]'):
         AttackProfile(
             name='Invalid Crit Min',
             attack_bonus=attack_bonus,
@@ -33,7 +34,8 @@ def test_attack_profile_crit_min_validation(attack_bonus) -> None:
 
 def test_attack_bonus_component_validation() -> None:
     with pytest.raises(
-        ValueError, match='AttackBonusComponent must have dice or non-zero flat bonus'
+        InvalidInputError,
+        match='AttackBonusComponent must have dice or non-zero flat bonus',
     ):
         src = SourceRef(kind=SourceKind.OTHER, name='Test Source')
         AttackBonusComponent(source=src)  # No flat or pool
@@ -54,7 +56,7 @@ def test_attack_bonus_component_validation() -> None:
 
 def test_attack_bonus_validation() -> None:
     with pytest.raises(
-        ValueError, match='AttackBonus must have at least one component'
+        InvalidInputError, match='AttackBonus must have at least one component'
     ):
         AttackBonus(components=())  # No components
 

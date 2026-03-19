@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from bg3sim.domain.dice import AppliedPoolModifier, DicePool, PoolRollModifier
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.sources import SourceRef
 from bg3sim.domain.types import DamageType
 
@@ -22,7 +23,7 @@ class DamageComponent:
 
     def __post_init__(self) -> None:
         if self.pool is None and self.flat_bonus <= 0:
-            raise ValueError(
+            raise InvalidInputError(
                 'DamageComponent must have either a dice pool or a positive flat bonus'
             )
 
@@ -56,7 +57,7 @@ class DamageProfile:
 
     def __post_init__(self) -> None:
         if len(self.components) == 0:
-            raise ValueError("DamageProfile must have at least one component")
+            raise InvalidInputError("DamageProfile must have at least one component")
 
 
 @dataclass(frozen=True, slots=True)

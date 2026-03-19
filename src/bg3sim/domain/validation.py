@@ -1,5 +1,6 @@
 from collections import Counter
 
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.turns import ActionType, TurnBudgetSpec, TurnPlan
 
 
@@ -25,7 +26,7 @@ def required_budget(plan: TurnPlan) -> tuple[int, int]:
         elif step.cost.kind == ActionType.FREE:
             continue
         else:
-            raise ValueError(f'Unknown ActionType: {step.cost.kind}')
+            raise InvalidInputError(f'Unknown ActionType: {step.cost.kind}')
 
     return actions, bonus_actions
 
@@ -33,11 +34,11 @@ def required_budget(plan: TurnPlan) -> tuple[int, int]:
 def validate_turn_plan(plan: TurnPlan, budget: TurnBudgetSpec) -> None:
     req_actions, req_bonus_actions = required_budget(plan)
     if req_actions > budget.actions:
-        raise ValueError(
+        raise InvalidInputError(
             f'TurnPlan requires {req_actions} actions but budget has {budget.actions}'
         )
     if req_bonus_actions > budget.bonus_actions:
-        raise ValueError(
+        raise InvalidInputError(
             f'TurnPlan requires {req_bonus_actions} bonus actions but '
             f'budget has {budget.bonus_actions}'
         )

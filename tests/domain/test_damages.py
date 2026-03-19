@@ -2,6 +2,7 @@ import pytest
 
 from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import AppliedPoolModifier, DicePool, Die, PoolRollModifier
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.types import DamageType
 
@@ -10,7 +11,7 @@ def test_damage_component_requires_pool_or_flat_bonus() -> None:
     source = SourceRef(kind=SourceKind.WEAPON, name='Test Sword')
 
     with pytest.raises(
-        ValueError,
+        InvalidInputError,
         match='DamageComponent must have either a dice pool or a positive flat bonus',
     ):
         DamageComponent(source=source)
@@ -61,7 +62,7 @@ def test_damage_component_dice_modifiers_derived_from_applied_modifiers(mocker) 
 
 def test_damage_profile_requires_components() -> None:
     with pytest.raises(
-        ValueError, match='DamageProfile must have at least one component'
+        InvalidInputError, match='DamageProfile must have at least one component'
     ):
         DamageProfile(components=[])
 

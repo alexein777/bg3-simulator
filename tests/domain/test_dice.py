@@ -3,6 +3,7 @@ import dataclasses
 import pytest
 
 from bg3sim.domain.dice import DicePool, Die, PoolRoll
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.engine.rng import RNG
 
 
@@ -16,7 +17,7 @@ def test_die_valid_sides() -> None:
 def test_die_invalid_sides() -> None:
     invalid_sides = [1, 3, 5, 7, 9, 11, 13, 15, 16, 18, 19, 21]
     for sides in invalid_sides:
-        with pytest.raises(ValueError, match=f'Unsupported die: d{sides}'):
+        with pytest.raises(InvalidInputError, match=f'Unsupported die: d{sides}'):
             Die(sides)
 
 
@@ -67,17 +68,17 @@ def test_die_roll_different_seeds() -> None:
 
 def test_dice_pool_invalid_non_positive_count() -> None:
     die = Die(6)
-    with pytest.raises(ValueError, match='Count must be at least 1'):
+    with pytest.raises(InvalidInputError, match='Count must be at least 1'):
         DicePool(die, -1)
 
-    with pytest.raises(ValueError, match='Count must be at least 1'):
+    with pytest.raises(InvalidInputError, match='Count must be at least 1'):
         DicePool(die, 0)
 
 
 def test_dice_pool_invalid_excessive_count() -> None:
     die = Die(6)
     with pytest.raises(
-        ValueError, match='Count must be at most 1000 dice to prevent abuse'
+        InvalidInputError, match='Count must be at most 1000 dice to prevent abuse'
     ):
         DicePool(die, 1001)
 
@@ -127,16 +128,16 @@ def test_dice_pool_from_label_valid() -> None:
 
 
 def test_dice_pool_from_label_invalid() -> None:
-    with pytest.raises(ValueError, match='Invalid dice pool label: 2d'):
+    with pytest.raises(InvalidInputError, match='Invalid dice pool label: 2d'):
         DicePool.from_label('2d')
 
-    with pytest.raises(ValueError, match='Invalid dice pool label: d6'):
+    with pytest.raises(InvalidInputError, match='Invalid dice pool label: d6'):
         DicePool.from_label('d6')
 
-    with pytest.raises(ValueError, match='Invalid dice pool label: 3x6'):
+    with pytest.raises(InvalidInputError, match='Invalid dice pool label: 3x6'):
         DicePool.from_label('3x6')
 
-    with pytest.raises(ValueError, match='Unsupported die: d7'):
+    with pytest.raises(InvalidInputError, match='Unsupported die: d7'):
         DicePool.from_label('2d7')
 
 
@@ -208,10 +209,10 @@ def test_d6_mean_approx() -> None:
 def test_pool_roll_invalid_number_of_rolls() -> None:
     pool = DicePool(die=Die(6), count=2)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInputError):
         PoolRoll(pool=pool, rolls=[1])
 
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInputError):
         PoolRoll(pool=pool, rolls=[1, 2, 3])
 
 
@@ -234,8 +235,8 @@ def test_pool_roll_input_is_normalized_and_immutable() -> None:
 def test_pool_roll_rolls_out_of_bounds() -> None:
     pool = DicePool(die=Die(6), count=2)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInputError):
         PoolRoll(pool=pool, rolls=[0, 3])
 
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInputError):
         PoolRoll(pool=pool, rolls=[1, 7])

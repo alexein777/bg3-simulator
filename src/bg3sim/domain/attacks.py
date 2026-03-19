@@ -4,6 +4,7 @@ from typing import Sequence
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageProfile, DamageResult
 from bg3sim.domain.dice import DicePool
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.sources import SourceRef
 from bg3sim.domain.types import HitOutcome
 
@@ -16,7 +17,7 @@ class AttackBonusComponent:
 
     def __post_init__(self) -> None:
         if self.pool is None and self.flat == 0:
-            raise ValueError(
+            raise InvalidInputError(
                 'AttackBonusComponent must have dice or non-zero flat bonus'
             )
 
@@ -35,7 +36,7 @@ class AttackBonus:
 
     def __post_init__(self) -> None:
         if len(self.components) == 0:
-            raise ValueError('AttackBonus must have at least one component')
+            raise InvalidInputError('AttackBonus must have at least one component')
 
     @classmethod
     def flat(cls, value: int, source: SourceRef) -> 'AttackBonus':
@@ -66,7 +67,7 @@ class AttackProfile:
 
     def __post_init__(self) -> None:
         if not (1 <= self.crit_min <= 20):
-            raise ValueError('crit_min must be in [1, 20]')
+            raise InvalidInputError('crit_min must be in [1, 20]')
 
 
 @dataclass(frozen=True, slots=True)

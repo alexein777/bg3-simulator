@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 from typing import ClassVar, Protocol, Sequence
 
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.sources import SourceRef
 from bg3sim.engine.rng import RNG
 
@@ -19,7 +20,7 @@ class Die:
 
     def __post_init__(self) -> None:
         if self.sides not in self.ALLOWED_SIDES:
-            raise ValueError(f'Unsupported die: d{self.sides}')
+            raise InvalidInputError(f'Unsupported die: d{self.sides}')
 
     @property
     def label(self) -> str:
@@ -55,10 +56,10 @@ class DicePool:
 
     def __post_init__(self) -> None:
         if self.count < 1:
-            raise ValueError('Count must be at least 1')
+            raise InvalidInputError('Count must be at least 1')
 
         if self.count > self._count_cap:
-            raise ValueError(
+            raise InvalidInputError(
                 f'Count must be at most {self._count_cap} dice to prevent abuse'
             )
 
@@ -82,7 +83,7 @@ class DicePool:
         normalized_label = label.strip().lower()
         match = cls._label_pattern.fullmatch(normalized_label)
         if not match:
-            raise ValueError(f'Invalid dice pool label: {label}')
+            raise InvalidInputError(f'Invalid dice pool label: {label}')
 
         count = int(match.group('count'))
         sides = int(match.group('sides'))
@@ -113,19 +114,19 @@ class PoolRoll:
             object.__setattr__(self, 'rolls', tuple(self.rolls))
 
         if len(self.rolls) != self.pool.count:
-            raise ValueError(
+            raise InvalidInputError(
                 f'Number of rolls ({len(self.rolls)}) does not match pool count '
                 f'({self.pool.count})'
             )
 
         if self.total != sum(self.rolls):
-            raise ValueError(
+            raise InvalidInputError(
                 f'Total ({self.total}) does not match sum of rolls ({sum(self.rolls)})'
             )
 
         sides = self.pool.die.sides
         if any(r < 1 or r > sides for r in self.rolls):
-            raise ValueError('roll out of bounds for die sides')
+            raise InvalidInputError('roll out of bounds for die sides')
 
 
 class PoolRollModifier(Protocol):

@@ -8,6 +8,7 @@ from bg3sim.domain.attacks import (
     AttackRollResult,
 )
 from bg3sim.domain.damages import DamageContribution, DamageProfile, DamageResult
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.predicates import HadCrit
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import (
@@ -96,7 +97,7 @@ def attack_res2() -> AttackResult:
 
 
 def test_turn_step_invalid_free_attack(attack_profile) -> None:
-    with pytest.raises(ValueError, match='Attack actions cannot be free'):
+    with pytest.raises(InvalidInputError, match='Attack actions cannot be free'):
         TurnStep(cost=ActionCost(kind=ActionType.FREE), attack=attack_profile)
 
 
@@ -128,7 +129,7 @@ def test_turn_step_condition_is_not_predicate() -> None:
         r'Condition must have a satisfied\(\) method that takes a TurnResult '
         r'parameter and returns a boolean'
     )
-    with pytest.raises(ValueError, match=match):
+    with pytest.raises(InvalidInputError, match=match):
         TurnStep(condition=object())
 
 
@@ -152,7 +153,7 @@ def test_turn_step_satisfied_true_when_condition_met(attack_res2) -> None:
 
 def test_turn_plan_invalid_empty_steps() -> None:
     with pytest.raises(
-        ValueError, match='TurnPlan must contain a non-empty sequence of steps'
+        InvalidInputError, match='TurnPlan must contain a non-empty sequence of steps'
     ):
         TurnPlan(steps=[])
 
@@ -241,8 +242,10 @@ def test_turn_result_had_crit_true_when_any_crit() -> None:
 
 
 def test_turn_budget_spec_invalid_negative_actions_or_bonus_actions() -> None:
-    with pytest.raises(ValueError, match='Number of actions cannot be negative'):
+    with pytest.raises(InvalidInputError, match='Number of actions cannot be negative'):
         TurnBudgetSpec(actions=-1)
 
-    with pytest.raises(ValueError, match='Number of bonus actions cannot be negative'):
+    with pytest.raises(
+        InvalidInputError, match='Number of bonus actions cannot be negative'
+    ):
         TurnBudgetSpec(bonus_actions=-1)

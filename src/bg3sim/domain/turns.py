@@ -3,6 +3,7 @@ from enum import Enum
 from typing import Sequence
 
 from bg3sim.domain.attacks import AttackProfile, AttackResult
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.types import HitOutcome
 
 
@@ -19,7 +20,7 @@ class ActionCost:
 
     def __post_init__(self) -> None:
         if self.amount <= 0:
-            raise ValueError('amount must be positive')
+            raise InvalidInputError('amount must be positive')
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,10 +62,10 @@ class TurnStep:
 
     def __post_init__(self) -> None:
         if self.is_attack and self.cost.kind == ActionType.FREE:
-            raise ValueError('Attack actions cannot be free')
+            raise InvalidInputError('Attack actions cannot be free')
 
         if self.condition is not None and not hasattr(self.condition, 'satisfied'):
-            raise ValueError(
+            raise InvalidInputError(
                 'Condition must have a satisfied() method that takes a TurnResult '
                 'parameter and returns a boolean'
             )
@@ -95,7 +96,9 @@ class TurnPlan:
 
     def __post_init__(self) -> None:
         if not self.steps:
-            raise ValueError('TurnPlan must contain a non-empty sequence of steps')
+            raise InvalidInputError(
+                'TurnPlan must contain a non-empty sequence of steps'
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +108,7 @@ class TurnBudgetSpec:
 
     def __post_init__(self) -> None:
         if self.actions < 0:
-            raise ValueError('Number of actions cannot be negative')
+            raise InvalidInputError('Number of actions cannot be negative')
 
         if self.bonus_actions < 0:
-            raise ValueError('Number of bonus actions cannot be negative')
+            raise InvalidInputError('Number of bonus actions cannot be negative')

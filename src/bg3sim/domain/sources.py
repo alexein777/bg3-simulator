@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import FrozenSet, Iterable
 
+from bg3sim.domain.exceptions import InvalidInputError
+
 
 class SourceKind(Enum):
     WEAPON = 'weapon'
@@ -24,7 +26,8 @@ class SourceRef:
 
     def __post_init__(self) -> None:
         if not isinstance(self.tags, Iterable):
-            raise TypeError('tags must be an iterable of strings')
+            raise InvalidInputError('tags must be an iterable of strings')
 
         if not isinstance(self.tags, frozenset):
+            object.__setattr__(self, 'tags', frozenset(self.tags))
             object.__setattr__(self, 'tags', frozenset(self.tags))
