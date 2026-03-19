@@ -5,6 +5,7 @@ from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
 from bg3sim.reporting.metrics import TurnSimulationMetrics
+from bg3sim.scenarios.exceptions import ScenarioLookupError, ScenarioValidationError
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,7 +20,7 @@ class SweepRow:
             if row.ac == ac:
                 return row
 
-        raise ValueError(f'No row found for AC {ac}')
+        raise ScenarioLookupError(f'No row found for AC {ac}')
 
 
 def sweep_ac(
@@ -31,13 +32,13 @@ def sweep_ac(
 ) -> list[SweepRow]:
     sorted_ac_range = sorted(ac_range)
     if not sorted_ac_range:
-        raise ValueError('AC range cannot be empty')
+        raise ScenarioValidationError('AC range cannot be empty')
 
     if sorted_ac_range[0] <= 0:
-        raise ValueError('AC values must be positive integers')
+        raise ScenarioValidationError('AC values must be positive integers')
 
     if n_turns <= 0:
-        raise ValueError('Number of turns must be a positive integer')
+        raise ScenarioValidationError('Number of turns must be a positive integer')
 
     rows = []
     for ac in ac_range:
