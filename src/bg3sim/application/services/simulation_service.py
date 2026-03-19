@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from statistics import stdev
 
 from bg3sim.application.dto.simulation_requests import (
     AcSweepRequest,
@@ -39,12 +38,11 @@ class SimulationService:
         metrics = TurnSimulationMetrics(sim_result).calculate()
 
         damage_per_turn = sim_result.damage_per_turn
-        std = stdev(damage_per_turn) if len(damage_per_turn) > 1 else 0.0
 
         return TurnSimulationResult(
             metrics=metrics,
             distribution=DamageDistributionStats(
-                std=std,
+                std=metrics.stddev_damage,
                 min=float(min(damage_per_turn)),
                 max=float(max(damage_per_turn)),
             ),
@@ -73,6 +71,7 @@ class SimulationService:
                 ac=row.ac,
                 metrics=row.metrics,
                 distribution=DamageDistributionStats(
+                    std=row.metrics.stddev_damage,
                     min=float(min(row.result.damage_per_turn)),
                     max=float(max(row.result.damage_per_turn)),
                 ),
