@@ -7,7 +7,6 @@ from bg3sim.application.dto.simulation_requests import (
 from bg3sim.application.dto.simulation_results import (
     AcSweepResult,
     AcSweepRowResult,
-    DamageDistributionStats,
     TurnSimulationResult,
 )
 from bg3sim.engine.rng import RNG
@@ -37,15 +36,8 @@ class SimulationService:
         )
         metrics = TurnSimulationMetrics(sim_result).calculate()
 
-        damage_per_turn = sim_result.damage_per_turn
-
         return TurnSimulationResult(
             metrics=metrics,
-            distribution=DamageDistributionStats(
-                std=metrics.stddev_damage,
-                min=float(min(damage_per_turn)),
-                max=float(max(damage_per_turn)),
-            ),
             sample_size=request.n_turns,
             seed=request.seed,
         )
@@ -70,11 +62,6 @@ class SimulationService:
             AcSweepRowResult(
                 ac=row.ac,
                 metrics=row.metrics,
-                distribution=DamageDistributionStats(
-                    std=row.metrics.stddev_damage,
-                    min=float(min(row.result.damage_per_turn)),
-                    max=float(max(row.result.damage_per_turn)),
-                ),
                 sample_size=request.n_turns,
             )
             for row in sweep_rows

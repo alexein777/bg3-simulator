@@ -1,9 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 
-from bg3sim.api.schemas.common import (
-    DamageDistributionStatsResponse,
-    TurnMetricsResponse,
-)
+from bg3sim.api.schemas.common import TurnMetricsResponse
 from bg3sim.application.dto.simulation_results import (
     AcSweepResult,
     TurnSimulationResult,
@@ -24,7 +21,6 @@ class TurnSimulationResponseSchema(BaseModel):
     sample_size: int
     seed: int | None = None
     metrics: TurnMetricsResponse
-    distribution: DamageDistributionStatsResponse
 
     @classmethod
     def from_application_result(
@@ -46,11 +42,6 @@ class TurnSimulationResponseSchema(BaseModel):
                 miss_rate=result.metrics.miss_rate,
                 nat1_rate=result.metrics.nat1_rate,
             ),
-            distribution=DamageDistributionStatsResponse(
-                std=result.distribution.std,
-                min=result.distribution.min,
-                max=result.distribution.max,
-            ),
         )
 
 
@@ -68,7 +59,6 @@ class AcSweepRowResponseSchema(BaseModel):
     ac: int
     sample_size: int
     metrics: TurnMetricsResponse
-    distribution: DamageDistributionStatsResponse
 
 
 class AcSweepResponseSchema(BaseModel):
@@ -97,11 +87,6 @@ class AcSweepResponseSchema(BaseModel):
                         crit_rate=row.metrics.crit_rate,
                         miss_rate=row.metrics.miss_rate,
                         nat1_rate=row.metrics.nat1_rate,
-                    ),
-                    distribution=DamageDistributionStatsResponse(
-                        std=row.distribution.std,
-                        min=row.distribution.min,
-                        max=row.distribution.max,
                     ),
                 )
                 for row in result.rows

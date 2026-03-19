@@ -71,9 +71,6 @@ def test_simulate_turns_returns_metrics() -> None:
     assert result.seed == 123
     assert result.metrics.total_damage >= 0
     assert result.metrics.mean_damage >= 0.0
-    assert result.distribution.min is not None
-    assert result.distribution.max is not None
-    assert result.distribution.max >= result.distribution.min
     assert 0.0 <= result.metrics.hit_rate <= 1.0
     assert 0.0 <= result.metrics.crit_rate <= 1.0
     assert 0.0 <= result.metrics.miss_rate <= 1.0

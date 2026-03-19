@@ -60,7 +60,6 @@ class DummySimulationService:
                 miss_rate=0.24,
                 nat1_rate=0.05,
             ),
-            distribution=SimpleNamespace(std=4.2, min=0.0, max=42.0),
         )
 
     def sweep_ac(self, request: object) -> object:
@@ -81,7 +80,6 @@ class DummySimulationService:
                 miss_rate=0.18,
                 nat1_rate=0.05,
             ),
-            distribution=SimpleNamespace(std=3.8, min=0.0, max=44.0),
         )
         row_16 = SimpleNamespace(
             ac=16,
@@ -99,7 +97,6 @@ class DummySimulationService:
                 miss_rate=0.24,
                 nat1_rate=0.05,
             ),
-            distribution=SimpleNamespace(std=4.2, min=0.0, max=42.0),
         )
 
         return SimpleNamespace(rows=[row_14, row_16], seed=req.seed)
@@ -133,7 +130,6 @@ def test_simulate_turns_returns_payload() -> None:
             'miss_rate': 0.24,
             'nat1_rate': 0.05,
         },
-        'distribution': {'std': 4.2, 'min': 0.0, 'max': 42.0},
     }
 
 
@@ -187,7 +183,6 @@ def test_sweep_ac_returns_rows() -> None:
                     'miss_rate': 0.18,
                     'nat1_rate': 0.05,
                 },
-                'distribution': {'std': 3.8, 'min': 0.0, 'max': 44.0},
             },
             {
                 'ac': 16,
@@ -205,7 +200,6 @@ def test_sweep_ac_returns_rows() -> None:
                     'miss_rate': 0.24,
                     'nat1_rate': 0.05,
                 },
-                'distribution': {'std': 4.2, 'min': 0.0, 'max': 42.0},
             },
         ],
     }
