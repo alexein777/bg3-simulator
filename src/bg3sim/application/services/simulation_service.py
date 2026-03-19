@@ -21,7 +21,7 @@ from bg3sim.scenarios.sweep import sweep_ac
 class SimulationService:
     """Application-layer orchestration for simulation use cases."""
 
-    def simulate_turn(self, request: TurnSimulationRequest) -> TurnSimulationResult:
+    def simulate_turns(self, request: TurnSimulationRequest) -> TurnSimulationResult:
         if request.n_turns <= 0:
             raise ValueError('n_turns must be positive')
 

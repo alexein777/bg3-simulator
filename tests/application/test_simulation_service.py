@@ -53,11 +53,11 @@ def _build_basic_plan() -> tuple[TurnPlan, TurnBudgetSpec]:
     return plan, budget
 
 
-def test_simulate_turn_returns_metrics() -> None:
+def test_simulate_turns_returns_metrics() -> None:
     service = SimulationService()
     plan, budget = _build_basic_plan()
 
-    result = service.simulate_turn(
+    result = service.simulate_turns(
         TurnSimulationRequest(
             plan=plan,
             target_ac=16,
@@ -80,7 +80,7 @@ def test_simulate_turn_returns_metrics() -> None:
     assert 0.0 <= result.metrics.zero_damage_rate <= 1.0
 
 
-def test_simulate_turn_is_deterministic_with_seed() -> None:
+def test_simulate_turns_is_deterministic_with_seed() -> None:
     service = SimulationService()
     plan, budget = _build_basic_plan()
     request = TurnSimulationRequest(
@@ -91,18 +91,18 @@ def test_simulate_turn_is_deterministic_with_seed() -> None:
         budget_spec=budget,
     )
 
-    result1 = service.simulate_turn(request)
-    result2 = service.simulate_turn(request)
+    result1 = service.simulate_turns(request)
+    result2 = service.simulate_turns(request)
 
     assert result1 == result2
 
 
-def test_simulate_turn_rejects_invalid_turn_count() -> None:
+def test_simulate_turns_rejects_invalid_turn_count() -> None:
     service = SimulationService()
     plan, budget = _build_basic_plan()
 
     with pytest.raises(ValueError, match='n_turns must be positive'):
-        service.simulate_turn(
+        service.simulate_turns(
             TurnSimulationRequest(
                 plan=plan,
                 target_ac=16,
