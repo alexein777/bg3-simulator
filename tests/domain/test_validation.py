@@ -1,6 +1,6 @@
 import pytest
 
-from bg3sim.domain.exceptions import InvalidInputError
+from bg3sim.domain.exceptions import TurnPlanValidationError
 from bg3sim.domain.turns import (
     ActionCost,
     ActionType,
@@ -104,7 +104,7 @@ def test_validate_turn_plan_fails_on_actions() -> None:
     budget = TurnBudgetSpec(actions=1, bonus_actions=1)
 
     with pytest.raises(
-        InvalidInputError, match=r'TurnPlan requires 2 actions but budget has 1'
+        TurnPlanValidationError, match=r'TurnPlan requires 2 actions but budget has 1'
     ):
         validate_turn_plan(plan=plan, budget=budget)
 
@@ -120,7 +120,7 @@ def test_validate_turn_plan_fails_on_bonus_actions() -> None:
     budget = TurnBudgetSpec(actions=1, bonus_actions=1)
 
     with pytest.raises(
-        InvalidInputError,
+        TurnPlanValidationError,
         match=r'TurnPlan requires 2 bonus actions but budget has 1',
     ):
         validate_turn_plan(plan=plan, budget=budget)
