@@ -17,6 +17,7 @@ from bg3sim.reporting.metrics import (
     miss_rate,
     p90_damage,
     p95_damage,
+    stddev_damage,
     total_damage,
     zero_damage_rate,
 )
@@ -144,6 +145,25 @@ def test_percentiles_deterministic(fake_attack) -> None:
     assert p95_damage(turns) == 4.8
 
 
+def test_stddev_damage_is_none_for_no_turns() -> None:
+    assert stddev_damage([]) is None
+
+
+def test_stddev_damage_is_zero_for_single_turn(fake_attack) -> None:
+    turns = (TurnResult([fake_attack(7)]),)
+    assert stddev_damage(turns) == 0.0
+
+
+def test_stddev_damage_deterministic(fake_attack) -> None:
+    # totals 1, 2, 3 -> sample stddev should be 1.0
+    turns = (
+        TurnResult([fake_attack(1)]),
+        TurnResult([fake_attack(2)]),
+        TurnResult([fake_attack(3)]),
+    )
+    assert stddev_damage(turns) == 1.0
+
+
 def test_zero_damage_rate_zero_for_no_turns_or_attacks(turns_w_no_attacks) -> None:
     assert zero_damage_rate([]) == 0.0
     assert zero_damage_rate(turns_w_no_attacks) == 1.0  # all turns have zero damage
@@ -197,6 +217,7 @@ def test_turnsimulationmetrics_integration(fake_attack) -> None:
     assert tm.max_damage == 10
     # two turns with totals 6 and 10 → mean 8.0
     assert tm.mean_damage == 8.0
+    assert tm.stddev_damage == 2.8284271247461903
     assert tm.median_damage == 8.0
     assert tm.p90_damage == 9.6  # 90th percentile of [6, 10] is 9.6
     assert tm.p95_damage == 9.8  # 95th percentile of [
@@ -280,7 +301,7 @@ def test_turnsimulationmetrics_summary_alignment(fake_attack) -> None:
     summary = tm.summary
     # every line should contain a colon separating label and value
     lines = summary.splitlines()
-    assert len(lines) == 10
+    assert len(lines) == 11
 
     # labels should be left‑justified, values right‑justified; we can check that
     # the colon positions are all equal
@@ -294,6 +315,7 @@ def test_turnsimulationmetrics_summary_alignment(fake_attack) -> None:
     # ensure the text contains the expected formatted numbers
     assert 'Mean damage' in summary
     assert 'Median damage' in summary
+    assert 'Stddev damage' in summary
     assert 'P90 damage' in summary
     assert 'P95 damage' in summary
     assert 'Zero damage rate' in summary

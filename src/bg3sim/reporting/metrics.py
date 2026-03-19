@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from statistics import mean, median
+from statistics import mean, median, stdev
 from typing import Sequence
 
 from bg3sim.domain.attacks import AttackResult
@@ -60,6 +60,22 @@ def median_damage(turns: Sequence[TurnResult]) -> float | None:
         return None
 
     return median(t.total_damage for t in turns)
+
+
+def stddev_damage(turns: Sequence[TurnResult]) -> float | None:
+    """Sample standard deviation of damage per turn across all turns in *turns*.
+
+    Returns ``None`` for an empty input and ``0.0`` when a single turn is
+    provided, matching the practical behavior expected by downstream reporting.
+    """
+    if not turns:
+        return None
+
+    values = [t.total_damage for t in turns]
+    if len(values) == 1:
+        return 0.0
+
+    return stdev(values)
 
 
 def p90_damage(turns: Sequence[TurnResult]) -> float | None:
@@ -160,6 +176,7 @@ class TurnSimulationMetrics:
     _total_damage: int | None = None
     _max_damage: int | None = None
     _mean_damage: float | None = None
+    _stddev_damage: float | None = None
     _median_damage: float | None = None
     _p90_damage: float | None = None
     _p95_damage: float | None = None
@@ -202,6 +219,7 @@ class TurnSimulationMetrics:
         self._total_damage = total_damage(self.turn_sim_result.turns)
         self._max_damage = max_damage(self.turn_sim_result.turns)
         self._mean_damage = mean_damage(self.turn_sim_result.turns)
+        self._stddev_damage = stddev_damage(self.turn_sim_result.turns)
         self._median_damage = median_damage(self.turn_sim_result.turns)
         self._p90_damage = p90_damage(self.turn_sim_result.turns)
         self._p95_damage = p95_damage(self.turn_sim_result.turns)
@@ -229,6 +247,12 @@ class TurnSimulationMetrics:
         if self._mean_damage is None:
             raise ValueError('Metrics not calculated yet, call calculate() first')
         return self._mean_damage
+
+    @property
+    def stddev_damage(self) -> float:
+        if self._stddev_damage is None:
+            raise ValueError('Metrics not calculated yet, call calculate() first')
+        return self._stddev_damage
 
     @property
     def median_damage(self) -> float:
@@ -299,6 +323,7 @@ class TurnSimulationMetrics:
         # everything.
         pairs: list[tuple[str, str]] = [
             ('DPR/DPT (Mean damage)', f'{self.mean_damage:.2f}'),
+            ('DPR/DPT (Stddev damage)', f'{self.stddev_damage:.2f}'),
             ('DPR/DPT (Median damage)', f'{self.median_damage:.2f}'),
             ('P90 damage', f'{self.p90_damage:.2f}'),
             ('P95 damage', f'{self.p95_damage:.2f}'),
