@@ -8,6 +8,7 @@ from bg3sim.domain.attacks import AttackBonus, AttackProfile
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import DicePool
+from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import ActionCost, ActionType, TurnPlan, TurnStep
 from bg3sim.domain.types import DamageType, RollMode
@@ -105,6 +106,16 @@ class DummySimulationService:
         return SimpleNamespace(rows=[row_14, row_16], seed=req.seed)
 
 
+class FailingSimulationService:
+    def simulate_turns(self, request: object) -> object:
+        _ = request
+        raise InvalidInputError('Invalid turn plan for selected scenario')
+
+    def sweep_ac(self, request: object) -> object:
+        _ = request
+        raise InvalidInputError('Invalid AC sweep inputs')
+
+
 def test_simulate_turns_returns_payload() -> None:
     app = create_app()
     app.dependency_overrides[get_simulation_service] = lambda: DummySimulationService()
@@ -154,6 +165,28 @@ def test_simulate_turns_rejects_unknown_fields() -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_simulate_turns_maps_invalid_input_error_to_422() -> None:
+    app = create_app()
+    app.dependency_overrides[get_simulation_service] = (
+        lambda: FailingSimulationService()
+    )
+    app.dependency_overrides[get_default_turn_plan] = _build_plan
+
+    client = TestClient(app)
+    response = client.post(
+        '/api/v1/simulations/turns',
+        json={'iterations': 1000, 'seed': 123, 'target_ac': 16},
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        'error': {
+            'code': 'invalid_input',
+            'message': 'Invalid turn plan for selected scenario',
+        }
+    }
 
 
 def test_sweep_ac_returns_rows() -> None:
