@@ -9,9 +9,14 @@ from bg3sim.application.dto.simulation_results import (
     AcSweepRowResult,
     TurnSimulationResult,
 )
+from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidationError
+from bg3sim.domain.exceptions import DomainError
+from bg3sim.engine.exceptions import EngineError
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import simulate_turns
+from bg3sim.reporting.exceptions import ReportingError
 from bg3sim.reporting.metrics import TurnSimulationMetrics
+from bg3sim.scenarios.exceptions import ScenarioError
 from bg3sim.scenarios.sweep import sweep_ac
 
 
@@ -21,20 +26,23 @@ class SimulationService:
 
     def simulate_turns(self, request: TurnSimulationRequest) -> TurnSimulationResult:
         if request.n_turns <= 0:
-            raise ValueError('n_turns must be positive')
+            raise UseCaseValidationError('n_turns must be positive')
 
         if request.target_ac <= 0:
-            raise ValueError('target_ac must be positive')
+            raise UseCaseValidationError('target_ac must be positive')
 
         rng = RNG(seed=request.seed)
-        sim_result = simulate_turns(
-            rng=rng,
-            plan=request.plan,
-            target_ac=request.target_ac,
-            n_turns=request.n_turns,
-            budget_spec=request.budget_spec,
-        )
-        metrics = TurnSimulationMetrics(sim_result).calculate()
+        try:
+            sim_result = simulate_turns(
+                rng=rng,
+                plan=request.plan,
+                target_ac=request.target_ac,
+                n_turns=request.n_turns,
+                budget_spec=request.budget_spec,
+            )
+            metrics = TurnSimulationMetrics(sim_result).calculate()
+        except (DomainError, EngineError, ReportingError, ScenarioError) as exc:
+            raise UseCaseExecutionError(f'Failed to simulate turns: {exc}') from exc
 
         return TurnSimulationResult(
             metrics=metrics,
@@ -44,19 +52,22 @@ class SimulationService:
 
     def sweep_ac(self, request: AcSweepRequest) -> AcSweepResult:
         if request.n_turns <= 0:
-            raise ValueError('n_turns must be positive')
+            raise UseCaseValidationError('n_turns must be positive')
 
         if not request.ac_values:
-            raise ValueError('ac_values cannot be empty')
+            raise UseCaseValidationError('ac_values cannot be empty')
 
         rng = RNG(seed=request.seed)
-        sweep_rows = sweep_ac(
-            rng=rng,
-            plan=request.plan,
-            ac_range=sorted(request.ac_values),
-            n_turns=request.n_turns,
-            budget_spec=request.budget_spec,
-        )
+        try:
+            sweep_rows = sweep_ac(
+                rng=rng,
+                plan=request.plan,
+                ac_range=sorted(request.ac_values),
+                n_turns=request.n_turns,
+                budget_spec=request.budget_spec,
+            )
+        except (DomainError, EngineError, ReportingError, ScenarioError) as exc:
+            raise UseCaseExecutionError(f'Failed to sweep AC: {exc}') from exc
 
         rows = [
             AcSweepRowResult(

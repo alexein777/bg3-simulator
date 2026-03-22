@@ -4,11 +4,11 @@ from fastapi.testclient import TestClient
 
 from bg3sim.api.app import create_app
 from bg3sim.api.dependencies import get_default_turn_plan, get_simulation_service
+from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidationError
 from bg3sim.domain.attacks import AttackBonus, AttackProfile
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import DicePool
-from bg3sim.domain.exceptions import InvalidInputError, TurnPlanValidationError
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import ActionCost, ActionType, TurnPlan, TurnStep
 from bg3sim.domain.types import DamageType, RollMode
@@ -109,23 +109,21 @@ class DummySimulationService:
 class FailingSimulationService:
     def simulate_turns(self, request: object) -> object:
         _ = request
-        raise InvalidInputError('Invalid turn plan for selected scenario')
+        raise UseCaseValidationError('Invalid turn plan for selected scenario')
 
     def sweep_ac(self, request: object) -> object:
         _ = request
-        raise InvalidInputError('Invalid AC sweep inputs')
+        raise UseCaseValidationError('Invalid AC sweep inputs')
 
 
-class ValidationFailingSimulationService:
+class ExecutionFailingSimulationService:
     def simulate_turns(self, request: object) -> object:
         _ = request
-        raise TurnPlanValidationError('TurnPlan requires 2 actions but budget has 1')
+        raise UseCaseExecutionError('Failed to simulate turns: upstream failure')
 
     def sweep_ac(self, request: object) -> object:
         _ = request
-        raise TurnPlanValidationError(
-            'TurnPlan requires 2 bonus actions but budget has 1'
-        )
+        raise UseCaseExecutionError('Failed to sweep AC: upstream failure')
 
 
 def test_simulate_turns_returns_payload() -> None:
@@ -179,7 +177,7 @@ def test_simulate_turns_rejects_unknown_fields() -> None:
     assert response.status_code == 422
 
 
-def test_simulate_turns_maps_invalid_input_error_to_422() -> None:
+def test_simulate_turns_maps_use_case_validation_error_to_422() -> None:
     app = create_app()
     app.dependency_overrides[get_simulation_service] = (
         lambda: FailingSimulationService()
@@ -195,16 +193,16 @@ def test_simulate_turns_maps_invalid_input_error_to_422() -> None:
     assert response.status_code == 422
     assert response.json() == {
         'error': {
-            'code': 'invalid_input',
+            'code': 'use_case_validation_error',
             'message': 'Invalid turn plan for selected scenario',
         }
     }
 
 
-def test_simulate_turns_maps_validation_error_to_422() -> None:
+def test_simulate_turns_maps_use_case_execution_error_to_500() -> None:
     app = create_app()
     app.dependency_overrides[get_simulation_service] = (
-        lambda: ValidationFailingSimulationService()
+        lambda: ExecutionFailingSimulationService()
     )
     app.dependency_overrides[get_default_turn_plan] = _build_plan
 
@@ -214,11 +212,11 @@ def test_simulate_turns_maps_validation_error_to_422() -> None:
         json={'iterations': 1000, 'seed': 123, 'target_ac': 16},
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 500
     assert response.json() == {
         'error': {
-            'code': 'validation_error',
-            'message': 'TurnPlan requires 2 actions but budget has 1',
+            'code': 'use_case_execution_error',
+            'message': 'Failed to simulate turns: upstream failure',
         }
     }
 
