@@ -126,6 +126,16 @@ input {
     background: rgba(255, 255, 255, 0.9);
 }
 
+select {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.55rem 0.7rem;
+    font-size: 1rem;
+    font-family: inherit;
+    background: rgba(255, 255, 255, 0.9);
+}
+
 button {
     margin-top: 0.2rem;
     border: 0;
@@ -147,6 +157,101 @@ button:disabled {
 .error {
     color: var(--danger);
     font-weight: 500;
+}
+
+.subsection {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0.85rem;
+    background: rgba(255, 255, 255, 0.55);
+}
+
+.subsection h3,
+.subsection h4 {
+    margin: 0 0 0.5rem;
+}
+
+.subsection-tight {
+    margin-top: 0.7rem;
+}
+
+.subsection-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.45rem;
+}
+
+.inline-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+.inline-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+.nested-card {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0.7rem;
+    margin-bottom: 0.7rem;
+    background: rgba(255, 255, 255, 0.72);
+}
+
+.nested-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.nested-row {
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 0.6rem;
+    margin-bottom: 0.55rem;
+    display: grid;
+    gap: 0.45rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: end;
+}
+
+.button-secondary {
+    background: linear-gradient(120deg, #4d5f57, #60756c);
+    width: auto;
+}
+
+.button-danger {
+    background: linear-gradient(120deg, #93483f, #ab574c);
+    width: auto;
+}
+
+.checkbox-line {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.35rem;
+    font-weight: 500;
+}
+
+.checkbox-line input {
+    width: auto;
+}
+
+.summary-box {
+    background: rgba(214, 232, 219, 0.5);
+}
+
+.summary-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.5rem;
 }
 
 .metrics-grid {
@@ -198,5 +303,11 @@ button:disabled {
 
     .page-shell {
         padding-top: 1rem;
+    }
+
+    .inline-grid-2,
+    .inline-grid-3,
+    .nested-row {
+        grid-template-columns: 1fr;
     }
 }

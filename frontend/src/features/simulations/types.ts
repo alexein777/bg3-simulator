@@ -6,6 +6,100 @@ export type TurnSimulationRequest = {
     iterations: number;
     seed: number | null;
     target_ac: number;
+    plan: TurnPlanRequest;
+    budget_spec: TurnBudgetSpecRequest;
+};
+
+export type SourceRefRequest = {
+    kind: SourceKind;
+    name: string;
+    description?: string;
+    tags?: string[];
+};
+
+export type SourceKind =
+    | 'weapon'
+    | 'spell'
+    | 'item'
+    | 'feat'
+    | 'attribute'
+    | 'proficiency'
+    | 'class_feature'
+    | 'condition'
+    | 'other';
+
+export type RollMode = 'normal' | 'advantage' | 'disadvantage';
+
+export type DamageType =
+    | 'untyped'
+    | 'slashing'
+    | 'piercing'
+    | 'bludgeoning'
+    | 'fire'
+    | 'cold'
+    | 'lightning'
+    | 'thunder'
+    | 'poison'
+    | 'acid'
+    | 'force'
+    | 'necrotic'
+    | 'radiant'
+    | 'psychic';
+
+export type AttackBonusComponentRequest = {
+    source: SourceRefRequest;
+    flat: number;
+    pool_label: string | null;
+};
+
+export type AttackBonusRequest = {
+    components: AttackBonusComponentRequest[];
+};
+
+export type DamageComponentRequest = {
+    source: SourceRefRequest;
+    flat_bonus: number;
+    pool_label: string | null;
+    damage_type: DamageType;
+};
+
+export type DamageProfileRequest = {
+    components: DamageComponentRequest[];
+};
+
+export type D20TestSpecRequest = {
+    mode: RollMode;
+    halfling_luck: boolean;
+};
+
+export type AttackProfileRequest = {
+    name: string;
+    attack_bonus: AttackBonusRequest;
+    damage: DamageProfileRequest;
+    spec: D20TestSpecRequest;
+    crit_min: number;
+};
+
+export type ActionType = 'action' | 'bonus_action';
+
+export type ActionCostRequest = {
+    kind: ActionType;
+    amount: number;
+};
+
+export type TurnStepRequest = {
+    name: string;
+    cost: ActionCostRequest;
+    attack: AttackProfileRequest;
+};
+
+export type TurnPlanRequest = {
+    steps: TurnStepRequest[];
+};
+
+export type TurnBudgetSpecRequest = {
+    actions: number;
+    bonus_actions: number;
 };
 
 export type TurnMetrics = {
