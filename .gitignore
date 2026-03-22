@@ -217,3 +217,9 @@ __marimo__/
 
 tmp/
 tmp.*
+
+# Frontend (Vite + React)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
