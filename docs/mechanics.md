@@ -30,9 +30,9 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 
 | Mechanic | Engine behavior | Class | Status |
 |---|---|---|---|
-| Advantage/disadvantage: roll 2d20 and keep the higher/lower | `engine/rolls.py:24-27` | BG3-confirmed | Matches |
+| Advantage/disadvantage: roll 2d20 and keep the higher/lower | `engine/rolls.py:21-25` | BG3-confirmed | Matches |
 | Multiple sources don't stack. Any advantage plus any disadvantage gives a normal roll | Not modeled. The user picks the net `RollMode` per attack | BG3-confirmed ([Advantage]) | Not modeled |
-| **Halfling Luck** | `engine/rolls.py:21` rerolls a natural 1 **on the first die only**, then applies adv/dis. Set by commit `bb36495` | BG3-confirmed for advantage (patch 6+): each die showing 1 is rerolled, and both are rerolled if both show 1 ([Halfling Luck]). BG3-inferred for disadvantage: the wiki's ×1.10 hit multiplier ≈ 1.05², which implies each die is rerolled independently | **Diverges.** The engine under-applies Luck. The gap is material with disadvantage (×1.05 vs ×1.10 hit chance). Roadmap S3, awaiting decision |
+| **Halfling Luck**: every d20 showing a natural 1 is rerolled once and the new value kept, even if it's 1 again. With advantage or disadvantage, each die is rerolled independently | `_roll_d20`, `engine/rolls.py:29`, used for each die by `roll_d20_test` | BG3-confirmed for advantage (patch 6+): one 1 is rerolled, and both are rerolled if both dice show 1 ([Halfling Luck]). The disadvantage behavior isn't stated in the text, but the wiki's "Chances of succeeding" table matches independent per-die rerolls exactly (target 3: 99.7% with advantage, 89.3% with disadvantage) | **Matches.** Fixed in S3; the engine used to reroll only the first die (commit `bb36495`). `test_halfling_luck_success_chances_match_the_bg3_wiki_table` computes exact chances and checks them against the wiki table |
 
 ## Damage
 

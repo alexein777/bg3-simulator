@@ -73,9 +73,9 @@ implementation.
    3. Pay the cost with `ActionBudget.pay`, which raises on an unaffordable cost
       and never coerces silently.
    4. For an attack step, call `resolve_attack`:
-      1. `roll_d20_test`: roll the first d20, applying Halfling Luck's reroll if
-         it shows a 1 (first die only). For advantage or disadvantage, roll a
-         second d20.
+      1. `roll_d20_test`: roll a d20; for advantage or disadvantage, roll a
+         second one. With Halfling Luck, a die that shows a 1 is rerolled once
+         before the next die is rolled, and the new value is kept.
       2. `roll_attack_bonus`: each component adds its flat value, then rolls its
          dice in order.
       3. `classify_attack_roll`: a natural 1 is a MISS, a natural roll ≥

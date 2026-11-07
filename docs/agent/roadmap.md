@@ -23,13 +23,14 @@ the product owner's approval.
 5. (Feb–Mar 2026) Monte Carlo simulation, metrics, aggregates, plots, and AC sweeps.
 6. (Feb–Mar 2026) Application service, FastAPI, error taxonomy, and CORS.
 7. (Feb–Mar 2026) React UI: the TurnPlan builder form (`67c02aa`).
-8. **R0 clean baseline (2026-11-07).** This also completed the former slices S1 and S2:
+8. **R0 clean baseline (2026-11-07, branch `feature/clean-baseline`).** This also completed the former slices S1 and S2:
    - custom-plan simulation works end to end, and every user error is a 422;
    - lint, format, and mypy-strict checks pass;
    - 100% branch coverage;
    - seeded outputs are identical to before;
    - the frontend form is split into components, with tests;
    - build artifacts are untracked.
+9. **S3 Halfling Luck fidelity (2026-11-07, branch `feature/halfling-luck`).** Every d20 showing a natural 1 is rerolled once, matching BG3 patch 6+.
 
 ## Uncommitted work (product owner's)
 
@@ -41,7 +42,6 @@ the product owner's approval.
 
 | # | Severity | Issue | Where | Slice |
 |---|---|---|---|---|
-| 4 | Major (rules) | Halfling Luck only rerolls the first d20. BG3 (patch 6 onward) rerolls every die that shows a natural 1. | `engine/rolls.py:21` | S3 |
 | 6 | Minor | An AC sweep uses one RNG stream, so a per-AC result depends on which other ACs are in the request. | `scenarios/sweep.py` | S6 |
 | 11 | Minor | The API allows 2M iterations, about 30 s and more than 1 GB. | `api/schemas/simulation.py` | backlog |
 | 13 | Minor | `numpy`, `pandas`, `scipy`, and `typer` are declared dependencies but `src` never imports them. Removing them needs approval. | `pyproject.toml` | backlog |
@@ -60,9 +60,10 @@ Fixed in R0, each with a regression test:
 - damage-type plot labels;
 - a test that never ran because of a `tet_` typo.
 
+Fixed in S3: #4, Halfling Luck rerolled only the first d20. It now matches BG3 patch 6+, checked against the bg3.wiki probability table.
+
 ## Ordered slices
 
-- **S3: Halfling Luck fidelity.** Reroll each d20 that shows a natural 1, once, under normal, advantage, and disadvantage rolls. The current rule is pinned by `tests/engine/test_rolls.py`. The seeded regression pins will change (expected). *Needs decision D3.*
 - **S4: Once-per-turn damage rider (Sneak Attack) in the engine.** A `TurnPlan` declares a rider (for example 2d6 Sneak Attack) that's added to the **first eligible hit** of the turn. Its dice double on a crit, and it's attributed to its own source. Eligibility is marked per attack; the engine doesn't infer advantage or adjacency. *Policy D6.*
 - **S5: Riders in the API and UI.** Expose S4 through the schemas, mappers, and `TurnStepEditor`.
 - **S6: AC sweep for custom plans in the API and UI.** `/sweep/ac` accepts `plan`/`budget_spec` (reusing `api/mappers.py`), and the UI shows a per-AC table or chart. Fix #6. *Decision D4.*
@@ -89,7 +90,7 @@ Fixed in R0, each with a regression test:
 
 **Open decisions for the product owner**
 
-- **D3:** Replace the deliberate "first die only" Halfling Luck rule (`bb36495`) with the BG3 patch 6+ behavior? **Approved 2026-11-07** (S3).
+- **D3:** Replace the deliberate "first die only" Halfling Luck rule (`bb36495`) with the BG3 patch 6+ behavior? **Approved and done 2026-11-07** (S3).
 - **D4 (at S6):** Give each AC its own RNG, derived from the request seed? This changes existing seeded sweep numbers. Proposed: yes.
 - **D6 (at S4):** Sneak Attack policy: greedy, applied to the first eligible hit on the rogue's own turn, with no "hold for crit". Proposed: yes, labeled as a project rule.
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
