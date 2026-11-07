@@ -118,3 +118,17 @@ def test_sweep_row_lookup_returns_matching_row() -> None:
 
     row = SweepRow.get_by_ac(rows, 14)
     assert row.ac == 14
+
+
+def test_sweep_ac_accepts_a_generator() -> None:
+    # Regression: the AC iterable used to be consumed twice, yielding no rows.
+    plan, budget = _build_basic_plan()
+    rows = sweep_ac(
+        rng=RNG(seed=1),
+        plan=plan,
+        ac_range=(ac for ac in [12, 14]),
+        n_turns=10,
+        budget_spec=budget,
+    )
+
+    assert [row.ac for row in rows] == [12, 14]

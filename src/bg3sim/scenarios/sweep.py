@@ -30,18 +30,18 @@ def sweep_ac(
     n_turns: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
 ) -> list[SweepRow]:
-    sorted_ac_range = sorted(ac_range)
-    if not sorted_ac_range:
+    ac_values = list(ac_range)  # iterate once: ac_range may be a generator
+    if not ac_values:
         raise ScenarioValidationError('AC range cannot be empty')
 
-    if sorted_ac_range[0] <= 0:
+    if min(ac_values) <= 0:
         raise ScenarioValidationError('AC values must be positive integers')
 
     if n_turns <= 0:
         raise ScenarioValidationError('Number of turns must be a positive integer')
 
     rows = []
-    for ac in ac_range:
+    for ac in ac_values:
         sim_res = simulate_turns(
             rng, plan=plan, target_ac=ac, n_turns=n_turns, budget_spec=budget_spec
         )
