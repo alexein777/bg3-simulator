@@ -27,5 +27,3 @@ def test_rng_range() -> None:
     for _ in range(100):
         value = rng.randint(1, 10)
         assert 1 <= value <= 10
-
-

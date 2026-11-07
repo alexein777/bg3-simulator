@@ -1,91 +1,112 @@
 import pytest
 
-from bg3sim.domain.attacks import AttackBonus, AttackBonusComponent, AttackProfile
+from bg3sim.domain.attacks import (
+    AttackBonus,
+    AttackBonusComponent,
+    AttackBonusRollContribution,
+    AttackBonusRollResult,
+    AttackProfile,
+    AttackRollResult,
+)
 from bg3sim.domain.dice import DicePool
 from bg3sim.domain.exceptions import InvalidInputError
-from bg3sim.domain.sources import SourceKind, SourceRef
+from bg3sim.domain.types import HitOutcome
+from tests.support import attack_profile, attack_result, source
 
 
-@pytest.fixture
-def attack_bonus() -> AttackBonus:
-    src = SourceRef(kind=SourceKind.OTHER, name='Test Source')
-    component = AttackBonusComponent(source=src, flat=2)
-    return AttackBonus(components=(component,))
-
-
-def test_attack_profile_crit_min_validation(attack_bonus) -> None:
-    pool = DicePool.from_label('1d6')
-    with pytest.raises(InvalidInputError, match='crit_min must be in \\[1, 20\\]'):
+@pytest.mark.parametrize('crit_min', [0, 21])
+def test_attack_profile_rejects_crit_min_outside_d20_range(crit_min: int) -> None:
+    valid = attack_profile()
+    with pytest.raises(InvalidInputError, match=r'crit_min must be in \[1, 20\]'):
         AttackProfile(
             name='Invalid Crit Min',
-            attack_bonus=attack_bonus,
-            damage=pool,
-            crit_min=0,  # Invalid crit_min
-        )
-
-    with pytest.raises(InvalidInputError, match='crit_min must be in \\[1, 20\\]'):
-        AttackProfile(
-            name='Invalid Crit Min',
-            attack_bonus=attack_bonus,
-            damage=pool,
-            crit_min=21,  # Invalid crit_min
+            attack_bonus=valid.attack_bonus,
+            damage=valid.damage,
+            crit_min=crit_min,
         )
 
 
-def test_attack_bonus_component_validation() -> None:
+def test_attack_bonus_component_requires_dice_or_non_zero_flat() -> None:
     with pytest.raises(
         InvalidInputError,
         match='AttackBonusComponent must have dice or non-zero flat bonus',
     ):
-        src = SourceRef(kind=SourceKind.OTHER, name='Test Source')
-        AttackBonusComponent(source=src)  # No flat or pool
+        AttackBonusComponent(source=source())
 
-    # Valid component with flat bonus
-    src_flat = SourceRef(kind=SourceKind.OTHER, name='Flat Bonus')
-    component_flat = AttackBonusComponent(source=src_flat, flat=3)
-    assert component_flat.flat == 3
-    assert component_flat.pool is None
 
-    # Valid component with dice pool
-    src_pool = SourceRef(kind=SourceKind.OTHER, name='Dice Bonus')
+def test_attack_bonus_component_allows_flat_pool_or_negative_flat() -> None:
     pool = DicePool.from_label('1d4')
-    component_pool = AttackBonusComponent(source=src_pool, pool=pool)
-    assert component_pool.flat == 0
-    assert component_pool.pool == pool
+
+    assert AttackBonusComponent(source=source(), flat=3).pool is None
+    assert AttackBonusComponent(source=source(), pool=pool).flat == 0
+    assert AttackBonusComponent(source=source(), flat=-1).flat == -1
 
 
-def test_attack_bonus_validation() -> None:
+def test_attack_bonus_requires_components_and_stores_a_tuple() -> None:
     with pytest.raises(
         InvalidInputError, match='AttackBonus must have at least one component'
     ):
-        AttackBonus(components=())  # No components
+        AttackBonus(components=())
 
-    # Valid AttackBonus with one component
-    src = SourceRef(kind=SourceKind.OTHER, name='Test Source')
-    component = AttackBonusComponent(source=src, flat=2)
-    bonus = AttackBonus(components=(component,))
-    assert len(bonus.components) == 1
-    assert bonus.components[0] == component
+    component = AttackBonusComponent(source=source(), flat=2)
+    components = [component]
+    bonus = AttackBonus(components=components)
+    components.clear()
+
+    assert bonus.components == (component,)
 
 
 def test_attack_bonus_flat_constructor() -> None:
-    src = SourceRef(kind=SourceKind.OTHER, name='Flat Bonus Source')
+    src = source('Flat Bonus Source')
     bonus = AttackBonus.flat(value=4, source=src)
-    component = bonus.components[0]
 
-    assert len(bonus.components) == 1
-    assert component.source == src
-    assert component.flat == 4
-    assert component.pool is None
+    assert bonus.components == (AttackBonusComponent(source=src, flat=4),)
 
 
 def test_attack_bonus_pool_constructor() -> None:
-    src = SourceRef(kind=SourceKind.OTHER, name='Pool Bonus Source')
+    src = source('Pool Bonus Source')
     pool = DicePool.from_label('1d6')
     bonus = AttackBonus.pool(pool=pool, source=src)
-    component = bonus.components[0]
 
-    assert len(bonus.components) == 1
-    assert component.source == src
-    assert component.flat == 0
-    assert component.pool == pool
+    assert bonus.components == (AttackBonusComponent(source=src, pool=pool),)
+
+
+def test_attack_bonus_roll_result_total_is_sum_of_contributions() -> None:
+    result = AttackBonusRollResult(
+        contributions=[
+            AttackBonusRollContribution(source=source('DEX'), amount=4),
+            AttackBonusRollContribution(source=source('Bless'), amount=3),
+        ]
+    )
+
+    assert result.total == 7
+    assert AttackBonusRollResult().total == 0
+
+
+@pytest.mark.parametrize('natural_roll', [0, 21])
+def test_attack_roll_result_rejects_impossible_natural_roll(natural_roll: int) -> None:
+    with pytest.raises(InvalidInputError, match=r'natural_roll must be in \[1, 20\]'):
+        AttackRollResult(
+            natural_roll=natural_roll,
+            bonus_result=AttackBonusRollResult(),
+            hit_outcome=HitOutcome.MISS,
+        )
+
+
+def test_attack_roll_result_total_adds_bonus_to_natural_roll() -> None:
+    roll = AttackRollResult(
+        natural_roll=12,
+        bonus_result=AttackBonusRollResult(
+            contributions=[AttackBonusRollContribution(source=source(), amount=5)]
+        ),
+        hit_outcome=HitOutcome.HIT,
+    )
+
+    assert roll.total == 17
+
+
+def test_attack_result_exposes_outcome_and_damage() -> None:
+    result = attack_result(9, outcome=HitOutcome.CRIT)
+
+    assert result.hit_outcome == HitOutcome.CRIT
+    assert result.total_damage == 9

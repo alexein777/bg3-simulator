@@ -1,58 +1,44 @@
 import pytest
 
-from bg3sim.domain.attacks import AttackBonus, AttackProfile
-from bg3sim.domain.d20 import D20TestSpec
-from bg3sim.domain.damages import DamageComponent, DamageProfile
-from bg3sim.domain.dice import DicePool
-from bg3sim.domain.sources import SourceKind, SourceRef
-from bg3sim.domain.types import DamageType, RollMode
+from bg3sim.domain.turns import TurnResult
 from bg3sim.engine.exceptions import SimulationParameterError
 from bg3sim.engine.rng import RNG
-from bg3sim.engine.simulation import AttackSimSummary, simulate_attacks
+from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
+from tests.support import action_and_bonus_action_plan, attack_result
 
 
-@pytest.fixture
-def attack_profile():
-    """Reusable AttackProfile instance for tests."""
-    damage_component = DamageComponent(
-        pool=DicePool.from_label('1d6'),
-        source=SourceRef(kind=SourceKind.WEAPON, name='Test Sword'),
-        flat_bonus=2,
-        damage_type=DamageType.SLASHING,
-    )
-    damage_profile = DamageProfile(components=[damage_component])
-    attack_bonus = AttackBonus.flat(
-        5, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
-    )
-    spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
-
-    return AttackProfile(
-        name='test_attack',
-        attack_bonus=attack_bonus,
-        damage=damage_profile,
-        spec=spec,
-        crit_min=20,
-    )
-
-
-def test_simulate_attacks_invalid_n(attack_profile):
-    rng = RNG(seed=123)
+def test_turns_sim_result_requires_at_least_one_turn() -> None:
     with pytest.raises(
-        SimulationParameterError, match='Number of attacks must be a positive integer'
+        SimulationParameterError, match='TurnsSimResult requires at least one turn'
     ):
-        simulate_attacks(rng, profile=attack_profile, target_ac=10, n=0)
-
-    with pytest.raises(
-        SimulationParameterError, match='Number of attacks must be a positive integer'
-    ):
-        simulate_attacks(rng, profile=attack_profile, target_ac=10, n=-5)
+        TurnsSimResult(turns=[])
 
 
-def test_simulate_attacks_deterministic(attack_profile) -> None:
-    seed = 123
-    rng1 = RNG(seed=seed)
-    rng2 = RNG(seed=seed)
+def test_turns_sim_result_flattens_damage_and_attacks() -> None:
+    a, b, c = attack_result(4), attack_result(0), attack_result(9)
+    sim = TurnsSimResult(turns=[TurnResult(attacks=[a, b]), TurnResult(attacks=[c])])
 
-    summary1 = simulate_attacks(rng1, profile=attack_profile, target_ac=10, n=1000)
-    summary2 = simulate_attacks(rng2, profile=attack_profile, target_ac=10, n=1000)
-    assert summary1 == summary2
+    assert sim.turns == (TurnResult(attacks=[a, b]), TurnResult(attacks=[c]))
+    assert sim.damage_per_turn == [4, 9]
+    assert sim.all_attacks == [a, b, c]
+
+
+def test_simulate_turns_rejects_non_positive_turn_count() -> None:
+    plan, _ = action_and_bonus_action_plan()
+    with pytest.raises(SimulationParameterError, match='n_turns must be positive'):
+        simulate_turns(rng=RNG(seed=1), plan=plan, target_ac=10, n_turns=0)
+
+
+def test_simulate_turns_runs_requested_turns_reproducibly() -> None:
+    plan, budget = action_and_bonus_action_plan()
+
+    sim1 = simulate_turns(
+        RNG(seed=123), plan, target_ac=14, n_turns=200, budget_spec=budget
+    )
+    sim2 = simulate_turns(
+        RNG(seed=123), plan, target_ac=14, n_turns=200, budget_spec=budget
+    )
+
+    assert len(sim1.turns) == 200
+    assert all(len(turn.attacks) == 2 for turn in sim1.turns)
+    assert sim1 == sim2

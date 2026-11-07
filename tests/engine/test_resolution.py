@@ -1,160 +1,91 @@
+import pytest
+
 from bg3sim.domain.attacks import AttackBonus, AttackBonusComponent
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.dice import DicePool
-from bg3sim.domain.sources import SourceKind, SourceRef
+from bg3sim.domain.sources import SourceKind
 from bg3sim.domain.types import HitOutcome, RollMode
-from bg3sim.engine.resolution import resolve_attack_roll, roll_attack_bonus
-from bg3sim.engine.rng import RNG
+from bg3sim.engine.resolution import (
+    classify_attack_roll,
+    resolve_attack_roll,
+    roll_attack_bonus,
+)
+from tests.support import ScriptedRandom, source
 
 
-def test_roll_attack_bonus_flat_only() -> None:
-    rng = RNG(seed=123)
+@pytest.mark.parametrize(
+    ('natural', 'total', 'target_ac', 'crit_min', 'expected'),
+    [
+        # A natural 1 misses no matter the total.
+        (1, 1001, 1, 20, HitOutcome.MISS),
+        # A natural 20 crits (and hits) no matter the AC.
+        (20, -980, 100, 20, HitOutcome.CRIT),
+        # An expanded crit range crits even when the total is below AC (BG3).
+        (19, 21, 30, 19, HitOutcome.CRIT),
+        (18, 21, 30, 19, HitOutcome.MISS),
+        # Otherwise the total is compared with AC; meeting it hits.
+        (10, 16, 16, 20, HitOutcome.HIT),
+        (10, 15, 16, 20, HitOutcome.MISS),
+        (2, 40, 16, 20, HitOutcome.HIT),
+    ],
+)
+def test_classify_attack_roll(
+    natural: int, total: int, target_ac: int, crit_min: int, expected: HitOutcome
+) -> None:
+    assert classify_attack_roll(natural, total, target_ac, crit_min) == expected
 
-    src = SourceRef(kind=SourceKind.OTHER, name='Base attack bonus')
-    bonus = AttackBonus.flat(7, source=src)
 
-    res = roll_attack_bonus(rng, bonus)
+def test_roll_attack_bonus_flat_only_draws_no_dice() -> None:
+    rng = ScriptedRandom([])
+    src = source('Base attack bonus')
+
+    res = roll_attack_bonus(rng, AttackBonus.flat(7, source=src))
 
     assert res.total == 7
-    assert len(res.contributions) == 1
-    assert res.contributions[0].source == src
-    assert res.contributions[0].amount == 7
+    assert [(c.source, c.amount) for c in res.contributions] == [(src, 7)]
 
 
-def test_roll_attack_bonus_includes_dice_pool() -> None:
-    rng = RNG(seed=42)
-
-    base = SourceRef(kind=SourceKind.OTHER, name='Base attack bonus')
-    bless = SourceRef(kind=SourceKind.SPELL, name='Bless')
-
+def test_roll_attack_bonus_rolls_dice_and_keeps_attribution() -> None:
+    base = source('Base attack bonus')
+    bless = source('Bless', SourceKind.SPELL)
     bonus = AttackBonus(
-        components=(
+        components=[
             AttackBonusComponent(source=base, flat=5),
-            AttackBonusComponent(source=bless, pool=DicePool.from_label('1d4')),
-        )
+            AttackBonusComponent(
+                source=bless, pool=DicePool.from_label('1d4'), flat=-1
+            ),
+        ]
     )
 
-    res = roll_attack_bonus(rng, bonus)
+    res = roll_attack_bonus(ScriptedRandom([3]), bonus)
 
-    # deterministic with seed: we don't assert exact d4 face unless you want;
-    # we assert bounds and attribution
-    assert 6 <= res.total <= 9
-    assert len(res.contributions) == 2
-    assert res.contributions[0].amount == 5
-    assert 1 <= res.contributions[1].amount <= 4
+    assert res.total == 7
+    assert [(c.source, c.amount) for c in res.contributions] == [(base, 5), (bless, 2)]
 
 
-def test_resolve_attack_roll_nat1_auto_miss(mocker):
-    rng = RNG(seed=123)
-    spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
+def test_resolve_attack_roll_draws_d20_before_bonus_dice() -> None:
+    bonus = AttackBonus.pool(DicePool.from_label('1d4'), source=source('Bless'))
+    rng = ScriptedRandom([14, 2])
 
-    # Patch the function used by `resolve_attack_roll` so it always returns 1.
-    # `resolution` imports `roll_d20_test` at module scope, so patch that target.
-    mocker.patch('bg3sim.engine.resolution.roll_d20_test', return_value=1)
+    res = resolve_attack_roll(rng, spec=D20TestSpec(), attack_bonus=bonus, target_ac=16)
 
-    bonus = AttackBonus.flat(
-        1000, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
+    assert res.natural_roll == 14
+    assert res.bonus_result.total == 2
+    assert res.total == 16
+    assert res.hit_outcome == HitOutcome.HIT
+    assert rng.remaining == 0
+
+
+def test_resolve_attack_roll_uses_roll_mode_and_crit_range() -> None:
+    bonus = AttackBonus.flat(1, source=source())
+
+    res = resolve_attack_roll(
+        ScriptedRandom([3, 19]),
+        spec=D20TestSpec(mode=RollMode.ADVANTAGE),
+        attack_bonus=bonus,
+        target_ac=25,
+        crit_min=19,
     )
-    res = resolve_attack_roll(rng=rng, spec=spec, attack_bonus=bonus, target_ac=1)
 
-    assert res.hit_outcome == HitOutcome.MISS
-
-
-def test_resolve_attack_roll_nat20_auto_crit(mocker):
-    rng = RNG(seed=123)
-    spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
-
-    # Patch the function used by `resolve_attack_roll` so it always returns 20.
-    # `resolution` imports `roll_d20_test` at module scope, so patch that target.
-    mocker.patch('bg3sim.engine.resolution.roll_d20_test', return_value=20)
-
-    bonus = AttackBonus.flat(
-        -1000, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
-    )
-    res = resolve_attack_roll(rng=rng, spec=spec, attack_bonus=bonus, target_ac=100)
-
+    assert res.natural_roll == 19
     assert res.hit_outcome == HitOutcome.CRIT
-
-
-def test_resolve_attack_roll_total_equals_ac_is_hit(mocker):
-    rng = RNG(seed=123)
-    spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
-    roll = 2  # Fix the natural roll to 2 for deterministic testing
-
-    for ac in range(2, 31):
-        flat_bonus = 1 if ac - roll == 0 else ac - roll
-        attack_bonus = AttackBonus.flat(
-            flat_bonus, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
-        )  # Set bonus so that total roll equals AC
-        mocker.patch('bg3sim.engine.resolution.roll_d20_test', return_value=roll)
-        res = resolve_attack_roll(
-            rng=rng, spec=spec, attack_bonus=attack_bonus, target_ac=ac
-        )
-        assert res.hit_outcome == HitOutcome.HIT
-
-
-def test_resolve_attack_roll_total_less_than_ac_is_miss(mocker):
-    rng = RNG(seed=123)
-    spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
-    roll = 2  # Fix the natural roll to 2 for deterministic testing
-
-    for ac in range(2, 31):
-        flat_bonus = -1 if ac - roll - 1 == 0 else ac - roll - 1
-        attack_bonus = AttackBonus.flat(
-            flat_bonus, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
-        )  # Set bonus so that total roll is 1 less than AC
-        mocker.patch('bg3sim.engine.resolution.roll_d20_test', return_value=roll)
-        res = resolve_attack_roll(
-            rng=rng, spec=spec, attack_bonus=attack_bonus, target_ac=ac
-        )
-        assert res.hit_outcome == HitOutcome.MISS
-
-
-def test_resolve_attack_roll_expanded_crit_range(mocker):
-    rng = RNG(seed=123)
-    spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
-    flat_bonus = 2
-    attack_bonus = AttackBonus.flat(
-        flat_bonus, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
-    )
-
-    for crit_min in range(2, 20):
-        # Patch the function used by `resolve_attack_roll` so it always returns `crit_min`.
-        # `resolution` imports `roll_d20_test` at module scope, so patch that target.
-        mocker.patch('bg3sim.engine.resolution.roll_d20_test', return_value=crit_min)
-        target_ac = (
-            crit_min + flat_bonus
-        )  # So the roll would hit but only crit if `crit_min` is met
-
-        res = resolve_attack_roll(
-            rng=rng,
-            spec=spec,
-            attack_bonus=attack_bonus,
-            target_ac=target_ac,
-            crit_min=crit_min,
-        )
-
-        assert res.hit_outcome == HitOutcome.CRIT
-
-
-def test_resolve_attack_roll_expanded_crit_range_roll_hits_regardless_of_ac(mocker):
-    rng = RNG(seed=123)
-    spec = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
-    flat_bonus = -1000
-    attack_bonus = AttackBonus.flat(
-        flat_bonus, source=SourceRef(kind=SourceKind.OTHER, name='Test Bonus')
-    )
-    target_ac = 1000
-
-    for crit_min in range(2, 20):
-        mocker.patch('bg3sim.engine.resolution.roll_d20_test', return_value=crit_min)
-
-        res = resolve_attack_roll(
-            rng=rng,
-            spec=spec,
-            attack_bonus=attack_bonus,
-            target_ac=target_ac,
-            crit_min=crit_min,
-        )
-
-        assert res.hit_outcome == HitOutcome.CRIT

@@ -1,10 +1,15 @@
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Sequence
+from typing import TYPE_CHECKING
 
 from bg3sim.domain.attacks import AttackProfile, AttackResult
 from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.types import HitOutcome
+
+if TYPE_CHECKING:
+    # predicates.py depends on TurnResult, so import it for typing only.
+    from bg3sim.domain.predicates import Predicate
 
 
 class ActionType(Enum):
@@ -26,11 +31,14 @@ class ActionCost:
 @dataclass(frozen=True, slots=True)
 class TurnResult:
     """
-    One simulated turn: list of executed attacks (actions + bonus actions),
-    with full damage breakdown per attack.
+    One simulated turn: the attacks executed (in order), each with its full
+    damage breakdown.
     """
 
-    attacks: Sequence[AttackResult]
+    attacks: Sequence[AttackResult] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, 'attacks', tuple(self.attacks))
 
     @property
     def total_damage(self) -> int:
@@ -42,22 +50,26 @@ class TurnResult:
 
     @property
     def had_hit(self) -> bool:
-        outcomes = [a.hit_outcome for a in self.attacks]
-        return any(o in (HitOutcome.HIT, HitOutcome.CRIT) for o in outcomes)
+        return any(
+            a.hit_outcome in (HitOutcome.HIT, HitOutcome.CRIT) for a in self.attacks
+        )
 
     @property
     def had_crit(self) -> bool:
-        outcomes = [a.hit_outcome for a in self.attacks]
-        return any(o == HitOutcome.CRIT for o in outcomes)
+        return any(a.hit_outcome == HitOutcome.CRIT for a in self.attacks)
 
 
 @dataclass(frozen=True, slots=True)
 class TurnStep:
-    cost: ActionCost = field(
-        default_factory=lambda: ActionCost(ActionType.ACTION, amount=1)
-    )
+    """
+    One step of a turn plan. A step with a ``condition`` is optional: it runs
+    only if the condition holds for the attacks made so far this turn and the
+    remaining budget can pay for it.
+    """
+
+    cost: ActionCost = field(default_factory=lambda: ActionCost(ActionType.ACTION))
     attack: AttackProfile | None = None
-    condition: object | None = None  # object to avoid circular import with Predicate
+    condition: 'Predicate | None' = None
     name: str = ''
 
     def __post_init__(self) -> None:
@@ -79,7 +91,7 @@ class TurnStep:
         return self.condition is not None
 
     def satisfied(self, turn_result: TurnResult) -> bool:
-        if not self.is_conditional:
+        if self.condition is None:
             return True
 
         return self.condition.satisfied(turn_result)
@@ -88,13 +100,16 @@ class TurnStep:
 @dataclass(frozen=True, slots=True)
 class TurnPlan:
     """
-    A declarative plan for what happens in one turn.
-    v1: deterministic sequence; no conditional branches/resources yet.
+    A declarative plan for one turn: steps execute in order. Unconditional steps
+    always run (and must fit the budget); conditional steps run only when their
+    condition holds and the budget allows.
     """
 
-    steps: Sequence[TurnStep] = ()
+    steps: Sequence[TurnStep]
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, 'steps', tuple(self.steps))
+
         if not self.steps:
             raise InvalidInputError(
                 'TurnPlan must contain a non-empty sequence of steps'
@@ -103,6 +118,8 @@ class TurnPlan:
 
 @dataclass(frozen=True, slots=True)
 class TurnBudgetSpec:
+    """Action economy available in one turn."""
+
     actions: int = 1
     bonus_actions: int = 1
 

@@ -21,10 +21,10 @@ def test_die_invalid_sides() -> None:
             Die(sides)
 
 
-def tet_die_immutable() -> None:
+def test_die_immutable() -> None:
     die = Die(6)
     with pytest.raises(dataclasses.FrozenInstanceError):
-        die.sides = 8
+        die.sides = 8  # type: ignore[misc]
 
 
 def test_die_roll_range() -> None:
@@ -77,10 +77,11 @@ def test_dice_pool_invalid_non_positive_count() -> None:
 
 def test_dice_pool_invalid_excessive_count() -> None:
     die = Die(6)
+    assert DicePool(die, DicePool.MAX_COUNT).count == 1000
     with pytest.raises(
         InvalidInputError, match='Count must be at most 1000 dice to prevent abuse'
     ):
-        DicePool(die, 1001)
+        DicePool(die, DicePool.MAX_COUNT + 1)
 
 
 def test_dice_pool_roll_length() -> None:
@@ -228,8 +229,8 @@ def test_pool_roll_input_is_normalized_and_immutable() -> None:
     assert pr.rolls == (2, 3, 4)
 
     # should be frozen dataclass: attempts to assign must raise
-    with pytest.raises(Exception):
-        pr.rolls = (1, 1, 1)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        pr.rolls = (1, 1, 1)  # type: ignore[misc]
 
 
 def test_pool_roll_rolls_out_of_bounds() -> None:

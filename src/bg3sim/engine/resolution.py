@@ -5,73 +5,62 @@ from bg3sim.domain.attacks import (
     AttackRollResult,
 )
 from bg3sim.domain.d20 import D20TestSpec
+from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.types import HitOutcome
-from bg3sim.engine.rng import RNG
 from bg3sim.engine.rolls import roll_d20_test, roll_pool
 
 
-def roll_attack_bonus(rng: RNG, attack_bonus: AttackBonus) -> AttackBonusRollResult:
-    """
-    Roll the attack bonus, which may include a flat bonus and/or a dice pool.
-    Returns the total bonus and a breakdown of contributions by source.
-    """
-    total = 0
+def roll_attack_bonus(
+    rng: RandomSource, attack_bonus: AttackBonus
+) -> AttackBonusRollResult:
+    """Roll each bonus component (flat part plus dice, if any), keeping attribution."""
     contributions = []
     for component in attack_bonus.components:
-        amount = component.flat if component.has_flat else 0
-        if component.has_pool:
-            pool_roll = roll_pool(rng, pool=component.pool)
-            amount += pool_roll.total
+        amount = component.flat
+        if component.pool is not None:
+            amount += roll_pool(rng, pool=component.pool).total
 
-        contribution = AttackBonusRollContribution(
-            source=component.source, amount=amount
+        contributions.append(
+            AttackBonusRollContribution(source=component.source, amount=amount)
         )
-        contributions.append(contribution)
-        total += amount
 
-    return AttackBonusRollResult(total=total, contributions=tuple(contributions))
+    return AttackBonusRollResult(contributions=contributions)
+
+
+def classify_attack_roll(
+    natural_roll: int, total: int, target_ac: int, crit_min: int = 20
+) -> HitOutcome:
+    """
+    Decide the outcome of an attack roll (BG3 rules, see docs/mechanics.md):
+      - a natural 1 always misses
+      - a natural roll >= crit_min always crits (and therefore hits)
+      - otherwise the attack hits when total >= target AC
+    """
+    if natural_roll == 1:
+        return HitOutcome.MISS
+    if natural_roll >= crit_min:
+        return HitOutcome.CRIT
+    if total >= target_ac:
+        return HitOutcome.HIT
+    return HitOutcome.MISS
 
 
 def resolve_attack_roll(
-    rng: RNG,
+    rng: RandomSource,
     spec: D20TestSpec,
     attack_bonus: AttackBonus,
     target_ac: int,
     crit_min: int = 20,
 ) -> AttackRollResult:
-    """
-    Resolve an attack roll against a target AC, returning the hit outcome and
-    breakdown of the roll.
-
-    Policy (BG3-like):
-        - Nat 1 always misses
-        - Nat >= crit_min always crits
-        - Otherwise compare total (nat + bonus) to AC for hit vs miss
-    """
+    """Roll the d20 test, then the attack bonus, and classify the outcome."""
     natural = roll_d20_test(rng, spec=spec)
     bonus = roll_attack_bonus(rng, attack_bonus=attack_bonus)
-    total = natural + bonus.total
-
-    # Nat 1 always misses
-    if natural == 1:
-        return AttackRollResult(
-            natural_roll=natural, bonus_result=bonus, hit_outcome=HitOutcome.MISS
-        )
-
-    # Check if the attack crits (only nat compares to crit_min)
-    if natural >= crit_min:
-        return AttackRollResult(
-            natural_roll=natural, bonus_result=bonus, hit_outcome=HitOutcome.CRIT
-        )
-
-    # Check if the attack hits
-    hit = total >= target_ac
-    if not hit:
-        return AttackRollResult(
-            natural_roll=natural, bonus_result=bonus, hit_outcome=HitOutcome.MISS
-        )
-
-    # Otherwise it's a normal hit
+    outcome = classify_attack_roll(
+        natural_roll=natural,
+        total=natural + bonus.total,
+        target_ac=target_ac,
+        crit_min=crit_min,
+    )
     return AttackRollResult(
-        natural_roll=natural, bonus_result=bonus, hit_outcome=HitOutcome.HIT
+        natural_roll=natural, bonus_result=bonus, hit_outcome=outcome
     )

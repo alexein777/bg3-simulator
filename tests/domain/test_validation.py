@@ -1,6 +1,7 @@
 import pytest
 
 from bg3sim.domain.exceptions import TurnPlanValidationError
+from bg3sim.domain.predicates import HadHit
 from bg3sim.domain.turns import (
     ActionCost,
     ActionType,
@@ -59,19 +60,19 @@ def test_required_budget_sums_ok() -> None:
     assert bonus4 == 0
 
 
-def test_required_budget_does_not_count_conditional_steps(mocker) -> None:
-    condition = mocker.Mock(satisified=object())
+def test_required_budget_does_not_count_conditional_steps() -> None:
+    condition = HadHit()
     plan = TurnPlan(
         steps=[
             TurnStep(ActionCost(ActionType.ACTION, 1)),
             TurnStep(
                 ActionCost(ActionType.ACTION, 1),
-                condition=condition,  # any condition should do since we ignore it
+                condition=condition,
             ),
             TurnStep(ActionCost(ActionType.BONUS_ACTION, 1)),
             TurnStep(
                 ActionCost(ActionType.BONUS_ACTION, 1),
-                condition=condition,  # any condition should do since we ignore it
+                condition=condition,
             ),
         ]
     )

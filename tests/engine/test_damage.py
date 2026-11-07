@@ -1,95 +1,93 @@
-import pytest
-
 from bg3sim.domain.damages import DamageComponent, DamageProfile
-from bg3sim.domain.dice import DicePool, Die
-from bg3sim.domain.sources import SourceKind, SourceRef
-from bg3sim.domain.types import HitOutcome
+from bg3sim.domain.dice import AppliedPoolModifier, DicePool
+from bg3sim.domain.sources import SourceKind
+from bg3sim.domain.types import DamageType, HitOutcome
 from bg3sim.engine.damage import roll_damage
-from bg3sim.engine.rng import RNG
+from bg3sim.engine.dice_modifiers import RerollOnceIfIn
+from tests.support import ScriptedRandom, source
 
+FIRE_BOLT = source('Fire Bolt', SourceKind.SPELL)
+FROST = source('Ray of Frost', SourceKind.SPELL)
+RING = source('Ring of Flat Damage', SourceKind.ITEM)
 
-@pytest.fixture
-def damage_profile():
-    """Reusable DamageProfile instance for tests."""
-    component1 = DamageComponent(
-        pool=DicePool(die=Die(6), count=2),
-        source=SourceRef(
-            kind=SourceKind.SPELL,
-            name='Firebolt',
+TWO_COMPONENTS = DamageProfile(
+    components=[
+        DamageComponent(
+            source=FIRE_BOLT,
+            pool=DicePool.from_label('2d6'),
+            flat_bonus=3,
+            damage_type=DamageType.FIRE,
         ),
-        flat_bonus=3,
-        damage_type='fire',
-    )
-    component2 = DamageComponent(
-        pool=DicePool(die=Die(8), count=1),
-        source=SourceRef(
-            kind=SourceKind.SPELL,
-            name='Ray of Frost',
+        DamageComponent(
+            source=FROST, pool=DicePool.from_label('1d8'), damage_type=DamageType.COLD
         ),
-        flat_bonus=0,
-        damage_type='cold',
-    )
-    return DamageProfile(components=[component1, component2])
+    ]
+)
 
 
-def test_roll_damage_miss_is_zero(damage_profile) -> None:
-    rng = RNG(seed=123)
+def test_miss_deals_no_damage_and_rolls_no_dice() -> None:
+    res = roll_damage(ScriptedRandom([]), TWO_COMPONENTS, HitOutcome.MISS)
 
-    res = roll_damage(rng=rng, profile=damage_profile, hit_outcome=HitOutcome.MISS)
     assert res.total == 0
-    assert len(res.contributions) == 0
+    assert res.contributions == ()
 
 
-def test_roll_damage_is_positive_and_deterministic(damage_profile) -> None:
-    seed = 123
-    rng1 = RNG(seed=seed)
-    rng2 = RNG(seed=seed)
+def test_hit_rolls_each_component_once_and_adds_flat_bonus() -> None:
+    rng = ScriptedRandom([4, 5, 7])
 
-    res1 = roll_damage(rng=rng1, profile=damage_profile, hit_outcome=HitOutcome.HIT)
-    res2 = roll_damage(rng=rng2, profile=damage_profile, hit_outcome=HitOutcome.HIT)
-    assert res1 == res2
-    assert res1.total > 0
+    res = roll_damage(rng, TWO_COMPONENTS, HitOutcome.HIT)
 
-
-def test_roll_damage_crit_rolls_dice_twice(damage_profile) -> None:
-    seed = 123
-    rng1 = RNG(seed=seed)
-    rng2 = RNG(seed=seed)
-
-    res_hit = roll_damage(rng=rng1, profile=damage_profile, hit_outcome=HitOutcome.HIT)
-    res_crit = roll_damage(
-        rng=rng2, profile=damage_profile, hit_outcome=HitOutcome.CRIT
-    )
-
-    assert res_crit.total > res_hit.total  # Crit should deal more damage than hit
-    assert (
-        1 + 1 + 3 + 0 <= res_hit.total <= 6 + 6 + 3 + 0
-    )  # 2d6 and 1d8 rolled twice, plus flat 3
+    assert [(c.source, c.damage_type, c.amount) for c in res.contributions] == [
+        (FIRE_BOLT, DamageType.FIRE, 4 + 5 + 3),
+        (FROST, DamageType.COLD, 7),
+    ]
+    assert res.total == 19
+    assert rng.remaining == 0
 
 
-def test_roll_damage_multiple_components_sum(damage_profile) -> None:
-    seed = 99
-    rng1 = RNG(seed=seed)
-    rng2 = RNG(seed=seed)
+def test_crit_doubles_dice_but_adds_flat_bonus_once() -> None:
+    rng = ScriptedRandom([4, 5, 1, 2, 7, 8])
 
-    res1 = roll_damage(rng=rng1, profile=damage_profile, hit_outcome=HitOutcome.HIT)
-    res2 = roll_damage(rng=rng2, profile=damage_profile, hit_outcome=HitOutcome.HIT)
+    res = roll_damage(rng, TWO_COMPONENTS, HitOutcome.CRIT)
 
-    assert res1 == res2
-    assert 1 + 1 + 3 + 0 <= res1.total <= 6 + 6 + 3 + 0  # (2d6+3) + (1d8+0)
+    assert [c.amount for c in res.contributions] == [4 + 5 + 1 + 2 + 3, 7 + 8]
+    assert rng.remaining == 0
 
 
-def test_roll_damage_flat_only_component_adds_flat_bonus_once() -> None:
+def test_flat_only_component_deals_flat_damage_on_hit_and_crit() -> None:
     # Regression: a component without dice used to crash with AttributeError.
     profile = DamageProfile(
         components=[
+            DamageComponent(source=RING, flat_bonus=3, damage_type=DamageType.FORCE)
+        ]
+    )
+
+    hit = roll_damage(ScriptedRandom([]), profile, HitOutcome.HIT)
+    crit = roll_damage(ScriptedRandom([]), profile, HitOutcome.CRIT)
+
+    assert hit.total == 3
+    assert crit.total == 3  # BG3: flat damage gets no extra on a crit
+
+
+def test_dice_modifiers_apply_to_every_crit_roll() -> None:
+    gwf = AppliedPoolModifier(
+        source=source('Great Weapon Fighting', SourceKind.CLASS_FEATURE),
+        modifier=RerollOnceIfIn(values={1, 2}),
+    )
+    profile = DamageProfile(
+        components=[
             DamageComponent(
-                source=SourceRef(kind=SourceKind.ITEM, name='Ring'),
-                flat_bonus=3,
+                source=source('Greataxe', SourceKind.WEAPON),
+                pool=DicePool.from_label('1d12'),
+                flat_bonus=4,
+                applied_modifiers=[gwf],
             )
         ]
     )
-    rng = RNG(seed=1)
+    # First roll 1 -> rerolled to 9; second (crit) roll 2 -> rerolled to 1 (kept).
+    rng = ScriptedRandom([1, 9, 2, 1])
 
-    assert roll_damage(rng, profile=profile, hit_outcome=HitOutcome.HIT).total == 3
-    assert roll_damage(rng, profile=profile, hit_outcome=HitOutcome.CRIT).total == 3
+    res = roll_damage(rng, profile, HitOutcome.CRIT)
+
+    assert res.total == 9 + 1 + 4
+    assert rng.remaining == 0

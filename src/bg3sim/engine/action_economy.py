@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import assert_never
 
 from bg3sim.domain.turns import ActionCost, ActionType, TurnBudgetSpec
 from bg3sim.engine.exceptions import EngineInvariantError, EngineValidationError
@@ -6,6 +7,8 @@ from bg3sim.engine.exceptions import EngineInvariantError, EngineValidationError
 
 @dataclass(frozen=True, slots=True)
 class ActionBudget:
+    """Action economy remaining during a turn. Paying returns a new budget."""
+
     actions_left: int
     bonus_actions_left: int
 
@@ -25,29 +28,33 @@ class ActionBudget:
         return cls(actions_left=spec.actions, bonus_actions_left=spec.bonus_actions)
 
     def can_pay(self, cost: ActionCost) -> bool:
-        if cost.kind == ActionType.ACTION:
-            return self.actions_left >= cost.amount
-        if cost.kind == ActionType.BONUS_ACTION:
-            return self.bonus_actions_left >= cost.amount
-        if cost.kind == ActionType.FREE:
-            return True
-
-        raise EngineInvariantError(f'Unknown ActionType: {cost.kind}')
+        match cost.kind:
+            case ActionType.ACTION:
+                return self.actions_left >= cost.amount
+            case ActionType.BONUS_ACTION:
+                return self.bonus_actions_left >= cost.amount
+            case ActionType.FREE:
+                return True
+            case _:
+                assert_never(cost.kind)
 
     def pay(self, cost: ActionCost) -> 'ActionBudget':
+        """Return the budget left after paying ``cost``; callers check can_pay first."""
         if not self.can_pay(cost):
-            return self  # let caller decide how to handle
-        if cost.kind == ActionType.ACTION:
-            return ActionBudget(
-                actions_left=self.actions_left - cost.amount,
-                bonus_actions_left=self.bonus_actions_left,
+            raise EngineInvariantError(
+                f'Cannot pay {cost.amount} {cost.kind.value}: '
+                f'{self.actions_left} action(s) and '
+                f'{self.bonus_actions_left} bonus action(s) left'
             )
-        if cost.kind == ActionType.BONUS_ACTION:
-            return ActionBudget(
-                actions_left=self.actions_left,
-                bonus_actions_left=self.bonus_actions_left - cost.amount,
-            )
-        if cost.kind == ActionType.FREE:
-            return self
 
-        raise EngineInvariantError(f'Unknown ActionType: {cost.kind}')
+        match cost.kind:
+            case ActionType.ACTION:
+                return replace(self, actions_left=self.actions_left - cost.amount)
+            case ActionType.BONUS_ACTION:
+                return replace(
+                    self, bonus_actions_left=self.bonus_actions_left - cost.amount
+                )
+            case ActionType.FREE:
+                return self
+            case _:
+                assert_never(cost.kind)

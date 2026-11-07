@@ -1,4 +1,4 @@
-from collections import Counter
+from typing import assert_never
 
 from bg3sim.domain.exceptions import TurnPlanValidationError
 from bg3sim.domain.turns import ActionType, TurnBudgetSpec, TurnPlan
@@ -19,19 +19,21 @@ def required_budget(plan: TurnPlan) -> tuple[int, int]:
         if step.is_conditional:
             continue
 
-        if step.cost.kind == ActionType.ACTION:
-            actions += step.cost.amount
-        elif step.cost.kind == ActionType.BONUS_ACTION:
-            bonus_actions += step.cost.amount
-        elif step.cost.kind == ActionType.FREE:
-            continue
-        else:
-            raise TurnPlanValidationError(f'Unknown ActionType: {step.cost.kind}')
+        match step.cost.kind:
+            case ActionType.ACTION:
+                actions += step.cost.amount
+            case ActionType.BONUS_ACTION:
+                bonus_actions += step.cost.amount
+            case ActionType.FREE:
+                pass
+            case _:
+                assert_never(step.cost.kind)
 
     return actions, bonus_actions
 
 
 def validate_turn_plan(plan: TurnPlan, budget: TurnBudgetSpec) -> None:
+    """Raise TurnPlanValidationError if the mandatory steps exceed the budget."""
     req_actions, req_bonus_actions = required_budget(plan)
     if req_actions > budget.actions:
         raise TurnPlanValidationError(

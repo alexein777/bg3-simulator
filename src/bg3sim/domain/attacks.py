@@ -1,5 +1,5 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageProfile, DamageResult
@@ -11,6 +11,8 @@ from bg3sim.domain.types import HitOutcome
 
 @dataclass(frozen=True, slots=True)
 class AttackBonusComponent:
+    """One attack-roll bonus: a flat value (may be negative), dice, or both."""
+
     source: SourceRef
     flat: int = 0
     pool: DicePool | None = None
@@ -21,32 +23,24 @@ class AttackBonusComponent:
                 'AttackBonusComponent must have dice or non-zero flat bonus'
             )
 
-    @property
-    def has_flat(self) -> bool:
-        return self.flat != 0
-
-    @property
-    def has_pool(self) -> bool:
-        return self.pool is not None
-
 
 @dataclass(frozen=True, slots=True)
 class AttackBonus:
     components: Sequence[AttackBonusComponent]
 
     def __post_init__(self) -> None:
-        if len(self.components) == 0:
+        object.__setattr__(self, 'components', tuple(self.components))
+
+        if not self.components:
             raise InvalidInputError('AttackBonus must have at least one component')
 
     @classmethod
     def flat(cls, value: int, source: SourceRef) -> 'AttackBonus':
-        component = AttackBonusComponent(source=source, flat=value)
-        return cls(components=(component,))
+        return cls(components=(AttackBonusComponent(source=source, flat=value),))
 
     @classmethod
     def pool(cls, pool: DicePool, source: SourceRef) -> 'AttackBonus':
-        component = AttackBonusComponent(source=source, pool=pool)
-        return cls(components=(component,))
+        return cls(components=(AttackBonusComponent(source=source, pool=pool),))
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +49,7 @@ class AttackProfile:
     Describes a single attack:
       - how to roll the d20 test (adv/dis + halfling luck)
       - the attack bonus
-      - crit range
+      - crit range (a natural roll >= crit_min crits)
       - what damage to roll on HIT/CRIT
     """
 
@@ -78,8 +72,16 @@ class AttackBonusRollContribution:
 
 @dataclass(frozen=True, slots=True)
 class AttackBonusRollResult:
-    total: int
-    contributions: Sequence[AttackBonusRollContribution]
+    """The rolled attack bonus, broken down by component."""
+
+    contributions: Sequence[AttackBonusRollContribution] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, 'contributions', tuple(self.contributions))
+
+    @property
+    def total(self) -> int:
+        return sum(c.amount for c in self.contributions)
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +89,10 @@ class AttackRollResult:
     natural_roll: int
     bonus_result: AttackBonusRollResult
     hit_outcome: HitOutcome
+
+    def __post_init__(self) -> None:
+        if not (1 <= self.natural_roll <= 20):
+            raise InvalidInputError('natural_roll must be in [1, 20]')
 
     @property
     def total(self) -> int:

@@ -1,18 +1,15 @@
 from bg3sim.domain.attacks import AttackProfile, AttackResult
+from bg3sim.domain.random_source import RandomSource
 from bg3sim.engine.damage import roll_damage
 from bg3sim.engine.resolution import resolve_attack_roll
-from bg3sim.engine.rng import RNG
 
 
 def resolve_attack(
-    rng: RNG,
+    rng: RandomSource,
     profile: AttackProfile,
     target_ac: int,
 ) -> AttackResult:
-    """
-    Resolve an attack against a target with the given AC,
-    returning the hit outcome and damage dealt.
-    """
+    """Resolve one attack against a target AC: attack roll first, then damage."""
     attack_roll_result = resolve_attack_roll(
         rng=rng,
         spec=profile.spec,

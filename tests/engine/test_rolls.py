@@ -1,136 +1,110 @@
 import pytest
 
 from bg3sim.domain.d20 import D20TestSpec
-from bg3sim.domain.dice import DicePool, Die, PoolRoll, PoolRollModifier
+from bg3sim.domain.dice import DicePool, PoolRoll
+from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.types import RollMode
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.rolls import roll_d20_test, roll_pool
+from tests.support import ScriptedRandom
+
+NORMAL = D20TestSpec(mode=RollMode.NORMAL)
+ADVANTAGE = D20TestSpec(mode=RollMode.ADVANTAGE)
+DISADVANTAGE = D20TestSpec(mode=RollMode.DISADVANTAGE)
 
 
-def test_roll_d20_test_range() -> None:
-    rng = RNG(seed=42)
-    spec = D20TestSpec()
-    for _ in range(100):
-        result = roll_d20_test(rng, spec)
-        assert 1 <= result <= 20
+@pytest.mark.parametrize(
+    ('spec', 'dice', 'expected'),
+    [
+        (NORMAL, [7], 7),
+        (ADVANTAGE, [7, 15], 15),
+        (ADVANTAGE, [15, 7], 15),
+        (DISADVANTAGE, [7, 15], 7),
+        (DISADVANTAGE, [15, 7], 7),
+    ],
+)
+def test_roll_d20_test_keeps_higher_or_lower_die(
+    spec: D20TestSpec, dice: list[int], expected: int
+) -> None:
+    rng = ScriptedRandom(dice)
+
+    assert roll_d20_test(rng, spec) == expected
+    assert rng.remaining == 0
 
 
-def test_roll_d20_test_deterministic() -> None:
-    seed = 123
-    rng1 = RNG(seed=seed)
-    rng2 = RNG(seed=seed)
+@pytest.mark.parametrize(
+    ('mode', 'dice', 'expected'),
+    [
+        # A natural 1 on the first die is rerolled once; the reroll is kept even if 1.
+        (RollMode.NORMAL, [1, 12], 12),
+        (RollMode.NORMAL, [1, 1], 1),
+        (RollMode.ADVANTAGE, [1, 9, 4], 9),
+        (RollMode.DISADVANTAGE, [1, 9, 4], 4),
+        # Current project rule: the second die is never rerolled (decision D3).
+        (RollMode.DISADVANTAGE, [15, 1], 1),
+        (RollMode.ADVANTAGE, [1, 1, 1], 1),
+    ],
+)
+def test_halfling_luck_rerolls_only_a_natural_one_on_the_first_die(
+    mode: RollMode, dice: list[int], expected: int
+) -> None:
+    rng = ScriptedRandom(dice)
 
-    spec = D20TestSpec()
-    n_rolls = 100
-    rolls1 = [roll_d20_test(rng1, spec) for _ in range(n_rolls)]
-    rolls2 = [roll_d20_test(rng2, spec) for _ in range(n_rolls)]
+    assert roll_d20_test(rng, D20TestSpec(mode=mode, halfling_luck=True)) == expected
+    assert rng.remaining == 0
+
+
+def test_without_halfling_luck_a_natural_one_stands() -> None:
+    assert roll_d20_test(ScriptedRandom([1]), NORMAL) == 1
+
+
+def test_roll_d20_test_seeded_rolls_are_reproducible_and_in_range() -> None:
+    rolls1 = [roll_d20_test(RNG(seed=7), ADVANTAGE) for _ in range(50)]
+    rolls2 = [roll_d20_test(RNG(seed=7), ADVANTAGE) for _ in range(50)]
 
     assert rolls1 == rolls2
-
-
-def test_advantage_ge_normal_with_same_seed() -> None:
-    seed = 123
-    rng_normal = RNG(seed=seed)
-    rng_advantage = RNG(seed=seed)
-
-    spec_normal = D20TestSpec(mode=RollMode.NORMAL)
-    spec_advantage = D20TestSpec(mode=RollMode.ADVANTAGE)
-
-    n_rolls = 100
-    normal_rolls = [roll_d20_test(rng_normal, spec_normal) for _ in range(n_rolls)]
-    advantage_rolls = [
-        roll_d20_test(rng_advantage, spec_advantage) for _ in range(n_rolls)
-    ]
-
-    for normal_roll, advantage_roll in zip(normal_rolls, advantage_rolls):
-        assert 1 <= normal_roll <= 20
-        assert 1 <= advantage_roll <= 20
+    assert all(1 <= r <= 20 for r in rolls1)
 
 
 def test_advantage_has_higher_average_than_normal() -> None:
     rng = RNG(seed=42)
+    n = 20_000
+    normal = sum(roll_d20_test(rng, NORMAL) for _ in range(n)) / n
+    advantage = sum(roll_d20_test(rng, ADVANTAGE) for _ in range(n)) / n
 
-    spec_normal = D20TestSpec(mode=RollMode.NORMAL)
-    spec_advantage = D20TestSpec(mode=RollMode.ADVANTAGE)
-
-    n_rolls = 20000
-    normal_rolls = [roll_d20_test(rng, spec_normal) for _ in range(n_rolls)]
-    advantage_rolls = [roll_d20_test(rng, spec_advantage) for _ in range(n_rolls)]
-
-    average_normal = sum(normal_rolls) / n_rolls
-    average_advantage = sum(advantage_rolls) / n_rolls
-
-    assert average_advantage > average_normal
+    assert advantage > normal
 
 
-def test_halfling_luck_reduces_nat1_frequency() -> None:
-    rng = RNG(seed=42)
+class _AddToEachDie:
+    """Test modifier: adds ``amount`` to every face without drawing dice."""
 
-    spec_no_luck = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False)
-    spec_with_luck = D20TestSpec(mode=RollMode.NORMAL, halfling_luck=True)
+    def __init__(self, amount: int) -> None:
+        self.amount = amount
 
-    n_rolls = 50000
-    rolls_no_luck = [roll_d20_test(rng, spec_no_luck) for _ in range(n_rolls)]
-    rolls_with_luck = [roll_d20_test(rng, spec_with_luck) for _ in range(n_rolls)]
-
-    nat1_count_no_luck = rolls_no_luck.count(1)
-    nat1_count_with_luck = rolls_with_luck.count(1)
-
-    assert nat1_count_with_luck < nat1_count_no_luck
+    def apply(self, rng: RandomSource, roll: PoolRoll) -> PoolRoll:
+        return PoolRoll(pool=roll.pool, rolls=[r + self.amount for r in roll.rolls])
 
 
-def test_roll_pool_deterministic() -> None:
-    seed = 123
-    rng1 = RNG(seed=seed)
-    rng2 = RNG(seed=seed)
-
-    die = Die(6)
-    pool = DicePool(die, 5)
-
-    n_rolls = 100
-    rolls1 = [roll_pool(rng1, pool) for _ in range(n_rolls)]
-    rolls2 = [roll_pool(rng2, pool) for _ in range(n_rolls)]
-
-    assert rolls1 == rolls2
+class _DoubleEachDie:
+    def apply(self, rng: RandomSource, roll: PoolRoll) -> PoolRoll:
+        return PoolRoll(pool=roll.pool, rolls=[r * 2 for r in roll.rolls])
 
 
-def test_roll_pool_applies_modifiers_in_order(mocker) -> None:
-    die = Die(6)
-    pool = DicePool(die, 3)
-    initial_roll = PoolRoll(pool=pool, rolls=(1, 2, 3))
+def test_roll_pool_without_modifiers_returns_raw_dice() -> None:
+    roll = roll_pool(ScriptedRandom([2, 5, 1]), DicePool.from_label('3d6'))
 
-    mocker.patch('bg3sim.domain.dice.DicePool.roll', return_value=initial_roll)
-
-    # Mock two modifiers that each add 1 to the total
-    modifier1 = mocker.Mock(spec=PoolRollModifier)
-    modifier2 = mocker.Mock(spec=PoolRollModifier)
-
-    def mod1_apply(rng, roll):
-        return PoolRoll(pool=roll.pool, rolls=tuple(r + 1 for r in roll.rolls))
-
-    def mod2_apply(rng, roll):
-        return PoolRoll(pool=roll.pool, rolls=tuple(r + 1 for r in roll.rolls))
-
-    modifier1.apply.side_effect = mod1_apply
-    modifier2.apply.side_effect = mod2_apply
-
-    rng = RNG(seed=0)
-    final_roll = roll_pool(rng, pool, modifiers=[modifier1, modifier2])
-
-    # The final rolls should have both modifiers applied (total +2)
-    assert final_roll.rolls == (3, 4, 5)
+    assert roll.rolls == (2, 5, 1)
 
 
-def test_roll_pool_no_modifiers(mocker) -> None:
-    die = Die(6)
-    pool = DicePool(die, 3)
+def test_roll_pool_applies_modifiers_in_order() -> None:
+    pool = DicePool.from_label('2d20')
 
-    rng = RNG(seed=0)
+    add_then_double = roll_pool(
+        ScriptedRandom([1, 3]), pool, modifiers=[_AddToEachDie(1), _DoubleEachDie()]
+    )
+    double_then_add = roll_pool(
+        ScriptedRandom([1, 3]), pool, modifiers=[_DoubleEachDie(), _AddToEachDie(1)]
+    )
 
-    # Patch the class method so we can verify it isn't invoked
-    apply_mock = mocker.patch.object(PoolRollModifier, "apply", autospec=True)
-
-    _ = roll_pool(rng, pool)
-
-    # Ensure that PoolRollModifier.apply was never called
-    apply_mock.assert_not_called()
+    assert add_then_double.rolls == (4, 8)
+    assert double_then_add.rolls == (3, 7)
