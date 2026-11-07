@@ -14,6 +14,7 @@ def roll_damage(
       - MISS: 0
       - HIT: roll each component once
       - CRIT: roll each component's dice pool twice, add flat once
+      - components without dice deal their flat bonus (no extra on CRIT)
 
     Result includes total damage and breakdown by component.
     Each component's contribution includes source reference, damage type, and amount.
@@ -25,17 +26,19 @@ def roll_damage(
     total = 0
     contributions = []
     for component in profile.components:
-        # Roll once for the component; for crits we roll again and add both.
-        first_roll = roll_pool(
-            rng, pool=component.pool, modifiers=component.dice_modifiers
-        )
-        amount = first_roll.total
-
-        if hit_outcome == HitOutcome.CRIT:
-            second_roll = roll_pool(
+        amount = 0
+        if component.pool is not None:
+            # Roll once for the component; for crits we roll again and add both.
+            first_roll = roll_pool(
                 rng, pool=component.pool, modifiers=component.dice_modifiers
             )
-            amount += second_roll.total
+            amount += first_roll.total
+
+            if hit_outcome == HitOutcome.CRIT:
+                second_roll = roll_pool(
+                    rng, pool=component.pool, modifiers=component.dice_modifiers
+                )
+                amount += second_roll.total
 
         # Add flat bonus once per component
         amount += component.flat_bonus

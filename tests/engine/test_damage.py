@@ -77,3 +77,19 @@ def test_roll_damage_multiple_components_sum(damage_profile) -> None:
 
     assert res1 == res2
     assert 1 + 1 + 3 + 0 <= res1.total <= 6 + 6 + 3 + 0  # (2d6+3) + (1d8+0)
+
+
+def test_roll_damage_flat_only_component_adds_flat_bonus_once() -> None:
+    # Regression: a component without dice used to crash with AttributeError.
+    profile = DamageProfile(
+        components=[
+            DamageComponent(
+                source=SourceRef(kind=SourceKind.ITEM, name='Ring'),
+                flat_bonus=3,
+            )
+        ]
+    )
+    rng = RNG(seed=1)
+
+    assert roll_damage(rng, profile=profile, hit_outcome=HitOutcome.HIT).total == 3
+    assert roll_damage(rng, profile=profile, hit_outcome=HitOutcome.CRIT).total == 3
