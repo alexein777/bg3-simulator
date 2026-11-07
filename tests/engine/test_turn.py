@@ -7,6 +7,7 @@ the turn logic; attack rules are covered in test_attack/test_resolution.
 import pytest
 from pytest_mock import MockerFixture
 
+from bg3sim.domain.attacks import AttackResult
 from bg3sim.domain.exceptions import TurnPlanValidationError
 from bg3sim.domain.predicates import And, HadCrit, HadHit, LastAttackWasCrit
 from bg3sim.domain.turns import (
@@ -21,8 +22,15 @@ from bg3sim.engine.exceptions import (
     SimulationParameterError,
     TurnResolutionInvariantError,
 )
+from bg3sim.engine.simulation import simulate_turns
 from bg3sim.engine.turn import resolve_turn
-from tests.support import ScriptedRandom, attack_profile, attack_result
+from tests.support import (
+    SNEAK_ATTACK_SOURCE,
+    ScriptedRandom,
+    attack_profile,
+    attack_result,
+    sneak_attack,
+)
 
 ATTACK = attack_profile()
 HIT = attack_result(10, outcome=HitOutcome.HIT, natural_roll=15)
@@ -204,4 +212,84 @@ def test_resolve_turn_with_real_attacks_consumes_dice_in_step_order() -> None:
 
     assert [a.hit_outcome for a in res.attacks] == [HitOutcome.HIT, HitOutcome.MISS]
     assert res.total_damage == 5
+    assert rng.remaining == 0
+
+
+# --- Once-per-turn damage (Sneak Attack) -----------------------------------
+# Dagger: d20 + 7 to hit vs AC 15, 1d4 + 4 damage, 2d6 Sneak Attack rider.
+DAGGER_WITH_SNEAK_ATTACK = attack_profile(
+    bonus=7, pool='1d4', flat=4, once_per_turn_damage=[sneak_attack()]
+)
+PLAIN_DAGGER = attack_profile(bonus=7, pool='1d4', flat=4)
+DUAL_WIELD = TurnPlan(
+    steps=[
+        TurnStep(cost=ACTION, attack=DAGGER_WITH_SNEAK_ATTACK),
+        TurnStep(cost=BONUS_ACTION, attack=DAGGER_WITH_SNEAK_ATTACK),
+    ]
+)
+
+
+def _sneak_attack_damage(attack: AttackResult) -> int:
+    return sum(
+        c.amount
+        for c in attack.damage_result.contributions
+        if c.source == SNEAK_ATTACK_SOURCE
+    )
+
+
+def test_sneak_attack_applies_to_the_first_hit_only() -> None:
+    # Main hand: d20=12 hit, d4=2, 2d6=3+4. Off hand: d20=15 hit, d4=1.
+    rng = ScriptedRandom([12, 2, 3, 4, 15, 1])
+
+    res = resolve_turn(rng, plan=DUAL_WIELD, target_ac=15)
+
+    assert [_sneak_attack_damage(a) for a in res.attacks] == [7, 0]
+    assert res.total_damage == (2 + 4 + 7) + (1 + 4)
+    assert rng.remaining == 0
+
+
+def test_sneak_attack_moves_to_the_off_hand_when_the_main_hand_misses() -> None:
+    # Main hand: d20=3 miss. Off hand: d20=15 hit, d4=1, 2d6=6+6.
+    rng = ScriptedRandom([3, 15, 1, 6, 6])
+
+    res = resolve_turn(rng, plan=DUAL_WIELD, target_ac=15)
+
+    assert [_sneak_attack_damage(a) for a in res.attacks] == [0, 12]
+    assert rng.remaining == 0
+
+
+def test_attack_without_the_rider_does_not_spend_it() -> None:
+    plan = TurnPlan(
+        steps=[
+            TurnStep(cost=ACTION, attack=PLAIN_DAGGER),
+            TurnStep(cost=BONUS_ACTION, attack=DAGGER_WITH_SNEAK_ATTACK),
+        ]
+    )
+    # Plain dagger hits (d20=12, d4=2); then the sneaky dagger hits with the rider.
+    rng = ScriptedRandom([12, 2, 15, 1, 2, 2])
+
+    res = resolve_turn(rng, plan=plan, target_ac=15)
+
+    assert [_sneak_attack_damage(a) for a in res.attacks] == [0, 4]
+    assert rng.remaining == 0
+
+
+def test_crit_doubles_sneak_attack_dice() -> None:
+    # Main hand: natural 20, d4 x2 = 1+1, 2d6 x2 = 2+2+2+2. Off hand misses.
+    rng = ScriptedRandom([20, 1, 1, 2, 2, 2, 2, 2])
+
+    res = resolve_turn(rng, plan=DUAL_WIELD, target_ac=15)
+
+    assert [_sneak_attack_damage(a) for a in res.attacks] == [8, 0]
+    assert rng.remaining == 0
+
+
+def test_sneak_attack_is_available_again_next_turn() -> None:
+    single = TurnPlan(steps=[TurnStep(cost=ACTION, attack=DAGGER_WITH_SNEAK_ATTACK)])
+    # Two turns, each: d20=12 hit, d4=1, 2d6=1+1.
+    rng = ScriptedRandom([12, 1, 1, 1] * 2)
+
+    sim = simulate_turns(rng, single, target_ac=15, n_turns=2)
+
+    assert [_sneak_attack_damage(t.attacks[0]) for t in sim.turns] == [2, 2]
     assert rng.remaining == 0

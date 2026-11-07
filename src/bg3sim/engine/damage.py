@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from bg3sim.domain.damages import (
     DamageComponent,
     DamageContribution,
@@ -10,7 +12,10 @@ from bg3sim.engine.rolls import roll_pool
 
 
 def roll_damage(
-    rng: RandomSource, profile: DamageProfile, hit_outcome: HitOutcome
+    rng: RandomSource,
+    profile: DamageProfile,
+    hit_outcome: HitOutcome,
+    riders: Sequence[DamageComponent] = (),
 ) -> DamageResult:
     """
     Roll damage for an attack outcome (BG3 rules, see docs/mechanics.md):
@@ -18,7 +23,9 @@ def roll_damage(
       - HIT: each component rolls its dice once and adds its flat bonus
       - CRIT: each component rolls its dice twice; the flat bonus is added once,
         so flat-only components deal no extra damage
-    Components resolve in order; each contribution keeps its source and type.
+    The profile's components resolve in order, then ``riders`` (once-per-turn
+    damage such as Sneak Attack) under the same rules. Each contribution keeps
+    its source and type.
     """
     if hit_outcome == HitOutcome.MISS:
         return DamageResult()
@@ -31,7 +38,7 @@ def roll_damage(
                 damage_type=component.damage_type,
                 amount=_roll_component(rng, component, pool_rolls),
             )
-            for component in profile.components
+            for component in (*profile.components, *riders)
         ]
     )
 

@@ -4,7 +4,7 @@ from bg3sim.domain.sources import SourceKind
 from bg3sim.domain.types import DamageType, HitOutcome
 from bg3sim.engine.damage import roll_damage
 from bg3sim.engine.dice_modifiers import RerollOnceIfIn
-from tests.support import ScriptedRandom, source
+from tests.support import ScriptedRandom, sneak_attack, source
 
 FIRE_BOLT = source('Fire Bolt', SourceKind.SPELL)
 FROST = source('Ray of Frost', SourceKind.SPELL)
@@ -91,3 +91,31 @@ def test_dice_modifiers_apply_to_every_crit_roll() -> None:
 
     assert res.total == 9 + 1 + 4
     assert rng.remaining == 0
+
+
+def test_riders_roll_after_the_profile_components() -> None:
+    rng = ScriptedRandom([4, 5, 7, 6, 1])  # 2d6 fire, 1d8 cold, then 2d6 rider
+
+    res = roll_damage(rng, TWO_COMPONENTS, HitOutcome.HIT, riders=[sneak_attack()])
+
+    assert [c.amount for c in res.contributions] == [4 + 5 + 3, 7, 6 + 1]
+    assert res.contributions[-1].source == sneak_attack().source
+    assert rng.remaining == 0
+
+
+def test_crit_doubles_rider_dice() -> None:
+    profile = DamageProfile(components=[DamageComponent(source=RING, flat_bonus=2)])
+    rng = ScriptedRandom([1, 2, 3, 4])
+
+    res = roll_damage(rng, profile, HitOutcome.CRIT, riders=[sneak_attack()])
+
+    assert [c.amount for c in res.contributions] == [2, 1 + 2 + 3 + 4]
+    assert rng.remaining == 0
+
+
+def test_miss_rolls_no_rider_dice() -> None:
+    res = roll_damage(
+        ScriptedRandom([]), TWO_COMPONENTS, HitOutcome.MISS, riders=[sneak_attack()]
+    )
+
+    assert res.total == 0

@@ -11,7 +11,7 @@ from bg3sim.domain.attacks import (
 from bg3sim.domain.dice import DicePool
 from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.types import HitOutcome
-from tests.support import attack_profile, attack_result, source
+from tests.support import attack_profile, attack_result, sneak_attack, source
 
 
 @pytest.mark.parametrize('crit_min', [0, 21])
@@ -24,6 +24,25 @@ def test_attack_profile_rejects_crit_min_outside_d20_range(crit_min: int) -> Non
             damage=valid.damage,
             crit_min=crit_min,
         )
+
+
+def test_attack_profile_once_per_turn_damage_defaults_to_none() -> None:
+    assert attack_profile().once_per_turn_damage == ()
+
+
+def test_attack_profile_stores_once_per_turn_damage_as_a_tuple() -> None:
+    riders = [sneak_attack()]
+    profile = attack_profile(once_per_turn_damage=riders)
+    riders.clear()
+
+    assert profile.once_per_turn_damage == (sneak_attack(),)
+
+
+def test_attack_profile_rejects_duplicate_once_per_turn_sources() -> None:
+    with pytest.raises(
+        InvalidInputError, match='once_per_turn_damage sources must be unique'
+    ):
+        attack_profile(once_per_turn_damage=[sneak_attack(), sneak_attack('3d6')])
 
 
 def test_attack_bonus_component_requires_dice_or_non_zero_flat() -> None:

@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from bg3sim.domain.d20 import D20TestSpec
-from bg3sim.domain.damages import DamageProfile, DamageResult
+from bg3sim.domain.damages import DamageComponent, DamageProfile, DamageResult
 from bg3sim.domain.dice import DicePool
 from bg3sim.domain.exceptions import InvalidInputError
 from bg3sim.domain.sources import SourceRef
@@ -51,6 +51,10 @@ class AttackProfile:
       - the attack bonus
       - crit range (a natural roll >= crit_min crits)
       - what damage to roll on HIT/CRIT
+      - once-per-turn damage it can deliver, e.g. Sneak Attack: added to the
+        first attack per turn that hits among the attacks listing it. A rider
+        is identified by its source, so attacks listing the same source share
+        one use per turn.
     """
 
     name: str
@@ -58,10 +62,21 @@ class AttackProfile:
     damage: DamageProfile
     spec: D20TestSpec = D20TestSpec()
     crit_min: int = 20
+    once_per_turn_damage: Sequence[DamageComponent] = ()
 
     def __post_init__(self) -> None:
         if not (1 <= self.crit_min <= 20):
             raise InvalidInputError('crit_min must be in [1, 20]')
+
+        object.__setattr__(
+            self, 'once_per_turn_damage', tuple(self.once_per_turn_damage)
+        )
+        if len(self.once_per_turn_sources) != len(self.once_per_turn_damage):
+            raise InvalidInputError('once_per_turn_damage sources must be unique')
+
+    @property
+    def once_per_turn_sources(self) -> frozenset[SourceRef]:
+        return frozenset(c.source for c in self.once_per_turn_damage)
 
 
 @dataclass(frozen=True, slots=True)

@@ -120,6 +120,7 @@ def attack_profile(
     spec: D20TestSpec = D20TestSpec(),
     crit_min: int = 20,
     name: str = 'Test attack',
+    once_per_turn_damage: Iterable[DamageComponent] = (),
 ) -> AttackProfile:
     """A single-component attack: d20 + ``bonus`` to hit, ``pool`` + ``flat`` damage."""
     return AttackProfile(
@@ -137,6 +138,19 @@ def attack_profile(
         ),
         spec=spec,
         crit_min=crit_min,
+        once_per_turn_damage=tuple(once_per_turn_damage),
+    )
+
+
+SNEAK_ATTACK_SOURCE = SourceRef(kind=SourceKind.CLASS_FEATURE, name='Sneak Attack')
+
+
+def sneak_attack(dice: str = '2d6') -> DamageComponent:
+    """Sneak Attack as once-per-turn damage (2d6 at rogue levels 3-4)."""
+    return DamageComponent(
+        source=SNEAK_ATTACK_SOURCE,
+        pool=DicePool.from_label(dice),
+        damage_type=DamageType.PIERCING,
     )
 
 

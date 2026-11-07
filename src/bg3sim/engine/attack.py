@@ -1,5 +1,8 @@
+from collections.abc import Collection
+
 from bg3sim.domain.attacks import AttackProfile, AttackResult
 from bg3sim.domain.random_source import RandomSource
+from bg3sim.domain.sources import SourceRef
 from bg3sim.engine.damage import roll_damage
 from bg3sim.engine.resolution import resolve_attack_roll
 
@@ -8,8 +11,14 @@ def resolve_attack(
     rng: RandomSource,
     profile: AttackProfile,
     target_ac: int,
+    spent_once_per_turn: Collection[SourceRef] = frozenset(),
 ) -> AttackResult:
-    """Resolve one attack against a target AC: attack roll first, then damage."""
+    """
+    Resolve one attack against a target AC: attack roll first, then damage.
+
+    On a hit, the profile's once-per-turn damage is added unless its source is
+    in ``spent_once_per_turn`` (already used this turn).
+    """
     attack_roll_result = resolve_attack_roll(
         rng=rng,
         spec=profile.spec,
@@ -18,7 +27,14 @@ def resolve_attack(
         crit_min=profile.crit_min,
     )
     damage_result = roll_damage(
-        rng, profile=profile.damage, hit_outcome=attack_roll_result.hit_outcome
+        rng,
+        profile=profile.damage,
+        hit_outcome=attack_roll_result.hit_outcome,
+        riders=[
+            rider
+            for rider in profile.once_per_turn_damage
+            if rider.source not in spent_once_per_turn
+        ],
     )
     return AttackResult(
         attack_roll_result=attack_roll_result,

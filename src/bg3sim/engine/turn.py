@@ -1,5 +1,7 @@
 from bg3sim.domain.random_source import RandomSource
+from bg3sim.domain.sources import SourceRef
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan, TurnResult
+from bg3sim.domain.types import HitOutcome
 from bg3sim.domain.validation import validate_turn_plan
 from bg3sim.engine.action_economy import ActionBudget
 from bg3sim.engine.attack import resolve_attack
@@ -22,6 +24,10 @@ def resolve_turn(
     Steps then run in order: a step whose condition fails for the attacks made
     so far is skipped, an unaffordable conditional step is skipped, and every
     executed step pays its cost before its attack resolves.
+
+    Once-per-turn damage (e.g. Sneak Attack) is added to the first attack that
+    hits among the attacks listing it, and is then spent for the turn. Project
+    rule D6: it is used greedily, never held back for a later crit.
     """
     if target_ac <= 0:
         raise SimulationParameterError('Target AC must be a positive integer')
@@ -30,6 +36,7 @@ def resolve_turn(
 
     budget = ActionBudget.from_spec(budget_spec)
     turn = TurnResult()
+    spent_once_per_turn: frozenset[SourceRef] = frozenset()
 
     for step in plan.steps:
         if not step.satisfied(turn):
@@ -48,7 +55,14 @@ def resolve_turn(
         budget = budget.pay(step.cost)
 
         if step.attack is not None:
-            attack = resolve_attack(rng, profile=step.attack, target_ac=target_ac)
+            attack = resolve_attack(
+                rng,
+                profile=step.attack,
+                target_ac=target_ac,
+                spent_once_per_turn=spent_once_per_turn,
+            )
+            if attack.hit_outcome != HitOutcome.MISS:
+                spent_once_per_turn |= step.attack.once_per_turn_sources
             turn = TurnResult(attacks=(*turn.attacks, attack))
 
     return turn
