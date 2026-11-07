@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 import pytest
 
 from bg3sim.reporting.exceptions import MathValidationError
@@ -55,7 +57,7 @@ def test_ecdf_invariants() -> None:
     assert len(x) == len(values)
     assert len(y) == len(values)
     assert y[-1] == 1.0
-    assert all(curr >= prev for prev, curr in zip(y, y[1:]))
+    assert all(curr >= prev for prev, curr in pairwise(y))
 
 
 def test_percentile_raises_for_empty_values() -> None:

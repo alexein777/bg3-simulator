@@ -1,16 +1,15 @@
-from __future__ import annotations
-
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Optional, Sequence
 
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 
 from bg3sim.domain.sources import SourceRef
+from bg3sim.domain.types import DamageType
 from bg3sim.reporting.exceptions import ReportingValidationError
 from bg3sim.reporting.math import ecdf, running_mean
-
-PlotFunc = Callable[[plt.Axes, object], None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +19,7 @@ class PlotFigure:
 
     Design goals:
       - composable: multiple calls add multiple lines/bars/hists onto the SAME axes
-      - explicit axes: plot functions get an `ax` parameter (no implicit global pyplot state)
+      - explicit axes: plot functions get an `ax` parameter (no implicit pyplot state)
       - easy saving/closing to avoid memory leaks in batch runs
     """
 
@@ -28,8 +27,8 @@ class PlotFigure:
     size: tuple[float, float] = (6.0, 4.0)
     title: str = ''
 
-    _fig: plt.Figure = None
-    _ax: plt.Axes = None
+    _fig: Figure = field(init=False, repr=False, compare=False)
+    _ax: Axes = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         fig, ax = plt.subplots(figsize=self.size)
@@ -40,21 +39,17 @@ class PlotFigure:
         object.__setattr__(self, '_ax', ax)
 
     @property
-    def fig(self) -> plt.Figure:
+    def fig(self) -> Figure:
         return self._fig
 
     @property
-    def ax(self) -> plt.Axes:
+    def ax(self) -> Axes:
         return self._ax
 
     def plot(
-        self, func: Callable[[plt.Axes, ...], None], *args, **kwargs
+        self, func: Callable[..., None], *args: object, **kwargs: object
     ) -> 'PlotFigure':
-        """
-        Call a plot function with this figure's axes.
-
-        Convention: `func(ax, *args, **kwargs)`.
-        """
+        """Call ``func(ax, *args, **kwargs)`` with this figure's axes."""
         func(self._ax, *args, **kwargs)
         return self
 
@@ -62,7 +57,7 @@ class PlotFigure:
         self, *, legend: bool = True, tight_layout: bool = True
     ) -> 'PlotFigure':
         if legend:
-            handles, labels = self._ax.get_legend_handles_labels()
+            _, labels = self._ax.get_legend_handles_labels()
             if labels:
                 self._ax.legend()
         if tight_layout:
@@ -83,21 +78,16 @@ class PlotFigure:
 
 
 def plot_metric_vs_ac(
-    ax: plt.Axes,
+    ax: Axes,
     ac_values: Sequence[int],
     metric_values: Sequence[float],
     *,
-    label: Optional[str] = None,
-    color: Optional[str] = None,
+    label: str | None = None,
+    color: str | None = None,
     metric_name: str = 'Metric',
-    marker: Optional[str] = None,
+    marker: str | None = None,
 ) -> None:
-    """Plot a metric series against Armor Class values.
-
-    This is a reusable primitive for sweeps such as mean damage vs AC,
-    hit rate vs AC, and crit rate vs AC.
-    """
-
+    """Plot a metric series (mean damage, hit rate, ...) against Armor Class."""
     if len(ac_values) != len(metric_values):
         raise ReportingValidationError(
             'ac_values and metric_values must have same length'
@@ -112,11 +102,11 @@ def plot_metric_vs_ac(
 
 
 def plot_damage_per_turn(
-    ax: plt.Axes,
+    ax: Axes,
     damage_per_turn: Sequence[int],
     *,
-    label: Optional[str] = None,
-    color: Optional[str] = None,
+    label: str | None = None,
+    color: str | None = None,
 ) -> None:
     x = range(1, len(damage_per_turn) + 1)
     ax.plot(x, damage_per_turn, label=label, color=color)
@@ -125,11 +115,11 @@ def plot_damage_per_turn(
 
 
 def plot_running_average(
-    ax: plt.Axes,
+    ax: Axes,
     damage_per_turn: Sequence[int],
     *,
-    label: Optional[str] = None,
-    color: Optional[str] = None,
+    label: str | None = None,
+    color: str | None = None,
 ) -> None:
     avg = running_mean(damage_per_turn)
     x = range(1, len(avg) + 1)
@@ -139,12 +129,12 @@ def plot_running_average(
 
 
 def plot_damage_histogram(
-    ax: plt.Axes,
+    ax: Axes,
     damage_per_turn: Sequence[int],
     *,
     bins: int = 30,
-    label: Optional[str] = None,
-    color: Optional[str] = None,
+    label: str | None = None,
+    color: str | None = None,
 ) -> None:
     ax.hist(damage_per_turn, bins=bins, label=label, color=color)
     ax.set_xlabel('Damage')
@@ -152,19 +142,16 @@ def plot_damage_histogram(
 
 
 def plot_damage_ecdf(
-    ax: plt.Axes,
+    ax: Axes,
     damage_per_turn: Sequence[int],
     *,
-    label: Optional[str] = None,
-    color: Optional[str] = None,
+    label: str | None = None,
+    color: str | None = None,
     show_grid: bool = True,
 ) -> None:
     """
-    Plot ECDF of damage per turn.
-
-    Interpretation:
-      - For any damage threshold d on x-axis, y gives P(Damage <= d).
-      - So P(Damage >= d) = 1 - ECDF(d - epsilon).
+    Plot the ECDF of damage per turn: for a threshold d on the x-axis, y gives
+    P(Damage <= d), so P(Damage >= d) = 1 - ECDF(d - epsilon).
     """
     x, y = ecdf(damage_per_turn)
     if not x:
@@ -180,48 +167,63 @@ def plot_damage_ecdf(
 
 
 def plot_bar_by_source(
-    ax: plt.Axes,
-    values: dict[SourceRef, int],
+    ax: Axes,
+    values: Mapping[SourceRef, int],
     *,
     top_n: int = 15,
     rotate_labels: bool = True,
 ) -> None:
-    items = sorted(values.items(), key=lambda kv: kv[1], reverse=True)[:top_n]
-    labels = [src.name for src, _ in items]
-    heights = [v for _, v in items]
-
-    ax.bar(range(len(heights)), heights)
-    ax.set_ylabel('Damage')
-    ax.set_xlabel('Source')
-
-    ax.set_xticks(range(len(labels)))
-    ax.set_xticklabels(labels, rotation=45 if rotate_labels else 0, ha='right')
+    _plot_top_bars(
+        ax,
+        [(src.name, amount) for src, amount in values.items()],
+        top_n=top_n,
+        rotate_labels=rotate_labels,
+        xlabel='Source',
+    )
 
 
 def plot_bar_by_damage_type(
-    ax: plt.Axes,
-    values: dict[str, int],
+    ax: Axes,
+    values: Mapping[DamageType, int],
     *,
     top_n: int = 15,
     rotate_labels: bool = True,
 ) -> None:
-    items = sorted(values.items(), key=lambda kv: kv[1], reverse=True)[:top_n]
-    labels = [k for k, _ in items]
-    heights = [v for _, v in items]
+    _plot_top_bars(
+        ax,
+        [(damage_type.value, amount) for damage_type, amount in values.items()],
+        top_n=top_n,
+        rotate_labels=rotate_labels,
+        xlabel='Damage type',
+    )
+
+
+def _plot_top_bars(
+    ax: Axes,
+    labeled_amounts: Sequence[tuple[str, int]],
+    *,
+    top_n: int,
+    rotate_labels: bool,
+    xlabel: str,
+) -> None:
+    # Pairs, not a dict: distinct sources may share a display name.
+    items = sorted(labeled_amounts, key=lambda kv: kv[1], reverse=True)[:top_n]
+    labels = [label for label, _ in items]
+    heights = [amount for _, amount in items]
 
     ax.bar(range(len(heights)), heights)
     ax.set_ylabel('Damage')
-    ax.set_xlabel('Damage type')
+    ax.set_xlabel(xlabel)
 
     ax.set_xticks(range(len(labels)))
     ax.set_xticklabels(labels, rotation=45 if rotate_labels else 0, ha='right')
 
 
 def add_vertical_line(
-    ax: plt.Axes,
+    ax: Axes,
     x: float,
     *,
-    label: Optional[str] = None,
+    label: str | None = None,
     linestyle: str = '--',
 ) -> None:
     ax.axvline(x=x, linestyle=linestyle, label=label)

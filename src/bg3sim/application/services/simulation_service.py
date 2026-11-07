@@ -40,7 +40,7 @@ class SimulationService:
                 n_turns=request.n_turns,
                 budget_spec=request.budget_spec,
             )
-            metrics = TurnSimulationMetrics(sim_result).calculate()
+            metrics = TurnSimulationMetrics.from_result(sim_result)
         except (DomainError, EngineError, ReportingError, ScenarioError) as exc:
             raise UseCaseExecutionError(f'Failed to simulate turns: {exc}') from exc
 

@@ -1,8 +1,8 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
+from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
-from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
 from bg3sim.reporting.metrics import TurnSimulationMetrics
 from bg3sim.scenarios.exceptions import ScenarioLookupError, ScenarioValidationError
@@ -24,13 +24,19 @@ class SweepRow:
 
 
 def sweep_ac(
-    rng: RNG,
+    rng: RandomSource,
     plan: TurnPlan,
     ac_range: Iterable[int],
     n_turns: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
 ) -> list[SweepRow]:
-    ac_values = list(ac_range)  # iterate once: ac_range may be a generator
+    """
+    Simulate ``plan`` against each AC in ``ac_range``, in the given order.
+
+    All ACs draw from the same ``rng`` stream, so a row's numbers depend on the
+    ACs simulated before it (see roadmap decision D4).
+    """
+    ac_values = list(ac_range)
     if not ac_values:
         raise ScenarioValidationError('AC range cannot be empty')
 
@@ -45,8 +51,12 @@ def sweep_ac(
         sim_res = simulate_turns(
             rng, plan=plan, target_ac=ac, n_turns=n_turns, budget_spec=budget_spec
         )
-        metrics = TurnSimulationMetrics(sim_res).calculate()
-        row = SweepRow(ac=ac, result=sim_res, metrics=metrics)
-        rows.append(row)
+        rows.append(
+            SweepRow(
+                ac=ac,
+                result=sim_res,
+                metrics=TurnSimulationMetrics.from_result(sim_res),
+            )
+        )
 
     return rows
