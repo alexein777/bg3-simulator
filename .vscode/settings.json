@@ -1,7 +1,9 @@
 {
-    // Format and organize imports with Ruff, using pyproject.toml
+    // Format and organize imports with Ruff on save, using pyproject.toml
     // (line length 88, single quotes). Black is not used in this project.
     "python.defaultInterpreterPath": "${workspaceFolder}/env/bin/python",
+    // pyproject.toml wins over any Ruff settings in a user's editor config.
+    "ruff.configurationPreference": "filesystemFirst",
     "[python]": {
         "editor.defaultFormatter": "charliermarsh.ruff",
         "editor.formatOnSave": true,
