@@ -1,0 +1,103 @@
+# Roadmap
+
+Last updated 2026-11-07, after the R0 clean-baseline refactor. Read alongside
+`docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
+
+## Goal
+
+A personal, BG3-faithful **DPR and probability analyzer for builds**. You
+define a turn plan, simulate it against target ACs, and compare builds in a
+notebook and a small web UI.
+
+Evidence for this goal: the `pyproject.toml` description, the notebook (Thief
+Rogue vs Champion Fighter at level 4), and the UI. Full combat simulation (HP,
+positioning, encounters) is **not** a stated goal. Don't drift into it without
+the product owner's approval.
+
+## Completed milestones
+
+1. (Feb–Mar 2026) Seeded RNG, dice, and dice pools, with label parsing.
+2. (Feb–Mar 2026) d20 tests with advantage/disadvantage and Halfling Luck, and attack resolution.
+3. (Feb–Mar 2026) Damage components with attribution, crit dice doubling, and dice modifiers (GWF, Savage Attacker).
+4. (Feb–Mar 2026) Turn plans, the action economy, plan validation, and conditional steps.
+5. (Feb–Mar 2026) Monte Carlo simulation, metrics, aggregates, plots, and AC sweeps.
+6. (Feb–Mar 2026) Application service, FastAPI, error taxonomy, and CORS.
+7. (Feb–Mar 2026) React UI: the TurnPlan builder form (`67c02aa`).
+8. **R0 clean baseline (2026-11-07).** This also completed the former slices S1 and S2:
+   - custom-plan simulation works end to end, and every user error is a 422;
+   - lint, format, and mypy-strict checks pass;
+   - 100% branch coverage;
+   - seeded outputs are identical to before;
+   - the frontend form is split into components, with tests;
+   - build artifacts are untracked.
+
+## Uncommitted work (product owner's)
+
+- `notebooks/rogue_vs_fighter.ipynb` has exploratory edits. Don't touch them.
+- `.claude/agents/architect.md` and `docs/project_structure_breakdown.md` are untracked. Don't touch them.
+- The earlier uncommitted API work (custom `plan`/`budget_spec` on `/turns`) was committed as part of R0.
+
+## Known issues
+
+| # | Severity | Issue | Where | Slice |
+|---|---|---|---|---|
+| 4 | Major (rules) | Halfling Luck only rerolls the first d20. BG3 (patch 6 onward) rerolls every die that shows a natural 1. | `engine/rolls.py:21` | S3 |
+| 6 | Minor | An AC sweep uses one RNG stream, so a per-AC result depends on which other ACs are in the request. | `scenarios/sweep.py` | S6 |
+| 11 | Minor | The API allows 2M iterations, about 30 s and more than 1 GB. | `api/schemas/simulation.py` | backlog |
+| 13 | Minor | `numpy`, `pandas`, `scipy`, and `typer` are declared dependencies but `src` never imports them. Removing them needs approval. | `pyproject.toml` | backlog |
+| 14 | Nit | The VS Code Black formatter (double quotes) conflicts with the repo's `ruff format` (single quotes) if it formats on save. | editor config | — |
+
+Fixed in R0, each with a regression test:
+
+- #1 flat-only damage crashed;
+- #2 and #3 user errors returned 500;
+- #5 sweeps consumed a generator twice;
+- #7 noisy static checks;
+- #8 tracked build artifacts;
+- #9 silent `pay` fallback;
+- #10 broken console script (removed);
+- #12 typing slips;
+- damage-type plot labels;
+- a test that never ran because of a `tet_` typo.
+
+## Ordered slices
+
+- **S3: Halfling Luck fidelity.** Reroll each d20 that shows a natural 1, once, under normal, advantage, and disadvantage rolls. The current rule is pinned by `tests/engine/test_rolls.py`. The seeded regression pins will change (expected). *Needs decision D3.*
+- **S4: Once-per-turn damage rider (Sneak Attack) in the engine.** A `TurnPlan` declares a rider (for example 2d6 Sneak Attack) that's added to the **first eligible hit** of the turn. Its dice double on a crit, and it's attributed to its own source. Eligibility is marked per attack; the engine doesn't infer advantage or adjacency. *Policy D6.*
+- **S5: Riders in the API and UI.** Expose S4 through the schemas, mappers, and `TurnStepEditor`.
+- **S6: AC sweep for custom plans in the API and UI.** `/sweep/ac` accepts `plan`/`budget_spec` (reusing `api/mappers.py`), and the UI shows a per-AC table or chart. Fix #6. *Decision D4.*
+- **S7: Build comparison in the UI.** Two plans against the same AC set (the notebook's core workflow).
+
+**Backlog (unordered):**
+
+- Extra Attack as multiple attacks per action (approximated today with `actions=2`)
+- target resistance, vulnerability, and immunity
+- advantage/disadvantage sources that cancel out
+- crit-immune targets
+- an iteration cap and streaming metrics (#11)
+- a CLI
+- per-source damage breakdown in the API and UI
+- pruning unused dependencies (#13)
+
+## Decisions and assumptions
+
+- Rule fidelity follows `docs/mechanics.md`, with bg3.wiki as the community source. Approximations are labeled there.
+- Seeded results are reproducible per engine version. `tests/scenarios/test_seeded_regression.py` guards this: update it on purpose and explain why in the commit.
+- Domain objects are frozen value objects, validated at construction, with tuple-normalized collections and derived values as properties. Randomness enters only through `RandomSource`.
+- The application layer validates requests before execution, so client mistakes are 422. Execution failures are 500.
+- The metrics helpers were consolidated into `TurnSimulationMetrics.from_result` (R0). The notebook only reads metric attributes and `.summary`, so it's unaffected.
+
+**Open decisions for the product owner**
+
+- **D3:** Replace the deliberate "first die only" Halfling Luck rule (`bb36495`) with the BG3 patch 6+ behavior? **Approved 2026-11-07** (S3).
+- **D4 (at S6):** Give each AC its own RNG, derived from the request seed? This changes existing seeded sweep numbers. Proposed: yes.
+- **D6 (at S4):** Sneak Attack policy: greedy, applied to the first eligible hit on the rogue's own turn, with no "hold for crit". Proposed: yes, labeled as a project rule.
+- D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
+
+**Working agreement (D2, decided 2026-11-07):**
+
+- Commit every verified slice as small, logical commits.
+- Commit messages use conventional types in this repo's style, e.g. `feat: Add ...` or `fix: ...`, with the attribution trailer.
+- Work on a `feature/<slice>` branch and never push.
+- Each commit must pass the test suite on its own.
+- If a slice raises a question or ambiguity, don't commit; ask the product owner first.

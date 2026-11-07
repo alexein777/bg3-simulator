@@ -7,6 +7,7 @@ BG3 Simulator is a Python-first combat simulation engine with a lightweight Fast
 - `src/bg3sim/domain`: Core combat rules and value objects.
 - `src/bg3sim/engine`: Simulation mechanics and resolution routines.
 - `src/bg3sim/reporting`: Metrics and plotting helpers.
+- `src/bg3sim/scenarios`: Parameter sweeps and preset plans.
 - `src/bg3sim/application`: Use-case orchestration services.
 - `src/bg3sim/api`: FastAPI transport layer.
 - `frontend`: Vite + React + TypeScript UI.
@@ -79,19 +80,23 @@ Override allowed origins with:
 BG3SIM_CORS_ORIGINS='http://localhost:5173,http://localhost:3000'
 ```
 
-## Tests
+## Tests and checks
 
-### Backend tests
+### Backend
 
 ```bash
-./env/bin/pytest
+./env/bin/pytest                                         # tests
+./env/bin/pytest --cov=bg3sim --cov-report=term-missing  # with coverage (gate: 95%)
+./env/bin/ruff check . && ./env/bin/ruff format --check .
+./env/bin/mypy                                           # strict type check
 ```
 
-### Frontend tests
+### Frontend
 
 ```bash
 cd frontend
 npm run test
+npm run typecheck
 ```
 
 ## Current API endpoints
@@ -99,3 +104,9 @@ npm run test
 - `GET /health`
 - `POST /api/v1/simulations/turns`
 - `POST /api/v1/simulations/sweep/ac`
+
+## Documentation
+
+- `docs/architecture.md`: layers, resolution order, error mapping, conventions.
+- `docs/mechanics.md`: which rules match documented BG3 behavior, with sources.
+- `docs/agent/`: roadmap and current work state.
