@@ -105,6 +105,12 @@ npm run typecheck
 - `POST /api/v1/simulations/turns`
 - `POST /api/v1/simulations/sweep/ac`
 
+## Editor
+
+The VS Code workspace settings (`.vscode/`) format and organize imports on save with the
+Ruff extension (`charliermarsh.ruff`), using `pyproject.toml`: 88 columns, single quotes.
+Black is not used.
+
 ## Documentation
 
 - `docs/architecture.md`: layers, resolution order, error mapping, conventions.

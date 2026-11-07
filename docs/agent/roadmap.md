@@ -45,7 +45,6 @@ the product owner's approval.
 | 6 | Minor | An AC sweep uses one RNG stream, so a per-AC result depends on which other ACs are in the request. | `scenarios/sweep.py` | S6 |
 | 11 | Minor | The API allows 2M iterations, about 30 s and more than 1 GB. | `api/schemas/simulation.py` | backlog |
 | 13 | Minor | `numpy`, `pandas`, `scipy`, and `typer` are declared dependencies but `src` never imports them. Removing them needs approval. | `pyproject.toml` | backlog |
-| 14 | Nit | The VS Code Black formatter (double quotes) conflicts with the repo's `ruff format` (single quotes) if it formats on save. | editor config | — |
 
 Fixed in R0, each with a regression test:
 
@@ -61,6 +60,8 @@ Fixed in R0, each with a regression test:
 - a test that never ran because of a `tet_` typo.
 
 Fixed in S3: #4, Halfling Luck rerolled only the first d20. It now matches BG3 patch 6+, checked against the bg3.wiki probability table.
+
+Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` never ran in the editor. Black's `--skip-string-normalization` meant quotes were kept, not flipped. The Black extension was removed, and the Ruff extension is now the formatter: in user settings, and pinned for this repo by `.vscode/settings.json`.
 
 ## Ordered slices
 
