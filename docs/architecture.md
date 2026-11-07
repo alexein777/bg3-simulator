@@ -82,7 +82,11 @@ implementation.
          `crit_min` is a CRIT, a total ≥ AC is a HIT, anything else is a MISS.
       4. `roll_damage`: a MISS rolls nothing. Otherwise each component rolls its
          pool with its modifiers, a second time on a CRIT, then adds its flat
-         bonus once. Contributions keep their `SourceRef` and damage type.
+         bonus once. Then the attack's unspent once-per-turn riders (for
+         example Sneak Attack) roll under the same rules. Contributions keep
+         their `SourceRef` and damage type.
+   5. If the attack hit, its riders are spent until the turn ends (project
+      rule D6: used on the first eligible hit).
 3. Return `TurnResult(attacks=...)`.
 
 **RNG draw order is part of the reproducibility contract.** The same engine

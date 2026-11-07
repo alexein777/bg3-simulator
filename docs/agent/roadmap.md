@@ -32,6 +32,9 @@ the product owner's approval.
    - build artifacts are untracked.
 9. **S3 Halfling Luck fidelity (2026-11-07, branch `feature/halfling-luck`).** Every d20 showing a natural 1 is rerolled once, matching BG3 patch 6+.
 
+   R0 and S3 were fast-forward merged into `master` on 2026-11-07.
+10. **S4 once-per-turn damage riders (2026-11-07, `master`).** `AttackProfile.once_per_turn_damage` (for example Sneak Attack) applies to the first eligible hit each turn.
+
 ## Uncommitted work (product owner's)
 
 - `notebooks/rogue_vs_fighter.ipynb` has exploratory edits. Don't touch them.
@@ -65,8 +68,7 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
-- **S4: Once-per-turn damage rider (Sneak Attack) in the engine.** A `TurnPlan` declares a rider (for example 2d6 Sneak Attack) that's added to the **first eligible hit** of the turn. Its dice double on a crit, and it's attributed to its own source. Eligibility is marked per attack; the engine doesn't infer advantage or adjacency. *Policy D6.*
-- **S5: Riders in the API and UI.** Expose S4 through the schemas, mappers, and `TurnStepEditor`.
+- **S5: Riders in the API and UI.** Expose `once_per_turn_damage` through the schemas and mappers. In the UI, add a per-attack "once per turn" damage list, or a plan-level Sneak Attack with per-step eligibility checkboxes; decide during the slice's planning.
 - **S6: AC sweep for custom plans in the API and UI.** `/sweep/ac` accepts `plan`/`budget_spec` (reusing `api/mappers.py`), and the UI shows a per-AC table or chart. Fix #6. *Decision D4.*
 - **S7: Build comparison in the UI.** Two plans against the same AC set (the notebook's core workflow).
 
@@ -93,13 +95,13 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 - **D3:** Replace the deliberate "first die only" Halfling Luck rule (`bb36495`) with the BG3 patch 6+ behavior? **Approved and done 2026-11-07** (S3).
 - **D4 (at S6):** Give each AC its own RNG, derived from the request seed? This changes existing seeded sweep numbers. Proposed: yes.
-- **D6 (at S4):** Sneak Attack policy: greedy, applied to the first eligible hit on the rogue's own turn, with no "hold for crit". Proposed: yes, labeled as a project rule.
+- **D6:** Sneak Attack policy: greedy, applied to the first eligible hit on the rogue's own turn, with no "hold for crit". **Approved and implemented 2026-11-07** (S4).
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
 
 **Working agreement (D2, decided 2026-11-07):**
 
 - Commit every verified slice as small, logical commits.
 - Commit messages use conventional types in this repo's style, e.g. `feat: Add ...` or `fix: ...`, with the attribution trailer.
-- Work on a `feature/<slice>` branch and never push.
+- Commit directly to `master`. Use a `feature/<name>` branch only for large features, and merge it into `master` when done. Never push.
 - Each commit must pass the test suite on its own.
 - If a slice raises a question or ambiguity, don't commit; ask the product owner first.
