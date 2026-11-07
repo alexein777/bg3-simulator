@@ -1,6 +1,8 @@
-"""Shared test helpers: scripted dice and small domain builders."""
+"""Shared test helpers: scripted dice, exact roll distributions and builders."""
 
-from collections.abc import Iterable
+from collections import defaultdict
+from collections.abc import Callable, Iterable
+from fractions import Fraction
 
 from bg3sim.domain.attacks import (
     AttackBonus,
@@ -17,6 +19,7 @@ from bg3sim.domain.damages import (
     DamageResult,
 )
 from bg3sim.domain.dice import DicePool
+from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import (
     ActionCost,
@@ -55,6 +58,53 @@ class ScriptedRandom:
     @property
     def remaining(self) -> int:
         return len(self._values) - self._next
+
+
+class _NeedsDraw(Exception):
+    def __init__(self, low: int, high: int) -> None:
+        super().__init__(f'needs a draw in [{low}, {high}]')
+        self.low = low
+        self.high = high
+
+
+class _PrefixRandom:
+    """Replays a prefix of draws, then signals which range the next draw needs."""
+
+    def __init__(self, prefix: tuple[int, ...]) -> None:
+        self._prefix = prefix
+        self.ranges: list[tuple[int, int]] = []
+
+    def randint(self, a: int, b: int) -> int:
+        if len(self.ranges) == len(self._prefix):
+            raise _NeedsDraw(a, b)
+
+        self.ranges.append((a, b))
+        return self._prefix[len(self.ranges) - 1]
+
+
+def exact_distribution(roll: Callable[[RandomSource], int]) -> dict[int, Fraction]:
+    """
+    Exact probability of every result of ``roll``, found by enumerating every
+    possible sequence of uniform draws. For rolls that use a bounded number of
+    dice, such as a d20 test with rerolls.
+    """
+    distribution: dict[int, Fraction] = defaultdict(Fraction)
+    pending: list[tuple[int, ...]] = [()]
+    while pending:
+        prefix = pending.pop()
+        draws = _PrefixRandom(prefix)
+        try:
+            result = roll(draws)
+        except _NeedsDraw as need:
+            pending.extend(prefix + (v,) for v in range(need.low, need.high + 1))
+            continue
+
+        probability = Fraction(1)
+        for low, high in draws.ranges:
+            probability /= high - low + 1
+        distribution[result] += probability
+
+    return dict(distribution)
 
 
 def source(name: str = 'Test source', kind: SourceKind = SourceKind.OTHER) -> SourceRef:

@@ -1,3 +1,5 @@
+from fractions import Fraction
+
 import pytest
 
 from bg3sim.domain.d20 import D20TestSpec
@@ -6,7 +8,7 @@ from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.types import RollMode
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.rolls import roll_d20_test, roll_pool
-from tests.support import ScriptedRandom
+from tests.support import ScriptedRandom, exact_distribution
 
 NORMAL = D20TestSpec(mode=RollMode.NORMAL)
 ADVANTAGE = D20TestSpec(mode=RollMode.ADVANTAGE)
@@ -35,17 +37,19 @@ def test_roll_d20_test_keeps_higher_or_lower_die(
 @pytest.mark.parametrize(
     ('mode', 'dice', 'expected'),
     [
-        # A natural 1 on the first die is rerolled once; the reroll is kept even if 1.
+        # A natural 1 is rerolled once and the reroll is kept, even if it is 1.
         (RollMode.NORMAL, [1, 12], 12),
         (RollMode.NORMAL, [1, 1], 1),
+        # Each die of an advantage/disadvantage roll is rerolled independently.
         (RollMode.ADVANTAGE, [1, 9, 4], 9),
+        (RollMode.ADVANTAGE, [15, 1, 3], 15),
+        (RollMode.ADVANTAGE, [1, 1, 1, 6], 6),  # both dice show 1: both rerolled
         (RollMode.DISADVANTAGE, [1, 9, 4], 4),
-        # Current project rule: the second die is never rerolled (decision D3).
-        (RollMode.DISADVANTAGE, [15, 1], 1),
-        (RollMode.ADVANTAGE, [1, 1, 1], 1),
+        (RollMode.DISADVANTAGE, [15, 1, 9], 9),  # the second die's 1 is rerolled too
+        (RollMode.DISADVANTAGE, [1, 1, 1, 1], 1),
     ],
 )
-def test_halfling_luck_rerolls_only_a_natural_one_on_the_first_die(
+def test_halfling_luck_rerolls_each_natural_one_once(
     mode: RollMode, dice: list[int], expected: int
 ) -> None:
     rng = ScriptedRandom(dice)
@@ -54,8 +58,55 @@ def test_halfling_luck_rerolls_only_a_natural_one_on_the_first_die(
     assert rng.remaining == 0
 
 
-def test_without_halfling_luck_a_natural_one_stands() -> None:
-    assert roll_d20_test(ScriptedRandom([1]), NORMAL) == 1
+@pytest.mark.parametrize(
+    ('spec', 'dice'),
+    [(NORMAL, [1]), (ADVANTAGE, [1, 1]), (DISADVANTAGE, [15, 1])],
+)
+def test_without_halfling_luck_a_natural_one_stands(
+    spec: D20TestSpec, dice: list[int]
+) -> None:
+    rng = ScriptedRandom(dice)
+
+    assert roll_d20_test(rng, spec) == 1
+    assert rng.remaining == 0
+
+
+def test_exact_distribution_of_plain_rolls() -> None:
+    normal = exact_distribution(lambda rng: roll_d20_test(rng, NORMAL))
+    disadvantage = exact_distribution(lambda rng: roll_d20_test(rng, DISADVANTAGE))
+
+    assert normal == {face: Fraction(1, 20) for face in range(1, 21)}
+    assert sum(p for face, p in disadvantage.items() if face >= 3) == Fraction(81, 100)
+
+
+# bg3.wiki "Halfling Luck" table: chance (%) that the natural roll is >= target.
+@pytest.mark.parametrize(
+    ('mode', 'target', 'wiki_percent'),
+    [
+        (RollMode.NORMAL, 2, 99.75),
+        (RollMode.NORMAL, 10, 57.75),
+        (RollMode.NORMAL, 20, 5.25),
+        (RollMode.ADVANTAGE, 2, 99.9994),
+        (RollMode.ADVANTAGE, 3, 99.7),
+        (RollMode.ADVANTAGE, 10, 82.15),
+        (RollMode.ADVANTAGE, 20, 10.22),
+        (RollMode.DISADVANTAGE, 2, 99.5),
+        (RollMode.DISADVANTAGE, 3, 89.3),
+        (RollMode.DISADVANTAGE, 10, 33.35),
+        (RollMode.DISADVANTAGE, 20, 0.28),
+    ],
+)
+def test_halfling_luck_success_chances_match_the_bg3_wiki_table(
+    mode: RollMode, target: int, wiki_percent: float
+) -> None:
+    spec = D20TestSpec(mode=mode, halfling_luck=True)
+    distribution = exact_distribution(lambda rng: roll_d20_test(rng, spec))
+
+    success = sum(p for natural, p in distribution.items() if natural >= target)
+
+    assert sum(distribution.values()) == 1
+    # The wiki rounds to at most two decimals.
+    assert float(success) * 100 == pytest.approx(wiki_percent, abs=0.005)
 
 
 def test_roll_d20_test_seeded_rolls_are_reproducible_and_in_range() -> None:

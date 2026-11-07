@@ -142,9 +142,12 @@ def test_ac_sweep_seeded_totals() -> None:
 
 
 # Values produced by the engine before the 2026-11 refactor (commit 67c02aa).
+# The combo plan's values changed with the BG3 Halfling Luck fix (S3): its
+# off-hand rolls with disadvantage and luck, and a natural 1 on either die is
+# now rerolled, which draws extra dice and shifts the seeded stream.
 EXPECTED_RAPIER_TOTAL = 5999
 EXPECTED_RAPIER_HEAD: list[int] = [0, 0, 8, 7, 0, 6, 11, 0, 0, 0, 0, 5]
-EXPECTED_COMBO_TOTAL = 12687
+EXPECTED_COMBO_TOTAL = 12625
 EXPECTED_COMBO_HEAD: list[int] = [13, 16, 0, 13, 0, 28, 0, 20, 17, 18, 33, 10]
-EXPECTED_COMBO_ATTACKS = 1700
+EXPECTED_COMBO_ATTACKS = 1691
 EXPECTED_SWEEP_TOTALS: list[int] = [3726, 2761, 2005]
