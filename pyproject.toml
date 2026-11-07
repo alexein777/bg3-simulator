@@ -70,10 +70,6 @@ dev = [
     "httpx>=0.28",
 ]
 
-# CLI entry point
-[project.scripts]
-bg3sim = "bg3sim.cli.main:app"
-
 # ============================================================
 # Setuptools configuration (src layout)
 # ============================================================
@@ -92,10 +88,23 @@ where = ["src"]
 line-length = 88
 target-version = "py312"
 src = ["src", "tests"]
+# Notebooks are exploratory scratch space, not maintained code.
+extend-exclude = ["notebooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "C4", "SIM", "ANN"]
-ignore = ["ANN101"]
+
+[tool.ruff.lint.per-file-ignores]
+# Test functions and fixtures don't need annotations; mypy still checks their bodies.
+"tests/**" = ["ANN"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Frozen value objects and FastAPI dependency markers are safe as default arguments.
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "bg3sim.domain.d20.D20TestSpec",
+    "bg3sim.domain.turns.TurnBudgetSpec",
+]
 
 [tool.ruff.format]
 quote-style = "single"
@@ -107,6 +116,8 @@ indent-style = "space"
 
 [tool.mypy]
 python_version = "3.12"
+files = ["src", "tests"]
+mypy_path = "src"
 strict = true
 warn_unused_configs = true
 warn_return_any = true
@@ -121,6 +132,13 @@ show_error_codes = true
 [[tool.mypy.overrides]]
 module = "pydantic.*"
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Tests may omit annotations, but their bodies are still type-checked.
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = true
 
 # ============================================================
 # Pytest
@@ -144,3 +162,5 @@ branch = true
 show_missing = true
 skip_empty = true
 fail_under = 90
+# Exhaustiveness guards for enum matches are unreachable by construction.
+exclude_also = ['case _:\n\s*assert_never\(']
