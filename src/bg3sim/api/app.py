@@ -3,30 +3,26 @@ from os import getenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from bg3sim.api.exceptions import (
-    invalid_input_exception_handler,
-    use_case_execution_exception_handler,
-    use_case_validation_exception_handler,
-    validation_exception_handler,
-)
+from bg3sim.api.exceptions import register_exception_handlers
 from bg3sim.api.routers.health import router as health_router
 from bg3sim.api.routers.simulation import router as simulation_router
-from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidationError
-from bg3sim.domain.exceptions import InvalidInputError, ValidationError
+
+# Local defaults for Vite development and preview servers.
+DEFAULT_CORS_ORIGINS = (
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:4173',
+    'http://127.0.0.1:4173',
+)
 
 
 def _resolve_cors_origins() -> list[str]:
+    """Comma-separated ``BG3SIM_CORS_ORIGINS`` overrides the local defaults."""
     configured = getenv('BG3SIM_CORS_ORIGINS')
     if configured:
         return [origin.strip() for origin in configured.split(',') if origin.strip()]
 
-    # Local defaults for Vite development and preview servers.
-    return [
-        'http://localhost:5173',
-        'http://127.0.0.1:5173',
-        'http://localhost:4173',
-        'http://127.0.0.1:4173',
-    ]
+    return list(DEFAULT_CORS_ORIGINS)
 
 
 def create_app() -> FastAPI:
@@ -38,14 +34,7 @@ def create_app() -> FastAPI:
         allow_methods=['*'],
         allow_headers=['*'],
     )
-    app.add_exception_handler(
-        UseCaseValidationError, use_case_validation_exception_handler
-    )
-    app.add_exception_handler(
-        UseCaseExecutionError, use_case_execution_exception_handler
-    )
-    app.add_exception_handler(InvalidInputError, invalid_input_exception_handler)
-    app.add_exception_handler(ValidationError, validation_exception_handler)
+    register_exception_handlers(app)
     app.include_router(health_router)
     app.include_router(simulation_router)
     return app

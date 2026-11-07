@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
@@ -15,7 +16,7 @@ class TurnSimulationRequest:
 @dataclass(frozen=True, slots=True)
 class AcSweepRequest:
     plan: TurnPlan
-    ac_values: list[int]
+    ac_values: Sequence[int]
     n_turns: int
     seed: int | None = None
     budget_spec: TurnBudgetSpec = field(default_factory=TurnBudgetSpec)

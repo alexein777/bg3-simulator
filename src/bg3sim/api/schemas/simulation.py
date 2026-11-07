@@ -1,23 +1,96 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
-from bg3sim.api.schemas.common import TurnMetricsResponse
+from bg3sim.api.schemas.common import StrictModel, TurnMetricsResponse
 from bg3sim.application.dto.simulation_results import (
     AcSweepResult,
     TurnSimulationResult,
 )
+from bg3sim.domain.sources import SourceKind
+from bg3sim.domain.turns import ActionType
+from bg3sim.domain.types import DamageType, RollMode
+
+# ---------------------------------------------------------------------------
+# Turn plan (request side). Cross-field rules (e.g. "a damage component needs
+# dice or a positive flat bonus") are enforced by the domain constructors and
+# surface as 422 invalid_input errors.
+# ---------------------------------------------------------------------------
 
 
-class TurnSimulationRequestSchema(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+class SourceRefRequestSchema(StrictModel):
+    kind: SourceKind
+    name: str
+    description: str = ''
+    tags: list[str] = Field(default_factory=list)
 
+
+class AttackBonusComponentRequestSchema(StrictModel):
+    source: SourceRefRequestSchema
+    flat: int = 0
+    pool_label: str | None = None
+
+
+class AttackBonusRequestSchema(StrictModel):
+    components: list[AttackBonusComponentRequestSchema] = Field(min_length=1)
+
+
+class DamageComponentRequestSchema(StrictModel):
+    source: SourceRefRequestSchema
+    flat_bonus: int = 0
+    pool_label: str | None = None
+    damage_type: DamageType = DamageType.UNTYPED
+
+
+class DamageProfileRequestSchema(StrictModel):
+    components: list[DamageComponentRequestSchema] = Field(min_length=1)
+
+
+class D20TestSpecRequestSchema(StrictModel):
+    mode: RollMode = RollMode.NORMAL
+    halfling_luck: bool = False
+
+
+class AttackProfileRequestSchema(StrictModel):
+    name: str
+    attack_bonus: AttackBonusRequestSchema
+    damage: DamageProfileRequestSchema
+    spec: D20TestSpecRequestSchema = Field(default_factory=D20TestSpecRequestSchema)
+    crit_min: int = Field(default=20, ge=1, le=20)
+
+
+class ActionCostRequestSchema(StrictModel):
+    kind: ActionType
+    amount: int = Field(default=1, ge=1)
+
+
+class TurnStepRequestSchema(StrictModel):
+    name: str
+    cost: ActionCostRequestSchema
+    attack: AttackProfileRequestSchema
+
+
+class TurnPlanRequestSchema(StrictModel):
+    steps: list[TurnStepRequestSchema] = Field(min_length=1)
+
+
+class TurnBudgetSpecRequestSchema(StrictModel):
+    actions: int = Field(default=1, ge=0)
+    bonus_actions: int = Field(default=1, ge=0)
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+
+
+class TurnSimulationRequestSchema(StrictModel):
     iterations: int = Field(default=10_000, ge=1, le=2_000_000)
-    seed: int | None = Field(default=None)
+    seed: int | None = None
     target_ac: int = Field(ge=1, le=40)
+    plan: TurnPlanRequestSchema | None = None
+    budget_spec: TurnBudgetSpecRequestSchema | None = None
 
 
-class TurnSimulationResponseSchema(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
+class TurnSimulationResponseSchema(StrictModel):
     sample_size: int
     seed: int | None = None
     metrics: TurnMetricsResponse
@@ -29,42 +102,23 @@ class TurnSimulationResponseSchema(BaseModel):
         return cls(
             sample_size=result.sample_size,
             seed=result.seed,
-            metrics=TurnMetricsResponse(
-                mean_damage=result.metrics.mean_damage,
-                stddev_damage=result.metrics.stddev_damage,
-                median_damage=result.metrics.median_damage,
-                p90_damage=result.metrics.p90_damage,
-                p95_damage=result.metrics.p95_damage,
-                max_damage=result.metrics.max_damage,
-                total_damage=result.metrics.total_damage,
-                zero_damage_rate=result.metrics.zero_damage_rate,
-                hit_rate=result.metrics.hit_rate,
-                crit_rate=result.metrics.crit_rate,
-                miss_rate=result.metrics.miss_rate,
-                nat1_rate=result.metrics.nat1_rate,
-            ),
+            metrics=TurnMetricsResponse.from_metrics(result.metrics),
         )
 
 
-class AcSweepRequestSchema(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
+class AcSweepRequestSchema(StrictModel):
     iterations: int = Field(default=10_000, ge=1, le=2_000_000)
-    seed: int | None = Field(default=None)
+    seed: int | None = None
     ac_values: list[int] = Field(min_length=1)
 
 
-class AcSweepRowResponseSchema(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
+class AcSweepRowResponseSchema(StrictModel):
     ac: int
     sample_size: int
     metrics: TurnMetricsResponse
 
 
-class AcSweepResponseSchema(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
+class AcSweepResponseSchema(StrictModel):
     rows: list[AcSweepRowResponseSchema]
     seed: int | None = None
 
@@ -76,20 +130,7 @@ class AcSweepResponseSchema(BaseModel):
                 AcSweepRowResponseSchema(
                     ac=row.ac,
                     sample_size=row.sample_size,
-                    metrics=TurnMetricsResponse(
-                        mean_damage=row.metrics.mean_damage,
-                        stddev_damage=row.metrics.stddev_damage,
-                        median_damage=row.metrics.median_damage,
-                        p90_damage=row.metrics.p90_damage,
-                        p95_damage=row.metrics.p95_damage,
-                        max_damage=row.metrics.max_damage,
-                        total_damage=row.metrics.total_damage,
-                        zero_damage_rate=row.metrics.zero_damage_rate,
-                        hit_rate=row.metrics.hit_rate,
-                        crit_rate=row.metrics.crit_rate,
-                        miss_rate=row.metrics.miss_rate,
-                        nat1_rate=row.metrics.nat1_rate,
-                    ),
+                    metrics=TurnMetricsResponse.from_metrics(row.metrics),
                 )
                 for row in result.rows
             ],

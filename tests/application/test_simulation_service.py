@@ -1,4 +1,8 @@
+from dataclasses import replace
+from typing import Any
+
 import pytest
+from pytest_mock import MockerFixture
 
 from bg3sim.application.dto.simulation_requests import (
     AcSweepRequest,
@@ -6,146 +10,126 @@ from bg3sim.application.dto.simulation_requests import (
 )
 from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidationError
 from bg3sim.application.services.simulation_service import SimulationService
-from bg3sim.domain.attacks import AttackBonus, AttackProfile
-from bg3sim.domain.d20 import D20TestSpec
-from bg3sim.domain.damages import DamageComponent, DamageProfile
-from bg3sim.domain.dice import DicePool
 from bg3sim.domain.exceptions import TurnPlanValidationError
-from bg3sim.domain.sources import SourceKind, SourceRef
-from bg3sim.domain.turns import (
-    ActionCost,
-    ActionType,
-    TurnBudgetSpec,
-    TurnPlan,
-    TurnStep,
+from bg3sim.domain.turns import TurnBudgetSpec
+from bg3sim.engine.exceptions import EngineInvariantError
+from bg3sim.engine.rng import RNG
+from bg3sim.engine.simulation import simulate_turns
+from bg3sim.reporting.metrics import TurnSimulationMetrics
+from tests.support import action_and_bonus_action_plan
+
+PLAN, BUDGET = action_and_bonus_action_plan()
+SERVICE = SimulationService()
+
+
+TURN_REQUEST = TurnSimulationRequest(
+    plan=PLAN, target_ac=16, n_turns=300, seed=123, budget_spec=BUDGET
 )
-from bg3sim.domain.types import DamageType, RollMode
+SWEEP_REQUEST = AcSweepRequest(
+    plan=PLAN, ac_values=[18, 14, 16], n_turns=200, seed=42, budget_spec=BUDGET
+)
 
 
-def _build_basic_plan() -> tuple[TurnPlan, TurnBudgetSpec]:
-    source = SourceRef(kind=SourceKind.WEAPON, name='Test Rapier')
-    damage_profile = DamageProfile(
-        components=[
-            DamageComponent(
-                source=source,
-                pool=DicePool.from_label('1d8'),
-                flat_bonus=4,
-                damage_type=DamageType.PIERCING,
-            )
-        ]
-    )
-    attack_bonus = AttackBonus.flat(
-        8,
-        source=SourceRef(kind=SourceKind.OTHER, name='Dex + Proficiency'),
-    )
-    profile = AttackProfile(
-        name='rapier_attack',
-        attack_bonus=attack_bonus,
-        damage=damage_profile,
-        spec=D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False),
-        crit_min=20,
-    )
-
-    steps = (
-        TurnStep(cost=ActionCost(ActionType.ACTION), attack=profile),
-        TurnStep(cost=ActionCost(ActionType.BONUS_ACTION), attack=profile),
-    )
-    plan = TurnPlan(steps=steps)
-    budget = TurnBudgetSpec(actions=1, bonus_actions=1)
-    return plan, budget
+def _turn_request(**overrides: Any) -> TurnSimulationRequest:
+    return replace(TURN_REQUEST, **overrides)
 
 
-def test_simulate_turns_returns_metrics() -> None:
-    service = SimulationService()
-    plan, budget = _build_basic_plan()
+def _sweep_request(**overrides: Any) -> AcSweepRequest:
+    return replace(SWEEP_REQUEST, **overrides)
 
-    result = service.simulate_turns(
-        TurnSimulationRequest(
-            plan=plan,
-            target_ac=16,
-            n_turns=500,
-            seed=123,
-            budget_spec=budget,
-        )
-    )
 
-    assert result.sample_size == 500
+def test_simulate_turns_returns_metrics_of_a_seeded_run() -> None:
+    result = SERVICE.simulate_turns(_turn_request())
+
+    expected = simulate_turns(RNG(seed=123), PLAN, 16, n_turns=300, budget_spec=BUDGET)
+    assert result.sample_size == 300
     assert result.seed == 123
-    assert result.metrics.total_damage >= 0
-    assert result.metrics.mean_damage >= 0.0
-    assert 0.0 <= result.metrics.hit_rate <= 1.0
-    assert 0.0 <= result.metrics.crit_rate <= 1.0
-    assert 0.0 <= result.metrics.miss_rate <= 1.0
-    assert 0.0 <= result.metrics.zero_damage_rate <= 1.0
+    assert result.metrics == TurnSimulationMetrics.from_result(expected)
 
 
 def test_simulate_turns_is_deterministic_with_seed() -> None:
-    service = SimulationService()
-    plan, budget = _build_basic_plan()
-    request = TurnSimulationRequest(
-        plan=plan,
-        target_ac=16,
-        n_turns=300,
-        seed=777,
-        budget_spec=budget,
+    assert SERVICE.simulate_turns(_turn_request()) == SERVICE.simulate_turns(
+        _turn_request()
     )
 
-    result1 = service.simulate_turns(request)
-    result2 = service.simulate_turns(request)
 
-    assert result1 == result2
-
-
-def test_simulate_turns_rejects_invalid_turn_count() -> None:
-    service = SimulationService()
-    plan, budget = _build_basic_plan()
-
-    with pytest.raises(UseCaseValidationError, match='n_turns must be positive'):
-        service.simulate_turns(
-            TurnSimulationRequest(
-                plan=plan,
-                target_ac=16,
-                n_turns=0,
-                budget_spec=budget,
-            )
-        )
+@pytest.mark.parametrize(
+    ('overrides', 'message'),
+    [
+        ({'n_turns': 0}, 'n_turns must be positive'),
+        ({'target_ac': 0}, 'target_ac must be positive'),
+    ],
+)
+def test_simulate_turns_rejects_invalid_parameters(
+    overrides: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(UseCaseValidationError, match=message):
+        SERVICE.simulate_turns(_turn_request(**overrides))
 
 
-def test_simulate_turns_wraps_domain_errors_as_use_case_execution() -> None:
-    service = SimulationService()
-    plan, _ = _build_basic_plan()
-
-    with pytest.raises(UseCaseExecutionError) as exc_info:
-        service.simulate_turns(
-            TurnSimulationRequest(
-                plan=plan,
-                target_ac=16,
-                n_turns=100,
-                budget_spec=TurnBudgetSpec(actions=0, bonus_actions=0),
-            )
+def test_simulate_turns_rejects_plan_exceeding_budget_as_validation_error() -> None:
+    # Regression: this used to surface as an execution error (HTTP 500).
+    with pytest.raises(
+        UseCaseValidationError, match='TurnPlan requires 1 actions but budget has 0'
+    ) as exc_info:
+        SERVICE.simulate_turns(
+            _turn_request(budget_spec=TurnBudgetSpec(actions=0, bonus_actions=0))
         )
 
     assert isinstance(exc_info.value.__cause__, TurnPlanValidationError)
 
 
-def test_sweep_ac_returns_rows_for_each_ac() -> None:
-    service = SimulationService()
-    plan, budget = _build_basic_plan()
-
-    result = service.sweep_ac(
-        AcSweepRequest(
-            plan=plan,
-            ac_values=[18, 14, 16],
-            n_turns=200,
-            seed=42,
-            budget_spec=budget,
-        )
+def test_simulate_turns_wraps_execution_failures(mocker: MockerFixture) -> None:
+    failure = EngineInvariantError('impossible state')
+    mocker.patch(
+        'bg3sim.application.services.simulation_service.simulate_turns',
+        side_effect=failure,
     )
+
+    with pytest.raises(
+        UseCaseExecutionError, match='Failed to simulate turns: impossible state'
+    ) as exc_info:
+        SERVICE.simulate_turns(_turn_request())
+
+    assert exc_info.value.__cause__ is failure
+
+
+def test_sweep_ac_returns_rows_sorted_by_ac() -> None:
+    result = SERVICE.sweep_ac(_sweep_request())
 
     assert result.seed == 42
     assert [row.ac for row in result.rows] == [14, 16, 18]
     assert all(row.sample_size == 200 for row in result.rows)
-    assert all(row.metrics.mean_damage >= 0.0 for row in result.rows)
-    assert [row.ac for row in result.rows] == [14, 16, 18]
-    assert all(row.sample_size == 200 for row in result.rows)
-    assert all(row.metrics.mean_damage >= 0.0 for row in result.rows)
+    # Lower AC is easier to hit.
+    assert result.rows[0].metrics.hit_rate > result.rows[-1].metrics.hit_rate
+
+
+@pytest.mark.parametrize(
+    ('overrides', 'message'),
+    [
+        ({'n_turns': 0}, 'n_turns must be positive'),
+        ({'ac_values': []}, 'ac_values cannot be empty'),
+        ({'ac_values': [12, 0]}, 'ac_values must all be positive'),
+        (
+            {'budget_spec': TurnBudgetSpec(actions=1, bonus_actions=0)},
+            'TurnPlan requires 1 bonus actions but budget has 0',
+        ),
+    ],
+)
+def test_sweep_ac_rejects_invalid_requests(
+    overrides: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(UseCaseValidationError, match=message):
+        SERVICE.sweep_ac(_sweep_request(**overrides))
+
+
+def test_sweep_ac_wraps_execution_failures(mocker: MockerFixture) -> None:
+    mocker.patch(
+        'bg3sim.application.services.simulation_service.sweep_ac',
+        side_effect=EngineInvariantError('impossible state'),
+    )
+
+    with pytest.raises(
+        UseCaseExecutionError, match='Failed to sweep AC: impossible state'
+    ):
+        SERVICE.sweep_ac(_sweep_request())

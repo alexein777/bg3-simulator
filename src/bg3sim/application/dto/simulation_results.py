@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from bg3sim.reporting.metrics import TurnSimulationMetrics
@@ -19,5 +20,5 @@ class AcSweepRowResult:
 
 @dataclass(frozen=True, slots=True)
 class AcSweepResult:
-    rows: list[AcSweepRowResult]
+    rows: Sequence[AcSweepRowResult]
     seed: int | None = None

@@ -1,290 +1,413 @@
-from types import SimpleNamespace
+from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from bg3sim.api.app import create_app
-from bg3sim.api.dependencies import get_default_turn_plan, get_simulation_service
+from bg3sim.api.dependencies import get_simulation_service
+from bg3sim.application.dto.simulation_requests import (
+    AcSweepRequest,
+    TurnSimulationRequest,
+)
+from bg3sim.application.dto.simulation_results import (
+    AcSweepResult,
+    AcSweepRowResult,
+    TurnSimulationResult,
+)
 from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidationError
-from bg3sim.domain.attacks import AttackBonus, AttackProfile
+from bg3sim.domain.attacks import AttackBonus, AttackBonusComponent, AttackProfile
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.dice import DicePool
+from bg3sim.domain.exceptions import (
+    InvalidInputError,
+    TurnPlanValidationError,
+    ValidationError,
+)
 from bg3sim.domain.sources import SourceKind, SourceRef
-from bg3sim.domain.turns import ActionCost, ActionType, TurnPlan, TurnStep
+from bg3sim.domain.turns import (
+    ActionCost,
+    ActionType,
+    TurnBudgetSpec,
+    TurnPlan,
+    TurnStep,
+)
 from bg3sim.domain.types import DamageType, RollMode
+from bg3sim.reporting.metrics import TurnSimulationMetrics
+from bg3sim.scenarios.presets import default_turn_plan
+
+TURNS_URL = '/api/v1/simulations/turns'
+SWEEP_URL = '/api/v1/simulations/sweep/ac'
+
+METRICS = TurnSimulationMetrics(
+    total_damage=18_500,
+    max_damage=42,
+    mean_damage=18.5,
+    stddev_damage=4.2,
+    median_damage=17.0,
+    p90_damage=30.0,
+    p95_damage=35.0,
+    zero_damage_rate=0.12,
+    hit_rate=0.76,
+    crit_rate=0.08,
+    miss_rate=0.24,
+    nat1_rate=0.05,
+)
+METRICS_JSON = {
+    'mean_damage': 18.5,
+    'stddev_damage': 4.2,
+    'median_damage': 17.0,
+    'p90_damage': 30.0,
+    'p95_damage': 35.0,
+    'max_damage': 42,
+    'total_damage': 18500,
+    'zero_damage_rate': 0.12,
+    'hit_rate': 0.76,
+    'crit_rate': 0.08,
+    'miss_rate': 0.24,
+    'nat1_rate': 0.05,
+}
 
 
-def _build_plan() -> TurnPlan:
-    source = SourceRef(kind=SourceKind.WEAPON, name='Test Rapier')
-    damage_profile = DamageProfile(
-        components=[
-            DamageComponent(
-                source=source,
-                pool=DicePool.from_label('1d8'),
-                flat_bonus=4,
-                damage_type=DamageType.PIERCING,
-            )
-        ]
-    )
-    attack_bonus = AttackBonus.flat(
-        8,
-        source=SourceRef(kind=SourceKind.OTHER, name='Dex + Proficiency'),
-    )
-    profile = AttackProfile(
-        name='rapier_attack',
-        attack_bonus=attack_bonus,
-        damage=damage_profile,
-        spec=D20TestSpec(mode=RollMode.NORMAL, halfling_luck=False),
-        crit_min=20,
-    )
-    return TurnPlan(
-        steps=(TurnStep(cost=ActionCost(ActionType.ACTION), attack=profile),)
-    )
+class RecordingSimulationService:
+    """Returns canned results and remembers the last request it received."""
 
+    def __init__(self) -> None:
+        self.turn_request: TurnSimulationRequest | None = None
+        self.sweep_request: AcSweepRequest | None = None
 
-class DummySimulationService:
-    def simulate_turns(self, request: object) -> object:
-        req = request
-        return SimpleNamespace(
-            sample_size=req.n_turns,
-            seed=req.seed,
-            metrics=SimpleNamespace(
-                mean_damage=18.5,
-                stddev_damage=4.2,
-                median_damage=17.0,
-                p90_damage=30.0,
-                p95_damage=35.0,
-                max_damage=42,
-                total_damage=18_500,
-                zero_damage_rate=0.12,
-                hit_rate=0.76,
-                crit_rate=0.08,
-                miss_rate=0.24,
-                nat1_rate=0.05,
-            ),
+    def simulate_turns(self, request: TurnSimulationRequest) -> TurnSimulationResult:
+        self.turn_request = request
+        return TurnSimulationResult(
+            metrics=METRICS, sample_size=request.n_turns, seed=request.seed
         )
 
-    def sweep_ac(self, request: object) -> object:
-        req = request
-        row_14 = SimpleNamespace(
-            ac=14,
-            sample_size=req.n_turns,
-            metrics=SimpleNamespace(
-                mean_damage=22.0,
-                stddev_damage=3.8,
-                median_damage=21.0,
-                p90_damage=34.0,
-                p95_damage=37.0,
-                max_damage=44,
-                total_damage=22_000,
-                zero_damage_rate=0.08,
-                hit_rate=0.82,
-                crit_rate=0.09,
-                miss_rate=0.18,
-                nat1_rate=0.05,
-            ),
+    def sweep_ac(self, request: AcSweepRequest) -> AcSweepResult:
+        self.sweep_request = request
+        return AcSweepResult(
+            rows=[
+                AcSweepRowResult(ac=ac, metrics=METRICS, sample_size=request.n_turns)
+                for ac in sorted(request.ac_values)
+            ],
+            seed=request.seed,
         )
-        row_16 = SimpleNamespace(
-            ac=16,
-            sample_size=req.n_turns,
-            metrics=SimpleNamespace(
-                mean_damage=18.5,
-                stddev_damage=4.2,
-                median_damage=17.0,
-                p90_damage=30.0,
-                p95_damage=35.0,
-                max_damage=42,
-                total_damage=18_500,
-                zero_damage_rate=0.12,
-                hit_rate=0.76,
-                crit_rate=0.08,
-                miss_rate=0.24,
-                nat1_rate=0.05,
-            ),
-        )
-
-        return SimpleNamespace(rows=[row_14, row_16], seed=req.seed)
 
 
 class FailingSimulationService:
-    def simulate_turns(self, request: object) -> object:
-        _ = request
-        raise UseCaseValidationError('Invalid turn plan for selected scenario')
+    def __init__(self, error: Exception) -> None:
+        self.error = error
 
-    def sweep_ac(self, request: object) -> object:
-        _ = request
-        raise UseCaseValidationError('Invalid AC sweep inputs')
+    def simulate_turns(self, request: TurnSimulationRequest) -> TurnSimulationResult:
+        raise self.error
+
+    def sweep_ac(self, request: AcSweepRequest) -> AcSweepResult:
+        raise self.error
 
 
-class ExecutionFailingSimulationService:
-    def simulate_turns(self, request: object) -> object:
-        _ = request
-        raise UseCaseExecutionError('Failed to simulate turns: upstream failure')
+def _client(service: object | None = None) -> TestClient:
+    """A client for the app, optionally with the simulation service replaced."""
+    app = create_app()
+    if service is not None:
+        app.dependency_overrides[get_simulation_service] = lambda: service
+    return TestClient(app)
 
-    def sweep_ac(self, request: object) -> object:
-        _ = request
-        raise UseCaseExecutionError('Failed to sweep AC: upstream failure')
+
+def _ui_step(
+    name: str, kind: str, attack_flat: int, damage_flat: int, **damage: Any
+) -> dict[str, Any]:
+    """One turn step in the JSON shape the frontend form sends."""
+    return {
+        'name': name,
+        'cost': {'kind': kind, 'amount': 1},
+        'attack': {
+            'name': f'{name} dagger',
+            'crit_min': 20,
+            'spec': {'mode': 'advantage', 'halfling_luck': True},
+            'attack_bonus': {
+                'components': [
+                    {
+                        'source': {'kind': 'attribute', 'name': 'DEX'},
+                        'flat': attack_flat,
+                    },
+                    {
+                        'source': {'kind': 'spell', 'name': 'Bless'},
+                        'flat': 0,
+                        'pool_label': '1d4',
+                    },
+                ]
+            },
+            'damage': {
+                'components': [
+                    {
+                        'source': {
+                            'kind': 'weapon',
+                            'name': 'Dagger +1',
+                            'tags': ['light'],
+                        },
+                        'pool_label': '1d4',
+                        'flat_bonus': damage_flat,
+                        'damage_type': 'piercing',
+                        **damage,
+                    }
+                ]
+            },
+        },
+    }
+
+
+def _ui_payload(**overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        'iterations': 500,
+        'seed': 123,
+        'target_ac': 16,
+        'budget_spec': {'actions': 1, 'bonus_actions': 2},
+        'plan': {
+            'steps': [
+                _ui_step('Main-hand', 'action', attack_flat=6, damage_flat=5),
+                _ui_step('Off-hand', 'bonus_action', attack_flat=6, damage_flat=1),
+            ]
+        },
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _expected_ui_attack(name: str, damage_flat: int) -> AttackProfile:
+    return AttackProfile(
+        name=f'{name} dagger',
+        attack_bonus=AttackBonus(
+            components=[
+                AttackBonusComponent(SourceRef(SourceKind.ATTRIBUTE, 'DEX'), flat=6),
+                AttackBonusComponent(
+                    SourceRef(SourceKind.SPELL, 'Bless'),
+                    pool=DicePool.from_label('1d4'),
+                ),
+            ]
+        ),
+        damage=DamageProfile(
+            components=[
+                DamageComponent(
+                    source=SourceRef(SourceKind.WEAPON, 'Dagger +1', tags=['light']),
+                    pool=DicePool.from_label('1d4'),
+                    flat_bonus=damage_flat,
+                    damage_type=DamageType.PIERCING,
+                )
+            ]
+        ),
+        spec=D20TestSpec(mode=RollMode.ADVANTAGE, halfling_luck=True),
+        crit_min=20,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Transport: request mapping and response shape (service replaced)
+# ---------------------------------------------------------------------------
 
 
 def test_simulate_turns_returns_payload() -> None:
-    app = create_app()
-    app.dependency_overrides[get_simulation_service] = lambda: DummySimulationService()
-    app.dependency_overrides[get_default_turn_plan] = _build_plan
-
-    client = TestClient(app)
-    response = client.post(
-        '/api/v1/simulations/turns',
-        json={'iterations': 1000, 'seed': 123, 'target_ac': 16},
+    response = _client(RecordingSimulationService()).post(
+        TURNS_URL, json={'iterations': 1000, 'seed': 123, 'target_ac': 16}
     )
 
     assert response.status_code == 200
     assert response.json() == {
         'sample_size': 1000,
         'seed': 123,
-        'metrics': {
-            'mean_damage': 18.5,
-            'stddev_damage': 4.2,
-            'median_damage': 17.0,
-            'p90_damage': 30.0,
-            'p95_damage': 35.0,
-            'max_damage': 42,
-            'total_damage': 18500,
-            'zero_damage_rate': 0.12,
-            'hit_rate': 0.76,
-            'crit_rate': 0.08,
-            'miss_rate': 0.24,
-            'nat1_rate': 0.05,
-        },
+        'metrics': METRICS_JSON,
     }
+
+
+def test_simulate_turns_without_plan_uses_default_plan_and_budget() -> None:
+    service = RecordingSimulationService()
+
+    _client(service).post(TURNS_URL, json={'target_ac': 14})
+
+    assert service.turn_request == TurnSimulationRequest(
+        plan=default_turn_plan(),
+        target_ac=14,
+        n_turns=10_000,
+        seed=None,
+        budget_spec=TurnBudgetSpec(),
+    )
+
+
+def test_simulate_turns_maps_custom_plan_to_domain_objects() -> None:
+    service = RecordingSimulationService()
+
+    response = _client(service).post(TURNS_URL, json=_ui_payload())
+
+    assert response.status_code == 200
+    assert service.turn_request is not None
+    assert service.turn_request.budget_spec == TurnBudgetSpec(
+        actions=1, bonus_actions=2
+    )
+    assert service.turn_request.plan == TurnPlan(
+        steps=[
+            TurnStep(
+                name='Main-hand',
+                cost=ActionCost(ActionType.ACTION),
+                attack=_expected_ui_attack('Main-hand', damage_flat=5),
+            ),
+            TurnStep(
+                name='Off-hand',
+                cost=ActionCost(ActionType.BONUS_ACTION),
+                attack=_expected_ui_attack('Off-hand', damage_flat=1),
+            ),
+        ]
+    )
 
 
 def test_simulate_turns_rejects_unknown_fields() -> None:
-    app = create_app()
-    app.dependency_overrides[get_simulation_service] = lambda: DummySimulationService()
-    app.dependency_overrides[get_default_turn_plan] = _build_plan
-
-    client = TestClient(app)
-    response = client.post(
-        '/api/v1/simulations/turns',
-        json={
-            'iterations': 1000,
-            'seed': 123,
-            'target_ac': 16,
-            'unexpected': True,
-        },
+    response = _client(RecordingSimulationService()).post(
+        TURNS_URL, json={'target_ac': 16, 'unexpected': True}
     )
 
     assert response.status_code == 422
-
-
-def test_simulate_turns_maps_use_case_validation_error_to_422() -> None:
-    app = create_app()
-    app.dependency_overrides[get_simulation_service] = (
-        lambda: FailingSimulationService()
-    )
-    app.dependency_overrides[get_default_turn_plan] = _build_plan
-
-    client = TestClient(app)
-    response = client.post(
-        '/api/v1/simulations/turns',
-        json={'iterations': 1000, 'seed': 123, 'target_ac': 16},
-    )
-
-    assert response.status_code == 422
-    assert response.json() == {
-        'error': {
-            'code': 'use_case_validation_error',
-            'message': 'Invalid turn plan for selected scenario',
-        }
-    }
-
-
-def test_simulate_turns_maps_use_case_execution_error_to_500() -> None:
-    app = create_app()
-    app.dependency_overrides[get_simulation_service] = (
-        lambda: ExecutionFailingSimulationService()
-    )
-    app.dependency_overrides[get_default_turn_plan] = _build_plan
-
-    client = TestClient(app)
-    response = client.post(
-        '/api/v1/simulations/turns',
-        json={'iterations': 1000, 'seed': 123, 'target_ac': 16},
-    )
-
-    assert response.status_code == 500
-    assert response.json() == {
-        'error': {
-            'code': 'use_case_execution_error',
-            'message': 'Failed to simulate turns: upstream failure',
-        }
-    }
 
 
 def test_sweep_ac_returns_rows() -> None:
-    app = create_app()
-    app.dependency_overrides[get_simulation_service] = lambda: DummySimulationService()
-    app.dependency_overrides[get_default_turn_plan] = _build_plan
+    service = RecordingSimulationService()
 
-    client = TestClient(app)
-    response = client.post(
-        '/api/v1/simulations/sweep/ac',
-        json={'iterations': 1000, 'seed': 99, 'ac_values': [14, 16]},
+    response = _client(service).post(
+        SWEEP_URL, json={'iterations': 1000, 'seed': 99, 'ac_values': [16, 14]}
     )
 
     assert response.status_code == 200
     assert response.json() == {
         'seed': 99,
         'rows': [
-            {
-                'ac': 14,
-                'sample_size': 1000,
-                'metrics': {
-                    'mean_damage': 22.0,
-                    'stddev_damage': 3.8,
-                    'median_damage': 21.0,
-                    'p90_damage': 34.0,
-                    'p95_damage': 37.0,
-                    'max_damage': 44,
-                    'total_damage': 22000,
-                    'zero_damage_rate': 0.08,
-                    'hit_rate': 0.82,
-                    'crit_rate': 0.09,
-                    'miss_rate': 0.18,
-                    'nat1_rate': 0.05,
-                },
-            },
-            {
-                'ac': 16,
-                'sample_size': 1000,
-                'metrics': {
-                    'mean_damage': 18.5,
-                    'stddev_damage': 4.2,
-                    'median_damage': 17.0,
-                    'p90_damage': 30.0,
-                    'p95_damage': 35.0,
-                    'max_damage': 42,
-                    'total_damage': 18500,
-                    'zero_damage_rate': 0.12,
-                    'hit_rate': 0.76,
-                    'crit_rate': 0.08,
-                    'miss_rate': 0.24,
-                    'nat1_rate': 0.05,
-                },
-            },
+            {'ac': 14, 'sample_size': 1000, 'metrics': METRICS_JSON},
+            {'ac': 16, 'sample_size': 1000, 'metrics': METRICS_JSON},
         ],
     }
+    assert service.sweep_request is not None
+    assert service.sweep_request.plan == default_turn_plan()
 
 
 def test_sweep_ac_rejects_empty_list() -> None:
-    app = create_app()
-    app.dependency_overrides[get_simulation_service] = lambda: DummySimulationService()
-    app.dependency_overrides[get_default_turn_plan] = _build_plan
-
-    client = TestClient(app)
-    response = client.post(
-        '/api/v1/simulations/sweep/ac',
-        json={'iterations': 1000, 'seed': 99, 'ac_values': []},
+    response = _client(RecordingSimulationService()).post(
+        SWEEP_URL, json={'ac_values': []}
     )
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ('error', 'status', 'code'),
+    [
+        (InvalidInputError('bad input'), 422, 'invalid_input'),
+        (ValidationError('bad combination'), 422, 'validation_error'),
+        (TurnPlanValidationError('over budget'), 422, 'validation_error'),
+        (UseCaseValidationError('bad request'), 422, 'use_case_validation_error'),
+        (UseCaseExecutionError('upstream failure'), 500, 'use_case_execution_error'),
+    ],
+)
+def test_errors_map_to_status_and_error_body(
+    error: Exception, status: int, code: str
+) -> None:
+    client = _client(FailingSimulationService(error))
+
+    for response in (
+        client.post(TURNS_URL, json={'target_ac': 16}),
+        client.post(SWEEP_URL, json={'ac_values': [16]}),
+    ):
+        assert response.status_code == status
+        assert response.json() == {'error': {'code': code, 'message': str(error)}}
+
+
+# ---------------------------------------------------------------------------
+# End to end through the real service
+# ---------------------------------------------------------------------------
+
+
+def test_custom_plan_simulates_reproducibly_end_to_end() -> None:
+    client = _client()
+
+    first = client.post(TURNS_URL, json=_ui_payload())
+    second = client.post(TURNS_URL, json=_ui_payload())
+
+    assert first.status_code == 200
+    assert first.json() == second.json()
+    metrics = first.json()['metrics']
+    assert first.json()['sample_size'] == 500
+    assert 0.0 < metrics['hit_rate'] < 1.0
+    assert metrics['mean_damage'] > 0
+
+
+def test_flat_only_damage_component_simulates_end_to_end() -> None:
+    # Regression: a damage component without dice crashed the engine (HTTP 500).
+    payload = _ui_payload()
+    flat_only = {'source': {'kind': 'item', 'name': 'Ring'}, 'flat_bonus': 2}
+    payload['plan']['steps'][0]['attack']['damage']['components'].append(flat_only)
+
+    response = _client().post(TURNS_URL, json=payload)
+
+    assert response.status_code == 200
+
+
+def test_plan_exceeding_budget_is_a_client_error() -> None:
+    # Regression: this used to return HTTP 500.
+    response = _client().post(
+        TURNS_URL, json=_ui_payload(budget_spec={'actions': 1, 'bonus_actions': 0})
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        'error': {
+            'code': 'use_case_validation_error',
+            'message': 'TurnPlan requires 1 bonus actions but budget has 0',
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    ('path', 'value'),
+    [
+        (('cost', 'kind'), 'reaction'),
+        (('attack', 'spec', 'mode'), 'lucky'),
+        (('attack', 'damage', 'components', 0, 'damage_type'), 'sonic'),
+        (('attack', 'attack_bonus', 'components', 0, 'source', 'kind'), 'bogus'),
+    ],
+)
+def test_unknown_enum_values_are_rejected(path: tuple[Any, ...], value: str) -> None:
+    # Regression: unknown enum strings used to raise ValueError (HTTP 500).
+    payload = _ui_payload()
+    target = payload['plan']['steps'][0]
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+
+    response = _client().post(TURNS_URL, json=payload)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ('mutate', 'message'),
+    [
+        (
+            lambda step: step['attack']['damage']['components'][0].update(
+                pool_label='1d7'
+            ),
+            'Unsupported die: d7',
+        ),
+        (
+            lambda step: step['cost'].update(kind='free'),
+            'Attack actions cannot be free',
+        ),
+        (
+            lambda step: step['attack']['damage']['components'][0].update(
+                pool_label=None, flat_bonus=-1
+            ),
+            'DamageComponent must have either a dice pool or a positive flat bonus',
+        ),
+    ],
+)
+def test_domain_rule_violations_are_invalid_input(mutate: Any, message: str) -> None:
+    payload = _ui_payload()
+    mutate(payload['plan']['steps'][0])
+
+    response = _client().post(TURNS_URL, json=payload)
+
+    assert response.status_code == 422
+    assert response.json() == {'error': {'code': 'invalid_input', 'message': message}}
