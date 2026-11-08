@@ -106,6 +106,17 @@ def test_sweep_ac_returns_rows_sorted_by_ac() -> None:
     assert result.rows[0].metrics.hit_rate > result.rows[-1].metrics.hit_rate
 
 
+def test_sweep_ac_rows_equal_single_ac_simulations_with_the_same_seed() -> None:
+    # Decision D4: each AC has its own RNG(seed), so a chart point matches /turns.
+    result = SERVICE.sweep_ac(_sweep_request())
+
+    for row in result.rows:
+        single = simulate_turns(
+            RNG(seed=42), PLAN, row.ac, n_turns=200, budget_spec=BUDGET
+        )
+        assert row.metrics == TurnSimulationMetrics.from_result(single)
+
+
 @pytest.mark.parametrize(
     ('overrides', 'message'),
     [
@@ -127,7 +138,7 @@ def test_sweep_ac_rejects_invalid_requests(
 
 def test_sweep_ac_wraps_execution_failures(mocker: MockerFixture) -> None:
     mocker.patch(
-        'bg3sim.application.services.simulation_service.sweep_ac',
+        'bg3sim.application.services.simulation_service.sweep_ac_seeded',
         side_effect=EngineInvariantError('impossible state'),
     )
 

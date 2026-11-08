@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 from enum import Enum
+from typing import Annotated
 
 from pydantic import Field, field_validator
 
@@ -110,10 +111,14 @@ class TurnBudgetSpecRequestSchema(StrictModel):
 # ---------------------------------------------------------------------------
 
 
+TargetAc = Annotated[int, Field(ge=1, le=40)]
+MAX_SWEEP_AC_VALUES = 40
+
+
 class TurnSimulationRequestSchema(StrictModel):
     iterations: int = Field(default=10_000, ge=1, le=2_000_000)
     seed: int | None = None
-    target_ac: int = Field(ge=1, le=40)
+    target_ac: TargetAc
     plan: TurnPlanRequestSchema | None = None
     budget_spec: TurnBudgetSpecRequestSchema | None = None
 
@@ -161,9 +166,13 @@ class TurnSimulationResponseSchema(StrictModel):
 
 
 class AcSweepRequestSchema(StrictModel):
+    """Iterations are per AC, so a sweep simulates iterations x len(ac_values)."""
+
     iterations: int = Field(default=10_000, ge=1, le=2_000_000)
     seed: int | None = None
-    ac_values: list[int] = Field(min_length=1)
+    ac_values: list[TargetAc] = Field(min_length=1, max_length=MAX_SWEEP_AC_VALUES)
+    plan: TurnPlanRequestSchema | None = None
+    budget_spec: TurnBudgetSpecRequestSchema | None = None
 
 
 class AcSweepRowResponseSchema(StrictModel):

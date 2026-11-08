@@ -382,11 +382,34 @@ def test_sweep_ac_returns_rows() -> None:
     }
     assert service.sweep_request is not None
     assert service.sweep_request.plan == default_turn_plan()
+    assert service.sweep_request.budget_spec == TurnBudgetSpec()
 
 
-def test_sweep_ac_rejects_empty_list() -> None:
+def test_sweep_ac_maps_a_custom_plan_like_simulate_turns() -> None:
+    service = RecordingSimulationService()
+    client = _client(service)
+    sweep_payload = {**_ui_payload(), 'ac_values': [12, 16]}
+    del sweep_payload['target_ac']
+
+    assert client.post(SWEEP_URL, json=sweep_payload).status_code == 200
+    assert client.post(TURNS_URL, json=_ui_payload()).status_code == 200
+
+    assert service.sweep_request is not None
+    assert service.turn_request is not None
+    assert service.sweep_request.plan == service.turn_request.plan
+    assert service.sweep_request.budget_spec == TurnBudgetSpec(
+        actions=1, bonus_actions=2
+    )
+
+
+@pytest.mark.parametrize(
+    'ac_values',
+    [[], [0], [41], list(range(1, 42))],
+    ids=['empty', 'zero', 'above 40', 'more than 40 values'],
+)
+def test_sweep_ac_rejects_bad_ac_lists(ac_values: list[int]) -> None:
     response = _client(RecordingSimulationService()).post(
-        SWEEP_URL, json={'ac_values': []}
+        SWEEP_URL, json={'ac_values': ac_values}
     )
 
     assert response.status_code == 422
@@ -432,6 +455,18 @@ def test_custom_plan_simulates_reproducibly_end_to_end() -> None:
     assert first.json()['sample_size'] == 500
     assert 0.0 < metrics['hit_rate'] < 1.0
     assert metrics['mean_damage'] > 0
+
+
+def test_sweep_row_equals_simulate_turns_at_that_ac_end_to_end() -> None:
+    client = _client()
+    sweep_payload = {**_ui_payload(), 'ac_values': [20, 12, 16]}
+    del sweep_payload['target_ac']
+
+    rows = client.post(SWEEP_URL, json=sweep_payload).json()['rows']
+    single = client.post(TURNS_URL, json=_ui_payload(target_ac=16)).json()
+
+    assert [row['ac'] for row in rows] == [12, 16, 20]
+    assert rows[1]['metrics'] == single['metrics']
 
 
 def test_damage_by_source_adds_up_to_the_mean_end_to_end() -> None:

@@ -5,6 +5,8 @@ from bg3sim.api.mappers import to_budget_spec, to_turn_plan
 from bg3sim.api.schemas.simulation import (
     AcSweepRequestSchema,
     AcSweepResponseSchema,
+    TurnBudgetSpecRequestSchema,
+    TurnPlanRequestSchema,
     TurnSimulationRequestSchema,
     TurnSimulationResponseSchema,
 )
@@ -18,6 +20,18 @@ from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 router = APIRouter(prefix='/api/v1/simulations', tags=['simulations'])
 
 
+def _plan_and_budget(
+    plan: TurnPlanRequestSchema | None,
+    budget_spec: TurnBudgetSpecRequestSchema | None,
+    default_plan: TurnPlan,
+) -> tuple[TurnPlan, TurnBudgetSpec]:
+    """The requested plan and budget, or the default plan and budget."""
+    return (
+        to_turn_plan(plan) if plan else default_plan,
+        to_budget_spec(budget_spec) if budget_spec else TurnBudgetSpec(),
+    )
+
+
 @router.post('/turns', response_model=TurnSimulationResponseSchema)
 def simulate_turns(
     request: TurnSimulationRequestSchema,
@@ -25,17 +39,16 @@ def simulate_turns(
     default_plan: TurnPlan = Depends(get_default_turn_plan),
 ) -> TurnSimulationResponseSchema:
     """Simulate a turn plan against one AC (the default plan if none is given)."""
+    plan, budget_spec = _plan_and_budget(
+        request.plan, request.budget_spec, default_plan
+    )
     result = service.simulate_turns(
         TurnSimulationRequest(
-            plan=to_turn_plan(request.plan) if request.plan else default_plan,
+            plan=plan,
             target_ac=request.target_ac,
             n_turns=request.iterations,
             seed=request.seed,
-            budget_spec=(
-                to_budget_spec(request.budget_spec)
-                if request.budget_spec
-                else TurnBudgetSpec()
-            ),
+            budget_spec=budget_spec,
         )
     )
     return TurnSimulationResponseSchema.from_application_result(result)
@@ -45,15 +58,24 @@ def simulate_turns(
 def simulate_ac_sweep(
     request: AcSweepRequestSchema,
     service: SimulationService = Depends(get_simulation_service),
-    plan: TurnPlan = Depends(get_default_turn_plan),
+    default_plan: TurnPlan = Depends(get_default_turn_plan),
 ) -> AcSweepResponseSchema:
-    """Simulate the default turn plan against each requested AC."""
+    """
+    Simulate a turn plan (the default plan if none is given) against each AC.
+
+    Each AC is simulated from its own RNG, seeded with ``seed``: a row equals
+    ``/turns`` at that AC with the same seed and iterations.
+    """
+    plan, budget_spec = _plan_and_budget(
+        request.plan, request.budget_spec, default_plan
+    )
     result = service.sweep_ac(
         AcSweepRequest(
             plan=plan,
             ac_values=request.ac_values,
             n_turns=request.iterations,
             seed=request.seed,
+            budget_spec=budget_spec,
         )
     )
     return AcSweepResponseSchema.from_application_result(result)

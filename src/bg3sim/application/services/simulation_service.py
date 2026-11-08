@@ -20,7 +20,7 @@ from bg3sim.reporting.aggregate import mean_damage_by_source
 from bg3sim.reporting.exceptions import ReportingError
 from bg3sim.reporting.metrics import TurnSimulationMetrics
 from bg3sim.scenarios.exceptions import ScenarioError
-from bg3sim.scenarios.sweep import sweep_ac
+from bg3sim.scenarios.sweep import sweep_ac_seeded
 
 # Failures raised while a validated request executes; reported as execution errors.
 _EXECUTION_ERRORS = (DomainError, EngineError, ReportingError, ScenarioError)
@@ -66,8 +66,10 @@ class SimulationService:
         _validate_plan_fits_budget(request.plan, request.budget_spec)
 
         try:
-            sweep_rows = sweep_ac(
-                rng=RNG(seed=request.seed),
+            # One fresh RNG(seed) per AC (D4): a row equals simulate_turns at
+            # that AC with the same seed, whichever other ACs are requested.
+            sweep_rows = sweep_ac_seeded(
+                seed=request.seed,
                 plan=request.plan,
                 ac_range=sorted(request.ac_values),
                 n_turns=request.n_turns,
