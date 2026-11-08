@@ -88,8 +88,17 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
    - the average damage per turn, and the change since the previous run;
    - a **damage vs AC** chart, with the previous run as a dashed line. Every
      AC uses the run's turns, up to 10,000. Tap, drag or use the arrow keys to
-     read any AC;
+     read any AC. Tap the average or any stat card (hit chance, whiffed
+     turns, and so on) to chart that statistic instead;
    - where the damage comes from.
+6. **Compare builds:** press **Pin as A**, then change the build (or load the
+   other example) and run again.
+   - Every run is compared with A under the same target, seed and turns: A is
+     rerun when those change.
+   - The chart's dashed line is A, and the readout shows A's value and the
+     difference at each AC.
+   - **Swap with A** edits A and pins the other build; **Unpin** goes back to
+     the previous-run comparison.
 
 The game rules the UI applies are listed in `docs/mechanics.md` ("UI build
 rules").

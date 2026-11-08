@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-11-08: P1 and P2 done, P3 deferred, S7 planned. Read alongside
+Last updated 2026-11-08: P1, P2 and S7 done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -56,6 +56,13 @@ the product owner's approval.
     - `/turns` is 2.0x faster; the 13-AC × 10,000 sweep goes from 9–11 s to
       6–9 s.
     - The chart uses the run's turns at every AC, up to 10,000 (D9).
+15. **S7 build comparison (2026-11-08, `master`).**
+    - Pin a run's build as A. Each later run compares B with A under the same
+      target, ally setting, seed and turns (D10). A reruns only when its
+      compiled request changes.
+    - Swap with A, and Unpin.
+    - Tapping the headline or a stat card charts that statistic against AC,
+      with A's curve.
 
 ## Uncommitted work (product owner's)
 
@@ -95,10 +102,6 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
-- **S7: Build comparison in the UI.** Pin the current build as "A", then edit
-  and run "B". Both are simulated with the same target, seed and turns, and
-  the UI compares them per AC, flagging a difference that could be noise. This
-  is the notebook's core workflow. Plan: `docs/agent/current-slice.md`.
 - **U2: Saved builds.** Keep the current build across reloads (localStorage, versioned and validated), and save, load and delete named builds. Fixes #16.
 
 **Backlog (unordered):**
@@ -154,6 +157,16 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
   metrics". It is: for the Thief Rogue at AC 10 to 28, the 95% margin on mean
   damage at 10,000 turns is ±0.09 to ±0.17, against ±0.3 to ±0.5 at 1,000.
   Hit chance is within about ±0.6 points.
+- **D10 (decided 2026-11-08):** in a comparison, the pinned build A is rerun
+  under B's target, ally setting, seed and turns, so the comparison is always
+  fair. A's run is reused while its request is unchanged.
+- **D11 (decided 2026-11-08):** one pinned build. The product owner also wants
+  an easy switch to "another curve and statistic". This was built as: tap the
+  headline or a stat card to chart that statistic against AC, with A's curve
+  alongside. The reading still needs the product owner's confirmation.
+- **D12 (postponed 2026-11-08):** a "could be noise" flag on differences. The
+  product owner accepts it only if "noise" means a difference in sample size,
+  which it doesn't. Postponed; it needs a fuller explanation first.
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
 
 **Working agreement (D2, decided 2026-11-07):**
