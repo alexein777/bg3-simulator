@@ -117,8 +117,15 @@ describe('BuildSimulator', () => {
         const main = attackCard(1);
         expect(within(main).getByText('Main hand: Dagger +1')).toBeInTheDocument();
         expect(within(main).getByText('1d4 + 5 piercing')).toBeInTheDocument();
-        expect(within(main).getByText('Sneak Attack 2d6 if first to hit')).toBeInTheDocument();
+        expect(within(main).getByText('Sneak Attack 2d6 on a hit')).toBeInTheDocument();
         expect(within(attackCard(2)).getByText('1d4 + 1 piercing')).toBeInTheDocument();
+        expect(within(attackCard(2)).getByText('Sneak Attack 2d6 if not used yet')).toBeInTheDocument();
+        expect(within(attackCard(3)).getByText('Sneak Attack 2d6 if not used yet')).toBeInTheDocument();
+        expect(
+            within(turnPanel()).getByText(
+                'Sneak Attack: once per turn, on the first eligible attack that hits.',
+            ),
+        ).toBeInTheDocument();
         expect(within(attackCard(2)).getByText('Bonus action')).toBeInTheDocument();
         expect(screen.getByLabelText('Action attacks: 1 of 1 used')).toBeInTheDocument();
         expect(screen.getByLabelText('Bonus actions: 2 of 2 used')).toBeInTheDocument();
@@ -219,8 +226,11 @@ describe('BuildSimulator', () => {
         expect(
             within(main).getByText('No Sneak Attack: needs advantage or an ally next to the target.'),
         ).toBeInTheDocument();
+        expect(
+            within(turnPanel()).queryByText(/once per turn, on the first eligible attack/),
+        ).not.toBeInTheDocument();
         await user.click(within(main).getByRole('radio', { name: 'Advantage' }));
-        expect(within(attackCard(1)).getByText('Sneak Attack 2d6 if first to hit')).toBeInTheDocument();
+        expect(within(attackCard(1)).getByText('Sneak Attack 2d6 on a hit')).toBeInTheDocument();
     });
 
     test('add buttons follow the remaining actions and bonus actions', async () => {

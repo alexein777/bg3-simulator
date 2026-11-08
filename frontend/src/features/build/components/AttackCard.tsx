@@ -3,6 +3,7 @@ import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import {
     attackContext,
     compileAttack,
+    firstSneakAttackId,
     sneakAttackStatus,
     summarizeStep,
     weaponLabel,
@@ -43,6 +44,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
     const { attacks } = build.turn;
     const context = attackContext(build, attack);
     const summary = context ? summarizeStep(compileAttack(build, scenario, attack, index)) : null;
+    const sneakAttackFirst = firstSneakAttackId(build, scenario) === attack.id;
     const sneakNote = context
         ? NO_SNEAK_ATTACK[sneakAttackStatus(build, scenario, attack, context.weapon)]
         : undefined;
@@ -116,7 +118,8 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                     <ul className="chips" aria-label="Also applies">
                         {summary.sneakAttack ? (
                             <li className="chip chip-gold">
-                                Sneak Attack {summary.sneakAttack} if first to hit
+                                Sneak Attack {summary.sneakAttack}{' '}
+                                {sneakAttackFirst ? 'on a hit' : 'if not used yet'}
                             </li>
                         ) : null}
                         {summary.critRange ? (

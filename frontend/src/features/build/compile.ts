@@ -120,6 +120,22 @@ export function sneakAttackStatus(
     return 'eligible';
 }
 
+/**
+ * The first planned attack that can Sneak Attack, or null. Sneak Attack is
+ * added once per turn, to the first eligible attack that hits (D6). This
+ * attack gets it on any hit; later eligible attacks only if it's still unused.
+ */
+export function firstSneakAttackId(build: Build, scenario: Scenario): string | null {
+    const first = build.turn.attacks.find((attack) => {
+        const context = attackContext(build, attack);
+        return (
+            context !== null &&
+            sneakAttackStatus(build, scenario, attack, context.weapon) === 'eligible'
+        );
+    });
+    return first?.id ?? null;
+}
+
 /** e.g. "Dagger +1". */
 export function weaponLabel(weapon: Weapon, slot: WeaponSlot): string {
     return slot.enchantment > 0 ? `${weapon.name} +${slot.enchantment}` : weapon.name;

@@ -93,10 +93,11 @@ The UI compiles a character into a turn plan. Sources were accessed
 | Bless: +1d4 to attack rolls | `Bless` dice component | BG3-confirmed ([Bless]) |
 | Fast Hands: an extra bonus action. Action Surge: an extra action | Budget | BG3-confirmed ([Fast Hands]) |
 | Crit range: 20, 19–20 (Improved Critical Hit, Champion 3) or 18–20 (two effects stacking) | `crit_min` | BG3-confirmed ([Improved Critical Hit]: −1 per effect, stacks) |
-| Sneak Attack: Nd6 by rogue level (1d6 at 1–2, up to 6d6 at 11–12). Needs a finesse or ranged weapon, no disadvantage, and either advantage or an ally next to the target. The damage type is the **main-hand** weapon's, even on off-hand attacks | `sneakAttackStatus`; the rider is attached to every eligible attack and spent on the first hit (D6) | BG3-confirmed ([Sneak Attack], [Rogue]). "Ally next to the target" is a scenario toggle, on by default (project rule, confirmed by the product owner on 2026-11-08) |
+| Sneak Attack: Nd6 by rogue level (1d6 at 1–2, up to 6d6 at 11–12). Needs a finesse or ranged weapon, no disadvantage, and either advantage or an ally next to the target. The damage type is the **main-hand** weapon's, even on off-hand attacks | `sneakAttackStatus`; the rider is attached to every eligible attack and spent on the first hit (D6). `firstSneakAttackId` labels the cards: the first eligible attack shows "on a hit", and later ones "if not used yet" | BG3-confirmed ([Sneak Attack], [Rogue]). "Ally next to the target" is a scenario toggle, on by default (project rule, confirmed by the product owner on 2026-11-08). **Off-hand attacks can carry it** (reviewed with the product owner, 2026-11-08). BG3's post-hit Sneak Attack reaction fires on any finesse hit, and bg3.wiki describes off-hand Sneak Attacks using the main-hand damage type. Only the hotbar Sneak Attack *action* is main-hand ([Fextralife Sneak Attack]) |
 | Target AC from 1 to 36 | `MIN_TARGET_AC`, `MAX_TARGET_AC` in `rules.ts` | Project rule (the product owner's BG3 maximum, 2026-11-08). We couldn't confirm 36 as a hard cap in BG3 sources. The API accepts AC 1–40 |
 
 [Sneak Attack]: https://bg3.wiki/wiki/Sneak_Attack_(Melee)
+[Fextralife Sneak Attack]: https://baldursgate3.wiki.fextralife.com/Sneak+Attack
 [Off-hand attack]: https://bg3.wiki/wiki/Off-Hand_Attack_(Melee)
 [Off-hand talk]: https://bg3.wiki/wiki/Talk:Off-Hand_Attack_(Melee)
 [Proficiency bonus]: https://bg3.wiki/wiki/Proficiency_bonus

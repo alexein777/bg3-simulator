@@ -1,6 +1,7 @@
 import { Panel } from '../../../components/ui/Panel';
 import { ToggleField } from '../../../components/ui/ToggleField';
 import type { Build, Scenario, TurnResources } from '../model';
+import { firstSneakAttackId } from '../compile';
 import {
     addAttack,
     canAddAttack,
@@ -136,6 +137,10 @@ export function TurnPanel({ build, scenario, issues, update }: TurnPanelProps) {
                         </button>
                     ))}
                 </div>
+            ) : null}
+
+            {firstSneakAttackId(build, scenario) !== null ? (
+                <p className="hint">Sneak Attack: once per turn, on the first eligible attack that hits.</p>
             ) : null}
 
             {attacks.length === 0 ? (

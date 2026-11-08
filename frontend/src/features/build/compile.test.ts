@@ -8,6 +8,7 @@ import {
     compileAttack,
     compileBuild,
     parseSeed,
+    firstSneakAttackId,
     sneakAttackStatus,
     summarizeStep,
 } from './compile';
@@ -343,6 +344,16 @@ describe('Sneak Attack', () => {
             pool_label: '2d6',
             damage_type: 'piercing',
         });
+    });
+
+    test('the first eligible attack gets it on a hit; later ones only if it is unused', () => {
+        expect(firstSneakAttackId(ROGUE, DEFAULT_SCENARIO)).toBe('attack-1');
+
+        const disadvantaged = setRollMode(ROGUE, 'attack-1', 'disadvantage');
+        expect(firstSneakAttackId(disadvantaged, DEFAULT_SCENARIO)).toBe('attack-2');
+
+        expect(firstSneakAttackId(ROGUE, NO_ALLY)).toBeNull();
+        expect(firstSneakAttackId(FIGHTER, DEFAULT_SCENARIO)).toBeNull();
     });
 
     test('scales with the chosen dice', () => {
