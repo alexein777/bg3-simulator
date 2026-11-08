@@ -1,31 +1,43 @@
 import { render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
+import { expect, test, vi } from 'vitest';
 
-import type { TurnSimulationResponse } from '../../../api/types';
-import { ResultsPanel, type RunRecord } from './ResultsPanel';
+import type { TurnMetrics, TurnSimulationRequest, TurnSimulationResponse } from '../../../api/types';
+import type { AcChartData } from '../acChart';
+import fixture from '../fixtures/thief-rogue-4.request.json';
+import { CHAMPION_FIGHTER, THIEF_ROGUE } from '../presets';
+import type { Baseline, RunRecord } from '../runs';
+import { ResultsPanel } from './ResultsPanel';
+
+function metrics(mean: number, hitRate = 0.65): TurnMetrics {
+    return {
+        mean_damage: mean,
+        stddev_damage: 1,
+        median_damage: 8.5,
+        p90_damage: 14,
+        p95_damage: 16,
+        max_damage: 20,
+        total_damage: mean * 1_000,
+        zero_damage_rate: 0.1,
+        hit_rate: hitRate,
+        crit_rate: 0.05,
+        miss_rate: 1 - hitRate,
+        nat1_rate: 0.05,
+    };
+}
 
 function record(mean: number, overrides: Partial<RunRecord> = {}): RunRecord {
     const response: TurnSimulationResponse = {
         sample_size: 1_000,
         seed: null,
-        metrics: {
-            mean_damage: mean,
-            stddev_damage: 1,
-            median_damage: 8.5,
-            p90_damage: 14,
-            p95_damage: 16,
-            max_damage: 20,
-            total_damage: mean * 1_000,
-            zero_damage_rate: 0.1,
-            hit_rate: 0.65,
-            crit_rate: 0.05,
-            miss_rate: 0.35,
-            nat1_rate: 0.05,
-        },
+        metrics: metrics(mean),
         damage_by_source: [],
     };
     return {
         id: 1,
+        build: CHAMPION_FIGHTER.build,
+        request: fixture as TurnSimulationRequest,
         response,
         label: 'Fighter',
         targetAc: 15,
@@ -35,8 +47,36 @@ function record(mean: number, overrides: Partial<RunRecord> = {}): RunRecord {
     };
 }
 
+/** A ready chart at ACs 14-16, with damage falling by 1 per AC. */
+function chartOf(mean: number, hitRate = 0.6): AcChartData {
+    return {
+        status: 'ready',
+        turnsPerAc: 1_000,
+        points: [14, 15, 16].map((ac) => ({
+            ac,
+            sampleSize: 1_000,
+            metrics: metrics(mean - (ac - 15), hitRate),
+        })),
+    };
+}
+
+type Props = ComponentProps<typeof ResultsPanel>;
+
+function panel(props: Partial<Props>) {
+    const handlers = { onPin: vi.fn(), onUnpin: vi.fn(), onSwap: vi.fn() };
+    const all: Props = { latest: null, previous: null, baseline: null, busy: false, ...handlers, ...props };
+    return { ...render(<ResultsPanel {...all} />), ...handlers, all };
+}
+
+const pinnedRogue = (overrides: Partial<Baseline> = {}): Baseline => ({
+    build: THIEF_ROGUE.build,
+    record: record(16.21, { id: 5, build: THIEF_ROGUE.build, label: 'Thief Rogue 4' }),
+    error: null,
+    ...overrides,
+});
+
 test('shows the headline, stats and run context', () => {
-    render(<ResultsPanel latest={record(9.5)} previous={null} />);
+    panel({ latest: record(9.5) });
 
     expect(screen.getByText('9.50')).toBeInTheDocument();
     expect(screen.getByText('Fighter vs AC 15 · 1,000 turns · random seed')).toBeInTheDocument();
@@ -51,38 +91,101 @@ test.each([
     [7, 'delta-down', '−2.50 vs previous run (Fighter: 9.50 at AC 15)'],
     [9.5, 'delta-same', '±0.00 vs previous run (Fighter: 9.50 at AC 15)'],
 ])('compares a mean of %s with the previous run', (mean, className, text) => {
-    render(<ResultsPanel latest={record(mean)} previous={record(9.5)} />);
+    panel({ latest: record(mean), previous: record(9.5) });
 
     expect(screen.getByText(text)).toHaveClass(className);
 });
 
 test('charts damage vs AC under the stats, with the previous run when it has a chart', () => {
-    const chartOf = (mean: number) =>
-        ({
-            status: 'ready',
-            turnsPerAc: 500,
-            points: [14, 15, 16].map((ac) => ({
-                ac,
-                meanDamage: mean - (ac - 15),
-                hitRate: 0.6,
-                critRate: 0.05,
-                zeroDamageRate: 0.1,
-                sampleSize: 1_000,
-            })),
-        }) as const;
-    const { container, rerender } = render(
-        <ResultsPanel latest={record(9.5)} previous={record(8, { id: 0 })} />,
-    );
+    const { container, rerender, all } = panel({ latest: record(9.5), previous: record(8, { id: 0 }) });
     expect(screen.getByText('Damage vs AC')).toBeInTheDocument();
     expect(screen.getByText('Charting damage against other ACs…')).toBeInTheDocument();
 
     rerender(
         <ResultsPanel
+            {...all}
             latest={record(9.5, { id: 2, chart: chartOf(9.5) })}
             previous={record(8, { id: 1, chart: chartOf(8) })}
         />,
     );
     expect(screen.getByRole('slider', { name: 'Damage vs AC' })).toHaveAttribute('aria-valuenow', '15');
-    expect(screen.getByText('previous run 8.00')).toBeInTheDocument();
+    expect(screen.getByText('Previous run 8.00 (+1.50)')).toBeInTheDocument();
     expect(container.querySelector('.chart-line-previous')).not.toBeNull();
+});
+
+test('tapping a stat charts it, and the headline brings back damage', async () => {
+    const user = userEvent.setup();
+    panel({ latest: record(9.5, { chart: chartOf(9.5, 0.65) }) });
+    const headlineButton = screen.getByRole('button', { name: /average damage per turn/ });
+    const hitCard = screen.getByRole('button', { name: /Hit chance/ });
+    expect(headlineButton).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(hitCard);
+
+    expect(hitCard).toHaveAttribute('aria-pressed', 'true');
+    expect(headlineButton).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('heading', { name: 'Hit chance vs AC' })).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Hit chance vs AC' })).toHaveAttribute(
+        'aria-valuetext',
+        'AC 15: 65.0% hit chance',
+    );
+
+    await user.click(headlineButton);
+    expect(screen.getByRole('slider', { name: 'Damage vs AC' })).toBeInTheDocument();
+});
+
+test('offers to pin the latest run as A', async () => {
+    const user = userEvent.setup();
+    const { onPin } = panel({ latest: record(9.5) });
+
+    await user.click(screen.getByRole('button', { name: 'Pin as A' }));
+
+    expect(onPin).toHaveBeenCalledOnce();
+});
+
+test('compares with a pinned A instead of the previous run', async () => {
+    const user = userEvent.setup();
+    const baseline = pinnedRogue();
+    baseline.record = { ...(baseline.record as RunRecord), chart: chartOf(16.21) };
+    const { container, onSwap, onUnpin } = panel({
+        latest: record(9.07, { chart: chartOf(9.07) }),
+        previous: record(8),
+        baseline,
+    });
+
+    expect(screen.getByText('−7.14 vs A (Thief Rogue 4: 16.21)')).toHaveClass('delta-down');
+    expect(screen.queryByText(/vs previous run/)).not.toBeInTheDocument();
+    expect(screen.getByText('A: Thief Rogue 4', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText('A 16.21 (−7.14)')).toBeInTheDocument();
+    expect(container.querySelector('.chart-line-previous')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pin as A' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Swap with A' }));
+    await user.click(screen.getByRole('button', { name: 'Unpin' }));
+    expect(onSwap).toHaveBeenCalledOnce();
+    expect(onUnpin).toHaveBeenCalledOnce();
+});
+
+test('says when A is still running or could not run', () => {
+    const { rerender, all } = panel({ latest: record(9.07), baseline: pinnedRogue({ record: null }) });
+    expect(screen.getByText('Running A (Thief Rogue 4)…')).toBeInTheDocument();
+
+    rerender(<ResultsPanel {...all} baseline={pinnedRogue({ record: null, error: 'Backend down' })} />);
+    expect(screen.getByText("Couldn't run A (Thief Rogue 4): Backend down")).toHaveClass('delta-error');
+});
+
+test('pinning, swapping and unpinning wait while a run is in progress', () => {
+    const { rerender, all } = panel({ latest: record(9.5), busy: true });
+    expect(screen.getByRole('button', { name: 'Pin as A' })).toBeDisabled();
+
+    rerender(<ResultsPanel {...all} baseline={pinnedRogue()} />);
+    expect(screen.getByRole('button', { name: 'Swap with A' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Unpin' })).toBeDisabled();
+});
+
+test('keeps the pinned A visible before there are results', () => {
+    panel({ baseline: pinnedRogue({ record: null }) });
+
+    expect(screen.getByText('Run a simulation to see your damage per turn.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unpin' })).toBeEnabled();
 });

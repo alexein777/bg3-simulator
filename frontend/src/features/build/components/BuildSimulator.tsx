@@ -12,17 +12,29 @@ import {
     type Scenario,
 } from '../model';
 import { PRESETS, THIEF_ROGUE } from '../presets';
+import {
+    baselineNeedsRun,
+    newRunRecord,
+    pinBaseline,
+    swapWithBaseline,
+    type Baseline,
+    type RunRecord,
+} from '../runs';
 import { validateSimulation } from '../validate';
 import { ApiStatus } from './ApiStatus';
 import { CharacterPanel } from './CharacterPanel';
 import { EquipmentPanel } from './EquipmentPanel';
-import { ResultsPanel, type RunRecord } from './ResultsPanel';
+import { ResultsPanel } from './ResultsPanel';
 import { RunPanel } from './RunPanel';
 import { TargetPanel } from './TargetPanel';
 import { TurnPanel } from './TurnPanel';
 import type { BuildUpdater } from './types';
 
 type Runs = { latest: RunRecord | null; previous: RunRecord | null };
+
+function messageOf(error: unknown, fallback: string): string {
+    return error instanceof Error ? error.message : fallback;
+}
 
 /** Sweep the other charted ACs; the run itself is the target AC's point. */
 async function loadChart(
@@ -43,10 +55,7 @@ async function loadChart(
             turnsPerAc: sweep.iterations,
         };
     } catch (chartError: unknown) {
-        return {
-            status: 'error',
-            message: chartError instanceof Error ? chartError.message : 'Chart request failed.',
-        };
+        return { status: 'error', message: messageOf(chartError, 'Chart request failed.') };
     }
 }
 
@@ -55,6 +64,7 @@ export function BuildSimulator() {
     const [scenario, setScenario] = useState<Scenario>(DEFAULT_SCENARIO);
     const [settings, setSettings] = useState<RunSettings>(DEFAULT_RUN_SETTINGS);
     const [runs, setRuns] = useState<Runs>({ latest: null, previous: null });
+    const [baseline, setBaseline] = useState<Baseline | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [running, setRunning] = useState(false);
 
@@ -74,6 +84,36 @@ export function BuildSimulator() {
     const issues = validateSimulation(build, scenario, settings);
     const request = issues.length === 0 ? buildRequest(build, scenario, settings) : null;
 
+    /**
+     * Rerun the pinned build A under this run's target and settings (D10),
+     * unless its last run already used exactly that request. Returns A's new
+     * run, if there is one, so its chart can load after B's.
+     */
+    async function runBaseline(pinned: Baseline): Promise<RunRecord | null> {
+        const update = (change: Partial<Baseline>) =>
+            setBaseline((current) => (current?.build === pinned.build ? { ...current, ...change } : current));
+
+        const issues = validateSimulation(pinned.build, scenario, settings);
+        if (issues.length > 0) {
+            update({ record: null, error: issues[0].message });
+            return null;
+        }
+        const pinnedRequest = buildRequest(pinned.build, scenario, settings);
+        if (!baselineNeedsRun(pinned, pinnedRequest)) {
+            return null;
+        }
+        update({ record: null, error: null });
+        try {
+            const response = await simulateTurns(pinnedRequest);
+            const record = newRunRecord(nextRunId.current++, pinned.build, pinnedRequest, response);
+            update({ record });
+            return record;
+        } catch (baselineError: unknown) {
+            update({ error: messageOf(baselineError, 'Simulation request failed.') });
+            return null;
+        }
+    }
+
     async function run(): Promise<void> {
         if (request === null || running) {
             return;
@@ -82,28 +122,45 @@ export function BuildSimulator() {
         setError(null);
         try {
             const response = await simulateTurns(request);
-            const id = nextRunId.current++;
-            const record: RunRecord = {
-                id,
-                response,
-                label: build.character.name.trim() || 'Your build',
-                targetAc: request.target_ac,
-                seed: request.seed,
-                chart: { status: 'loading' },
-            };
+            const record = newRunRecord(nextRunId.current++, build, request, response);
             setRuns((current) => ({ latest: record, previous: current.latest }));
+            const baselineRun = baseline === null ? null : await runBaseline(baseline);
 
             const chart = await loadChart(request, response);
             setRuns((current) =>
-                current.latest?.id === id
+                current.latest?.id === record.id
                     ? { ...current, latest: { ...current.latest, chart } }
                     : current,
             );
+            if (baselineRun !== null) {
+                const baselineChart = await loadChart(baselineRun.request, baselineRun.response);
+                setBaseline((current) =>
+                    current?.record?.id === baselineRun.id
+                        ? { ...current, record: { ...current.record, chart: baselineChart } }
+                        : current,
+                );
+            }
         } catch (runError: unknown) {
-            setError(runError instanceof Error ? runError.message : 'Simulation request failed.');
+            setError(messageOf(runError, 'Simulation request failed.'));
         } finally {
             setRunning(false);
         }
+    }
+
+    function pin(): void {
+        if (runs.latest !== null) {
+            setBaseline(pinBaseline(runs.latest));
+        }
+    }
+
+    function swap(): void {
+        if (baseline === null) {
+            return;
+        }
+        const swapped = swapWithBaseline({ build, latest: runs.latest, baseline });
+        setBuild(swapped.build);
+        setBaseline(swapped.baseline);
+        setRuns((current) => ({ ...current, latest: swapped.latest }));
     }
 
     return (
@@ -149,7 +206,15 @@ export function BuildSimulator() {
                         onRun={() => void run()}
                     />
                     <div ref={resultsRef}>
-                        <ResultsPanel latest={runs.latest} previous={runs.previous} />
+                        <ResultsPanel
+                            latest={runs.latest}
+                            previous={runs.previous}
+                            baseline={baseline}
+                            busy={running}
+                            onPin={pin}
+                            onUnpin={() => setBaseline(null)}
+                            onSwap={swap}
+                        />
                     </div>
                 </aside>
             </div>

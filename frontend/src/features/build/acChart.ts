@@ -42,13 +42,11 @@ export function sweepRequestFor(run: TurnSimulationRequest): AcSweepRequest {
     };
 }
 
+/** One charted AC: every metric of its run, so the chart can show any statistic. */
 export type ChartPoint = {
     ac: number;
-    meanDamage: number;
-    hitRate: number;
-    critRate: number;
-    zeroDamageRate: number;
     sampleSize: number;
+    metrics: TurnMetrics;
 };
 
 /** The chart of one run, kept with that run. */
@@ -58,14 +56,7 @@ export type AcChartData =
     | { status: 'ready'; points: ChartPoint[]; turnsPerAc: number };
 
 function toPoint(ac: number, sampleSize: number, metrics: TurnMetrics): ChartPoint {
-    return {
-        ac,
-        meanDamage: metrics.mean_damage,
-        hitRate: metrics.hit_rate,
-        critRate: metrics.crit_rate,
-        zeroDamageRate: metrics.zero_damage_rate,
-        sampleSize,
-    };
+    return { ac, sampleSize, metrics };
 }
 
 /** Sweep rows plus the run's own result at its target AC, sorted by AC. */
@@ -81,18 +72,91 @@ export function chartPoints(
     );
 }
 
-export function pointAt(points: ChartPoint[], ac: number): ChartPoint | undefined {
+export function pointAt<P extends { ac: number }>(points: P[], ac: number): P | undefined {
     return points.find((point) => point.ac === ac);
 }
 
 /** The point whose AC is closest to `ac` (the lower one on a tie). */
-export function nearestPoint(points: ChartPoint[], ac: number): ChartPoint {
+export function nearestPoint<P extends { ac: number }>(points: P[], ac: number): P {
     if (points.length === 0) {
         throw new Error('nearestPoint needs at least one point');
     }
     return points.reduce((best, point) =>
         Math.abs(point.ac - ac) < Math.abs(best.ac - ac) ? point : best,
     );
+}
+
+// --- Statistics ----------------------------------------------------------------
+
+export type ChartStatId = 'mean' | 'median' | 'p90' | 'max' | 'whiffed' | 'hit' | 'crit';
+
+export type ChartStat = {
+    id: ChartStatId;
+    /** "Damage vs AC": the chart's title and accessible name. */
+    title: string;
+    /** After the value in the readout: "16.21 damage per turn". */
+    readout: string;
+    /** The table's column header. */
+    column: string;
+    unit: 'damage' | 'percent';
+    value: (metrics: TurnMetrics) => number;
+};
+
+function stat(
+    id: ChartStatId,
+    name: string,
+    readout: string,
+    unit: ChartStat['unit'],
+    value: (metrics: TurnMetrics) => number,
+): ChartStat {
+    return { id, title: `${name} vs AC`, readout, column: name, unit, value };
+}
+
+/** What the chart can plot: the headline's average, and each stat card. */
+export const CHART_STATS: Record<ChartStatId, ChartStat> = {
+    mean: stat('mean', 'Damage', 'damage per turn', 'damage', (m) => m.mean_damage),
+    median: stat('median', 'Typical turn', 'on a typical turn', 'damage', (m) => m.median_damage),
+    p90: stat('p90', 'Good turn', 'on a good turn (1 in 10)', 'damage', (m) => m.p90_damage),
+    max: stat('max', 'Best turn', 'on the best turn', 'damage', (m) => m.max_damage),
+    whiffed: stat('whiffed', 'Whiffed turns', 'whiffed turns', 'percent', (m) => m.zero_damage_rate),
+    hit: stat('hit', 'Hit chance', 'hit chance', 'percent', (m) => m.hit_rate),
+    crit: stat('crit', 'Crit chance', 'crit chance', 'percent', (m) => m.crit_rate),
+};
+
+/** A statistic's value as shown: 16.21 (average), 15 or 25.4 (other damage), 60.3%. */
+export function formatStat(stat: ChartStat, value: number): string {
+    if (stat.unit === 'percent') {
+        return `${(value * 100).toFixed(1)}%`;
+    }
+    if (stat.id === 'mean') {
+        return value.toFixed(2);
+    }
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+/** A difference as shown: +2.31, −0.5, ±0.00, or +4.4 pts for percentages. */
+export function formatChange(stat: ChartStat, change: number): string {
+    const shown =
+        stat.unit === 'percent'
+            ? `${(Math.abs(change) * 100).toFixed(1)} pts`
+            : Math.abs(change).toFixed(stat.id === 'mean' ? 2 : 1);
+    const sign = Number.parseFloat(shown) === 0 ? '±' : change > 0 ? '+' : '−';
+    return `${sign}${shown}`;
+}
+
+/** An axis tick label: 5, 2.5 or 40%. */
+export function tickLabel(stat: ChartStat, value: number): string {
+    if (stat.unit === 'percent') {
+        return `${Math.round(value * 100)}%`;
+    }
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+/** A value to plot at an AC. */
+export type PlotPoint = { ac: number; value: number };
+
+export function plotPoints(points: ChartPoint[], stat: ChartStat): PlotPoint[] {
+    return points.map((point) => ({ ac: point.ac, value: stat.value(point.metrics) }));
 }
 
 // --- Geometry -------------------------------------------------------------------
@@ -123,21 +187,22 @@ export type ChartGeometry = {
     top: number;
     bottom: number;
     x: (ac: number) => number;
-    y: (damage: number) => number;
+    y: (value: number) => number;
     /** The AC at an SVG x position, unrounded. */
     acAt: (x: number) => number;
 };
 
-/** Scales that fit every series (e.g. this run and the previous one). */
-export function chartGeometry(series: ChartPoint[][], size: ChartSize): ChartGeometry {
+/** Scales that fit every series (e.g. this run and the one it's compared with). */
+export function chartGeometry(series: PlotPoint[][], size: ChartSize): ChartGeometry {
     const all = series.flat();
     if (all.length === 0) {
         throw new Error('chartGeometry needs at least one point');
     }
     const minAc = Math.min(...all.map((p) => p.ac));
     const maxAc = Math.max(...all.map((p) => p.ac));
-    const step = niceStep(Math.max(...all.map((p) => p.meanDamage)));
-    const yMax = Math.max(step, Math.ceil(Math.max(...all.map((p) => p.meanDamage)) / step) * step);
+    const highest = Math.max(...all.map((p) => p.value));
+    const step = niceStep(highest);
+    const yMax = Math.max(step, Math.ceil(highest / step) * step);
 
     const left = MARGIN.left;
     const right = size.width - MARGIN.right;
@@ -165,7 +230,7 @@ export function chartGeometry(series: ChartPoint[][], size: ChartSize): ChartGeo
         top,
         bottom,
         x: (ac) => left + ((ac - minAc) / acSpan) * (right - left),
-        y: (damage) => bottom - (damage / yMax) * (bottom - top),
+        y: (value) => bottom - (value / yMax) * (bottom - top),
         acAt: (x) => minAc + ((x - left) / (right - left)) * acSpan,
     };
 }
@@ -174,18 +239,18 @@ function coordinate(value: number): string {
     return String(Math.round(value * 10) / 10);
 }
 
-/** SVG path through the points' mean damage. */
-export function linePath(points: ChartPoint[], geometry: ChartGeometry): string {
+/** SVG path through the points. */
+export function linePath(points: PlotPoint[], geometry: ChartGeometry): string {
     return points
         .map(
             (p, i) =>
-                `${i === 0 ? 'M' : 'L'}${coordinate(geometry.x(p.ac))},${coordinate(geometry.y(p.meanDamage))}`,
+                `${i === 0 ? 'M' : 'L'}${coordinate(geometry.x(p.ac))},${coordinate(geometry.y(p.value))}`,
         )
         .join(' ');
 }
 
-/** The line closed down to zero damage, for the shaded area under it. */
-export function areaPath(points: ChartPoint[], geometry: ChartGeometry): string {
+/** The line closed down to zero, for the shaded area under it. */
+export function areaPath(points: PlotPoint[], geometry: ChartGeometry): string {
     const baseline = coordinate(geometry.y(0));
     const first = coordinate(geometry.x(points[0].ac));
     const last = coordinate(geometry.x(points[points.length - 1].ac));

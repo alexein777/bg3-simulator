@@ -99,6 +99,14 @@ const runButton = () => screen.getByRole('button', { name: 'Run simulation' });
 const headline = (value: string) => screen.findByText(value, { selector: '.headline-value' });
 const chartReadout = () => document.querySelector('.chart-readout') as HTMLElement;
 
+/** Click Run, and wait until the run and its charts have finished. */
+async function runAndSettle(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(runButton());
+    await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Run simulation' })).toBeEnabled();
+    });
+}
+
 describe('BuildSimulator', () => {
     test('starts from the Thief Rogue example and explains each attack', async () => {
         stubApi();
@@ -178,7 +186,7 @@ describe('BuildSimulator', () => {
         await waitFor(() => {
             expect(sentSweeps(fetchMock)).toHaveLength(2);
         });
-        expect(await within(chartReadout()).findByText('previous run 16.21')).toBeInTheDocument();
+        expect(await within(chartReadout()).findByText('Previous run 16.21 (−7.14)')).toBeInTheDocument();
         expect(within(chartReadout()).getByText('9.07')).toBeInTheDocument();
     });
 
@@ -365,5 +373,104 @@ describe('BuildSimulator', () => {
             expect(screen.getByRole('alert')).toHaveTextContent('Unsupported die: d7');
         });
         expect(screen.getByText('Run a simulation to see your damage per turn.')).toBeInTheDocument();
+    });
+
+    describe('comparing with a pinned build A', () => {
+        test('compares B with A, and reruns A only when the conditions change', async () => {
+            const fetchMock = stubApi(
+                { ok: true, body: response(16.21) },
+                { ok: true, body: response(9.07) },
+                { ok: true, body: response(8.5) },
+                { ok: true, body: response(14) },
+            );
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await runAndSettle(user);
+            await user.click(screen.getByRole('button', { name: 'Pin as A' }));
+            await user.click(screen.getByRole('button', { name: 'Champion Fighter 4' }));
+
+            await runAndSettle(user);
+
+            expect(await headline('9.07')).toBeInTheDocument();
+            expect(screen.getByText('−7.14 vs A (Thief Rogue 4: 16.21)')).toBeInTheDocument();
+            expect(within(chartReadout()).getByText('A 16.21 (−7.14)')).toBeInTheDocument();
+            expect(sentRequests(fetchMock)).toHaveLength(2);
+            expect(sentSweeps(fetchMock)).toHaveLength(2);
+
+            await user.click(screen.getByRole('button', { name: 'Increase Armour Class' }));
+            await runAndSettle(user);
+
+            expect(await headline('8.50')).toBeInTheDocument();
+            expect(screen.getByText('−5.50 vs A (Thief Rogue 4: 14.00)')).toBeInTheDocument();
+            const [, , fighter, rogue] = sentRequests(fetchMock);
+            expect(fighter.target_ac).toBe(17);
+            expect(rogue).toEqual({ ...fixture, target_ac: 17 });
+            const sweeps = sentSweeps(fetchMock);
+            expect(sweeps).toHaveLength(4);
+            expect(sweeps[3].plan).toEqual(fixture.plan);
+            expect(sweeps[3].ac_values).not.toContain(17);
+        });
+
+        test('unpinning goes back to comparing with the previous run', async () => {
+            stubApi({ ok: true, body: response(16.21) }, { ok: true, body: response(9.07) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await runAndSettle(user);
+            await user.click(screen.getByRole('button', { name: 'Pin as A' }));
+            await user.click(screen.getByRole('button', { name: 'Champion Fighter 4' }));
+            await runAndSettle(user);
+
+            await user.click(screen.getByRole('button', { name: 'Unpin' }));
+
+            expect(
+                screen.getByText('−7.14 vs previous run (Thief Rogue 4: 16.21 at AC 16)'),
+            ).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Pin as A' })).toBeEnabled();
+        });
+
+        test('swapping edits A and pins B, without rerunning either', async () => {
+            const fetchMock = stubApi(
+                { ok: true, body: response(16.21) },
+                { ok: true, body: response(9.07) },
+                { ok: true, body: response(16.21) },
+            );
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await runAndSettle(user);
+            await user.click(screen.getByRole('button', { name: 'Pin as A' }));
+            await user.click(screen.getByRole('button', { name: 'Champion Fighter 4' }));
+            await runAndSettle(user);
+
+            await user.click(screen.getByRole('button', { name: 'Swap with A' }));
+
+            expect(screen.getByLabelText('Name')).toHaveValue('Thief Rogue 4');
+            expect(await headline('16.21')).toBeInTheDocument();
+            expect(screen.getByText('+7.14 vs A (Champion Fighter 4: 9.07)')).toBeInTheDocument();
+
+            await runAndSettle(user);
+            expect(sentRequests(fetchMock)).toHaveLength(3);
+            expect(sentRequests(fetchMock)[2]).toEqual(fixture);
+        });
+
+        test("a failed rerun of A keeps B's results and says why", async () => {
+            stubApi(
+                { ok: true, body: response(16.21) },
+                { ok: true, body: response(15) },
+                { ok: false, body: 'A exploded' },
+            );
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await runAndSettle(user);
+            await user.click(screen.getByRole('button', { name: 'Pin as A' }));
+            await user.click(screen.getByRole('button', { name: 'Increase Armour Class' }));
+
+            await runAndSettle(user);
+
+            expect(await headline('15.00')).toBeInTheDocument();
+            expect(
+                screen.getByText("Couldn't run A (Thief Rogue 4): API request failed (422): A exploded"),
+            ).toBeInTheDocument();
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        });
     });
 });

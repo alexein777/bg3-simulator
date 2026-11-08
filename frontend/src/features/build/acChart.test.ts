@@ -3,16 +3,21 @@ import { describe, expect, test } from 'vitest';
 import type { AcSweepRow, TurnMetrics, TurnSimulationRequest } from '../../api/types';
 import {
     areaPath,
+    CHART_STATS,
     chartAcs,
     chartGeometry,
     chartPoints,
     chartTurnsPerAc,
+    formatChange,
+    formatStat,
     linePath,
     nearestPoint,
     niceStep,
+    plotPoints,
     pointAt,
     sweepRequestFor,
-    type ChartPoint,
+    tickLabel,
+    type PlotPoint,
 } from './acChart';
 import fixture from './fixtures/thief-rogue-4.request.json';
 
@@ -33,8 +38,8 @@ function metrics(mean: number, hitRate = 0.5): TurnMetrics {
     };
 }
 
-function point(ac: number, meanDamage: number): ChartPoint {
-    return { ac, meanDamage, hitRate: 0.5, critRate: 0.05, zeroDamageRate: 0.1, sampleSize: 100 };
+function plot(ac: number, value: number): PlotPoint {
+    return { ac, value };
 }
 
 describe('chartAcs', () => {
@@ -79,26 +84,19 @@ describe('chartPoints', () => {
         const points = chartPoints(rows, { ac: 15, sampleSize: 10_000, metrics: metrics(11.25, 0.55) });
 
         expect(points.map((p) => p.ac)).toEqual([12, 15, 18]);
-        expect(points[1]).toEqual({
-            ac: 15,
-            meanDamage: 11.25,
-            hitRate: 0.55,
-            critRate: 0.05,
-            zeroDamageRate: 0.1,
-            sampleSize: 10_000,
-        });
+        expect(points[1]).toEqual({ ac: 15, sampleSize: 10_000, metrics: metrics(11.25, 0.55) });
     });
 
     test('prefers the run over a sweep row at the same AC', () => {
         const points = chartPoints(rows, { ac: 18, sampleSize: 10_000, metrics: metrics(7.5) });
 
         expect(points.map((p) => p.ac)).toEqual([12, 18]);
-        expect(pointAt(points, 18)?.meanDamage).toBe(7.5);
+        expect(pointAt(points, 18)?.metrics.mean_damage).toBe(7.5);
     });
 });
 
 test('nearestPoint picks the closest AC and the lower one on a tie', () => {
-    const points = [point(10, 5), point(12, 4), point(14, 3)];
+    const points = [plot(10, 5), plot(12, 4), plot(14, 3)];
 
     expect(nearestPoint(points, 12.9).ac).toBe(12);
     expect(nearestPoint(points, 13).ac).toBe(12);
@@ -118,7 +116,7 @@ test.each([
 });
 
 describe('chartGeometry', () => {
-    const points = [point(10, 19.3), point(20, 9.6), point(36, 1.2)];
+    const points = [plot(10, 19.3), plot(20, 9.6), plot(36, 1.2)];
     const geometry = chartGeometry([points], { width: 330, height: 150 });
 
     test('rounds the damage axis up to a nice maximum', () => {
@@ -136,7 +134,7 @@ describe('chartGeometry', () => {
     });
 
     test('fits every series, so a previous run is never clipped', () => {
-        const previous = [point(8, 31), point(36, 2)];
+        const previous = [plot(8, 31), plot(36, 2)];
         const both = chartGeometry([points, previous], { width: 330, height: 150 });
 
         expect(both.minAc).toBe(8);
@@ -151,10 +149,59 @@ describe('chartGeometry', () => {
 });
 
 test('linePath and areaPath trace the points, closing the area at zero damage', () => {
-    const points = [point(10, 10), point(20, 5)];
+    const points = [plot(10, 10), plot(20, 5)];
     const geometry = chartGeometry([points], { width: 140, height: 130 });
     // Plot area: x 30..130, y 10..110; yMax 10.
 
     expect(linePath(points, geometry)).toBe('M30,10 L130,60');
     expect(areaPath(points, geometry)).toBe('M30,10 L130,60 L130,110 L30,110 Z');
+});
+
+describe('chart statistics', () => {
+    const m = { ...metrics(16.214, 0.6031), median_damage: 15, p90_damage: 25.4, max_damage: 44 };
+
+    test('each statistic reads its metric and formats it', () => {
+        const shown = Object.values(CHART_STATS).map((stat) => [
+            stat.title,
+            formatStat(stat, stat.value(m)),
+            stat.readout,
+        ]);
+
+        expect(shown).toEqual([
+            ['Damage vs AC', '16.21', 'damage per turn'],
+            ['Typical turn vs AC', '15', 'on a typical turn'],
+            ['Good turn vs AC', '25.4', 'on a good turn (1 in 10)'],
+            ['Best turn vs AC', '44', 'on the best turn'],
+            ['Whiffed turns vs AC', '10.0%', 'whiffed turns'],
+            ['Hit chance vs AC', '60.3%', 'hit chance'],
+            ['Crit chance vs AC', '5.0%', 'crit chance'],
+        ]);
+    });
+
+    test.each([
+        ['mean', 2.314, '+2.31'],
+        ['mean', -0.5, '−0.50'],
+        ['mean', 0.001, '±0.00'],
+        ['median', -3, '−3.0'],
+        ['hit', 0.0442, '+4.4 pts'],
+        ['hit', -0.0004, '±0.0 pts'],
+    ] as const)('formatChange(%s, %s) is %s', (id, change, text) => {
+        expect(formatChange(CHART_STATS[id], change)).toBe(text);
+    });
+
+    test('percent axes label ticks as percentages', () => {
+        expect(tickLabel(CHART_STATS.hit, 0.4)).toBe('40%');
+        expect(tickLabel(CHART_STATS.mean, 2.5)).toBe('2.5');
+        expect(tickLabel(CHART_STATS.mean, 5)).toBe('5');
+    });
+
+    test('plotPoints picks the statistic at each AC', () => {
+        const points = chartPoints(
+            [{ ac: 18, sample_size: 500, metrics: metrics(8, 0.4) }],
+            { ac: 12, sampleSize: 500, metrics: metrics(14, 0.7) },
+        );
+
+        expect(plotPoints(points, CHART_STATS.hit)).toEqual([plot(12, 0.7), plot(18, 0.4)]);
+        expect(plotPoints(points, CHART_STATS.mean)).toEqual([plot(12, 14), plot(18, 8)]);
+    });
 });

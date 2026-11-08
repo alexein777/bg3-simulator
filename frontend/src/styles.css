@@ -750,11 +750,30 @@ button:disabled {
     filter: brightness(1.08);
 }
 
+/* The headline and the stat cards are buttons: each charts its statistic. */
 .headline {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
     gap: 0.6rem;
+    width: 100%;
+    margin: 0;
+    padding: 0.35rem 0.5rem;
+    font: inherit;
+    text-align: left;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-small);
+    cursor: pointer;
+}
+
+.headline:hover {
+    border-color: var(--line-strong);
+}
+
+.headline[aria-pressed='true'] {
+    border-color: var(--line-strong);
+    background: rgba(210, 171, 98, 0.06);
 }
 
 .headline-value {
@@ -787,6 +806,27 @@ button:disabled {
     color: var(--muted);
 }
 
+.delta-error {
+    color: var(--danger);
+}
+
+.pin-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+    font-size: 0.85rem;
+}
+
+.pin-bar .hint {
+    margin: 0;
+}
+
+.pin-label strong {
+    font-weight: 700;
+    color: var(--text);
+}
+
 .stat-grid {
     margin: 0;
     display: grid;
@@ -795,18 +835,35 @@ button:disabled {
 }
 
 .stat {
+    display: block;
+    width: 100%;
     padding: 0.5rem 0.6rem;
+    font: inherit;
+    text-align: left;
+    color: var(--text);
     background: var(--panel-raised);
     border: 1px solid var(--line);
     border-radius: var(--radius-small);
+    cursor: pointer;
 }
 
-.stat dt {
+.stat:hover {
+    border-color: var(--line-strong);
+}
+
+.stat[aria-pressed='true'] {
+    border-color: var(--gold);
+    box-shadow: inset 0 0 0 1px var(--gold);
+}
+
+.stat-label {
+    display: block;
     font-size: 0.75rem;
     color: var(--muted);
 }
 
-.stat dd {
+.stat-value {
+    display: block;
     margin: 0.1rem 0 0;
     font-size: 1.25rem;
     font-weight: 750;
