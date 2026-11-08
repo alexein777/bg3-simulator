@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { TurnSimulationRequest, TurnSimulationResponse } from '../../api/types';
 import fixture from './fixtures/thief-rogue-4.request.json';
-import { updateCharacter } from './model';
+import { DEFAULT_SCENARIO, updateCharacter } from './model';
 import { CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
 import {
     baselineNeedsRun,
@@ -34,7 +34,7 @@ const RESPONSE: TurnSimulationResponse = {
     damage_by_source: [],
 };
 
-const rogueRun = (id = 1) => newRunRecord(id, THIEF_ROGUE.build, REQUEST, RESPONSE);
+const rogueRun = (id = 1) => newRunRecord(id, THIEF_ROGUE.build, DEFAULT_SCENARIO, REQUEST, RESPONSE);
 
 describe('jsonEqual', () => {
     test.each([
@@ -52,7 +52,7 @@ describe('jsonEqual', () => {
     });
 });
 
-test("a run record keeps the build, the request and the build's name", () => {
+test("a run record keeps the build, the request, the ally setting and the build's name", () => {
     const record = rogueRun(7);
 
     expect(record).toMatchObject({
@@ -61,11 +61,14 @@ test("a run record keeps the build, the request and the build's name", () => {
         request: REQUEST,
         label: 'Thief Rogue 4',
         targetAc: 16,
+        allyNextToTarget: true,
         seed: 42,
         chart: { status: 'loading' },
     });
+    const alone = { targetAc: 16, allyNextToTarget: false };
+    expect(newRunRecord(7, THIEF_ROGUE.build, alone, REQUEST, RESPONSE).allyNextToTarget).toBe(false);
     const unnamed = updateCharacter(THIEF_ROGUE.build, { name: '  ' });
-    expect(newRunRecord(8, unnamed, REQUEST, RESPONSE).label).toBe('Your build');
+    expect(newRunRecord(8, unnamed, DEFAULT_SCENARIO, REQUEST, RESPONSE).label).toBe('Your build');
 });
 
 test('A reruns unless its last run used exactly the same request', () => {
@@ -79,7 +82,7 @@ test('A reruns unless its last run used exactly the same request', () => {
 });
 
 describe('swapWithBaseline', () => {
-    const fighterRun = newRunRecord(2, CHAMPION_FIGHTER.build, REQUEST, RESPONSE);
+    const fighterRun = newRunRecord(2, CHAMPION_FIGHTER.build, DEFAULT_SCENARIO, REQUEST, RESPONSE);
     const baseline = pinBaseline(rogueRun());
 
     test('loads A into the editor, and pins the editor build with its run', () => {

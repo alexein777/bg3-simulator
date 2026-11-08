@@ -1,0 +1,209 @@
+/* The downloaded report (E1). It's inlined after the app's styles.css, so it
+   only adds the report's layout, its CSS-only chart tabs and a print theme.
+   The per-statistic tab rules are generated in renderReport.tsx. */
+
+.report {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+    display: grid;
+    gap: 1rem;
+}
+
+.report-header {
+    align-items: flex-start;
+}
+
+.report-header h1 {
+    margin: 0.1rem 0 0.35rem;
+}
+
+.report-conditions {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--text);
+}
+
+.report-header .hint {
+    padding-top: 0.2rem;
+}
+
+/* Label/value rows: "Main hand  Dagger +1 · 1d4 piercing". */
+.report-facts {
+    display: grid;
+    /* One label width everywhere, so values line up across sections. */
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    gap: 0.35rem 1rem;
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.report-facts dt {
+    color: var(--muted);
+}
+
+.report-facts dd {
+    margin: 0;
+}
+
+.report-table caption {
+    padding-bottom: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-align: left;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.report-table th[scope='row'],
+.report-table thead th:first-child {
+    text-align: left;
+}
+
+.report-row-detail {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.change-better {
+    color: var(--ok);
+}
+
+.change-worse {
+    color: var(--danger);
+}
+
+.change-same {
+    color: var(--muted);
+}
+
+.report-notes {
+    margin: 0;
+    padding-left: 1.1rem;
+    display: grid;
+    gap: 0.4rem;
+    font-size: 0.88rem;
+}
+
+/* --- Damage vs AC: every statistic is in the file; one is shown at a time --- */
+
+.report-charts {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.report-stat-chart {
+    gap: 0.45rem;
+}
+
+.report-stat-chart .section-title {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.report-stat-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.report-chart-narrow {
+    display: none !important;
+}
+
+@media (max-width: 560px) {
+    .report-chart-wide {
+        display: none !important;
+    }
+
+    .report-chart-narrow {
+        display: block !important;
+    }
+
+    .report-facts {
+        grid-template-columns: 1fr;
+        gap: 0.1rem;
+    }
+
+    .report-facts dd {
+        margin-bottom: 0.4rem;
+    }
+}
+
+/* Where :has() works, the checked tab's pill is gold. Without it, no pill is
+   highlighted and the DPT chart stays shown. */
+@supports selector(:has(a)) {
+    .report-charts .segment.selected {
+        color: var(--muted);
+        background: var(--panel-raised);
+        font-weight: 500;
+    }
+
+    .report-charts .segment:has(input:checked) {
+        color: #1b1712;
+        background: var(--gold);
+        border-color: var(--gold);
+        font-weight: 700;
+    }
+}
+
+/* --- Print: a light theme, so Print → Save as PDF is legible ------------------ */
+
+@media print {
+    :root {
+        --bg: #ffffff;
+        --panel: #ffffff;
+        --panel-raised: #f6f3ee;
+        --line: #d9d2c7;
+        --line-strong: #b9ad9c;
+        --text: #1d1a16;
+        --muted: #5f564c;
+        --gold: #9a7228;
+        --gold-strong: #7a5a1c;
+        --ok: #2e7d32;
+        --danger: #b3261e;
+        --action: #2e7d32;
+        --bonus: #b8641c;
+        color-scheme: light;
+    }
+
+    @page {
+        margin: 14mm;
+    }
+
+    body {
+        background: none;
+    }
+
+    .report {
+        max-width: none;
+        padding: 0;
+    }
+
+    .panel {
+        box-shadow: none;
+    }
+
+    .report-chart-wide {
+        display: block !important;
+    }
+
+    .report-chart-narrow {
+        display: none !important;
+    }
+
+    .stat,
+    .attack-card,
+    .report-table tr,
+    .report-stat-chart {
+        break-inside: avoid;
+    }
+
+    .chart-stat-tabs {
+        display: none;
+    }
+}

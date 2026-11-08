@@ -12,6 +12,7 @@ import {
     type Scenario,
 } from '../model';
 import { PRESETS, THIEF_ROGUE } from '../presets';
+import { downloadHtml, reportFileName, reportInput } from '../report';
 import {
     baselineNeedsRun,
     newRunRecord,
@@ -115,6 +116,7 @@ export function BuildSimulator() {
             : { build: initial.state.pinned, record: null, error: null },
     );
     const [error, setError] = useState<string | null>(null);
+    const [downloadError, setDownloadError] = useState<string | null>(null);
     const [running, setRunning] = useState(false);
 
     const resultsRef = useRef<HTMLDivElement>(null);
@@ -172,7 +174,13 @@ export function BuildSimulator() {
         update({ record: null, error: null });
         try {
             const response = await simulateTurns(pinnedRequest);
-            const record = newRunRecord(nextRunId.current++, pinned.build, pinnedRequest, response);
+            const record = newRunRecord(
+                nextRunId.current++,
+                pinned.build,
+                scenario,
+                pinnedRequest,
+                response,
+            );
             update({ record });
             return record;
         } catch (baselineError: unknown) {
@@ -189,7 +197,7 @@ export function BuildSimulator() {
         setError(null);
         try {
             const response = await simulateTurns(request);
-            const record = newRunRecord(nextRunId.current++, build, request, response);
+            const record = newRunRecord(nextRunId.current++, build, scenario, request, response);
             setRuns((current) => ({ latest: record, previous: current.latest }));
             const baselineRun = baseline === null ? null : await runBaseline(baseline);
 
@@ -211,6 +219,21 @@ export function BuildSimulator() {
             setError(messageOf(runError, 'Simulation request failed.'));
         } finally {
             setRunning(false);
+        }
+    }
+
+    /** Save the latest run, and A's run if it has one, as a standalone HTML file. */
+    async function downloadReport(): Promise<void> {
+        if (runs.latest === null) {
+            return;
+        }
+        setDownloadError(null);
+        try {
+            const input = reportInput(runs.latest, baseline, new Date());
+            const { renderReport } = await import('../renderReport');
+            downloadHtml(reportFileName(input), renderReport(input));
+        } catch (reportError: unknown) {
+            setDownloadError(messageOf(reportError, 'Something went wrong.'));
         }
     }
 
@@ -290,6 +313,8 @@ export function BuildSimulator() {
                             onPin={pin}
                             onUnpin={() => setBaseline(null)}
                             onSwap={swap}
+                            onDownload={() => void downloadReport()}
+                            downloadError={downloadError}
                         />
                     </div>
                 </aside>

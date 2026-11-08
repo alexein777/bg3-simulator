@@ -31,7 +31,7 @@ const SNEAK_ATTACK_OPTIONS: SelectOption[] = [
     })),
 ];
 
-const ATTACKS_PER_ACTION_LABELS = [
+export const ATTACKS_PER_ACTION_LABELS = [
     'One attack',
     'Two: Extra Attack (level 5 martial classes)',
     'Three: Improved Extra Attack (Fighter 11)',
@@ -41,7 +41,7 @@ const ATTACKS_PER_ACTION_OPTIONS: SelectOption[] = Array.from(
     (_, i) => ({ value: String(i + 1), label: ATTACKS_PER_ACTION_LABELS[i] }),
 );
 
-const CRIT_LABELS: Record<(typeof CRIT_THRESHOLDS)[number], string> = {
+export const CRIT_LABELS: Record<(typeof CRIT_THRESHOLDS)[number], string> = {
     20: 'Natural 20',
     19: '19–20: Improved Critical Hit (Champion 3)',
     18: '18–20: two crit-range effects',
@@ -51,7 +51,7 @@ const CRIT_OPTIONS: SelectOption[] = CRIT_THRESHOLDS.map((threshold) => ({
     label: CRIT_LABELS[threshold],
 }));
 
-const FIGHTING_STYLE_LABELS: Record<FightingStyle, string> = {
+export const FIGHTING_STYLE_LABELS: Record<FightingStyle, string> = {
     none: 'None',
     archery: 'Archery: +2 to hit with ranged weapons',
     dueling: 'Duelling: +2 damage with a one-handed melee weapon',
@@ -63,7 +63,7 @@ const FIGHTING_STYLE_OPTIONS = FIGHTING_STYLES.map((style) => ({
     label: FIGHTING_STYLE_LABELS[style],
 }));
 
-const FEAT_TOGGLES: { feat: keyof Feats; label: string; description: string }[] = [
+export const FEAT_TOGGLES: { feat: keyof Feats; label: string; description: string }[] = [
     {
         feat: 'savageAttacker',
         label: 'Savage Attacker',

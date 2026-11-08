@@ -107,6 +107,13 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
    - **Save build** keeps the current build under its name.
    - Click a saved build to load it, or **×** to delete it.
    - Everything stays in this browser (`localStorage`).
+8. **Download report** (in the Results header) saves the latest run as one
+   HTML file, with A if one is pinned. It holds the build, the conditions, every
+   statistic, a chart and table for each statistic at every AC (switch with the
+   tabs; no JavaScript), and the comparison with A.
+   - It opens offline in any browser. Print it to save a PDF: printing uses a
+     light theme and the statistic whose tab is selected.
+   - It also embeds the raw run data, for a later "open report" feature.
 
 The game rules the UI applies are listed in `docs/mechanics.md` ("UI build
 rules").

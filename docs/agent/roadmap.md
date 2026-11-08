@@ -1,7 +1,7 @@
 # Roadmap
 
-Last updated 2026-11-08: P1, P2, S7, U2 and D12 (margin) done, P3 deferred;
-E1 (run export) in progress. Read alongside
+Last updated 2026-11-08: P1, P2, S7, U2, D12 (margin) and E1 (report) done,
+P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -72,6 +72,8 @@ the product owner's approval.
     - Save, load and delete named builds.
 17. **D12 margin of error (2026-11-08, `master`).** The headline shows the
     average's 95% margin, 1.96 × sd / √turns, e.g. "16.21 ±0.14".
+18. **E1 run report (2026-11-08, `master`).** **Download report** saves the
+    latest run, with A if A has a run, as one standalone HTML file (D13).
 
 ## Uncommitted work (product owner's)
 
@@ -112,10 +114,8 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
-1. **E1: download a run as a report.** Asked for by the product owner on
-   2026-11-08, ahead of resistances: one self-contained HTML file, user-facing,
-   "as descriptive and as well designed as" the app, to keep track of tests.
-2. Target resistance, vulnerability and immunity (from the backlog).
+1. Target resistance, vulnerability and immunity (from the backlog). The
+   product owner put it after E1 on 2026-11-08.
 
 **Backlog (unordered):**
 
@@ -137,6 +137,7 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
     damage per turn), or on a machine with many fast cores.
 - a CLI
 - pruning unused dependencies (#13)
+- open a saved report in the app, from its embedded data (E1 follow-up)
 
 ## Decisions and assumptions
 
@@ -203,6 +204,14 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
   margin on a difference isn't, because the shared seed's benefit depends on
   the pair. The independent-seeds formula overstates it by 2–20× for small
   tweaks. An honest paired margin needs chunked seeds, which is D8.
+- **D13 (decided 2026-11-08):** a run is saved as one self-contained HTML file.
+  The product owner chose it over a PDF or a ZIP: it's user-facing, for a
+  player to keep track of tests. Project choices within it:
+  - it reuses the app's CSS and components, so it looks like the app;
+  - the chart tabs switch with CSS only (no JavaScript);
+  - printing switches to a light theme;
+  - the raw data is embedded for a later "open report" feature;
+  - it includes A when A has a run, but not the previous run.
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
 
 **Working agreement (D2, decided 2026-11-07):**

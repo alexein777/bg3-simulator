@@ -41,6 +41,7 @@ function record(mean: number, overrides: Partial<RunRecord> = {}): RunRecord {
         response,
         label: 'Fighter',
         targetAc: 15,
+        allyNextToTarget: true,
         seed: null,
         chart: { status: 'loading' },
         ...overrides,
@@ -63,8 +64,16 @@ function chartOf(mean: number, hitRate = 0.6): AcChartData {
 type Props = ComponentProps<typeof ResultsPanel>;
 
 function panel(props: Partial<Props>) {
-    const handlers = { onPin: vi.fn(), onUnpin: vi.fn(), onSwap: vi.fn() };
-    const all: Props = { latest: null, previous: null, baseline: null, busy: false, ...handlers, ...props };
+    const handlers = { onPin: vi.fn(), onUnpin: vi.fn(), onSwap: vi.fn(), onDownload: vi.fn() };
+    const all: Props = {
+        latest: null,
+        previous: null,
+        baseline: null,
+        busy: false,
+        downloadError: null,
+        ...handlers,
+        ...props,
+    };
     return { ...render(<ResultsPanel {...all} />), ...handlers, all };
 }
 
@@ -211,4 +220,23 @@ test('keeps the pinned A visible before there are results', () => {
 
     expect(screen.getByText('Run a simulation to see your damage per turn.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Unpin' })).toBeEnabled();
+});
+
+test('downloads a report of the latest run, once the run has finished', async () => {
+    const user = userEvent.setup();
+    const { rerender, all, onDownload } = panel({ latest: record(9.5), busy: true });
+    expect(screen.getByRole('button', { name: 'Download report' })).toBeDisabled();
+
+    rerender(<ResultsPanel {...all} busy={false} />);
+    await user.click(screen.getByRole('button', { name: 'Download report' }));
+    expect(onDownload).toHaveBeenCalledOnce();
+
+    rerender(<ResultsPanel {...all} busy={false} downloadError="Out of memory" />);
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save the report: Out of memory");
+});
+
+test('has nothing to download before the first run', () => {
+    panel({});
+
+    expect(screen.queryByRole('button', { name: 'Download report' })).not.toBeInTheDocument();
 });

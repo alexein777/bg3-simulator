@@ -7,6 +7,7 @@ import type {
     TurnSimulationRequest,
     TurnSimulationResponse,
 } from '../../../api/types';
+import { blobText } from '../../../test/blobText';
 import fixture from '../fixtures/thief-rogue-4.request.json';
 import { BuildSimulator } from './BuildSimulator';
 
@@ -561,6 +562,70 @@ describe('BuildSimulator', () => {
                     selector: '.storage-notice',
                 }),
             ).toBeInTheDocument();
+        });
+    });
+
+    describe('downloading a report', () => {
+        /** Capture downloads: the file name and the HTML of each. */
+        function captureDownloads() {
+            const files: { name: string; blob: Blob }[] = [];
+            const blobs = new Map<string, Blob>();
+            vi.stubGlobal('URL', {
+                ...URL,
+                createObjectURL: (blob: Blob) => {
+                    blobs.set(`blob:${blobs.size}`, blob);
+                    return `blob:${blobs.size - 1}`;
+                },
+                revokeObjectURL: vi.fn(),
+            });
+            vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+                files.push({ name: this.download, blob: blobs.get(this.getAttribute('href') ?? '') as Blob });
+            });
+            return files;
+        }
+
+        test('saves the latest run and A as one HTML file', async () => {
+            stubApi({ ok: true, body: response(16.21) }, { ok: true, body: response(9.07) });
+            const files = captureDownloads();
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await runAndSettle(user);
+            await user.click(screen.getByRole('button', { name: 'Pin as A' }));
+            await user.click(screen.getByRole('button', { name: 'Champion Fighter 4' }));
+            await runAndSettle(user);
+
+            await user.click(screen.getByRole('button', { name: 'Download report' }));
+
+            await waitFor(() => expect(files).toHaveLength(1));
+            expect(files[0].name).toMatch(
+                /^bg3-report-champion-fighter-4-vs-thief-rogue-4-ac16-\d{4}-\d{2}-\d{2}-\d{4}\.html$/,
+            );
+            const doc = new DOMParser().parseFromString(await blobText(files[0].blob), 'text/html');
+            // A parsed document has no window, which jest-dom's matchers need.
+            expect(doc.querySelector('h1')?.textContent).toBe('Champion Fighter 4');
+            expect(doc.querySelector('.delta')?.textContent).toBe('−7.14 vs A (Thief Rogue 4: 16.21)');
+            expect(doc.querySelectorAll('.report-stat-chart')).toHaveLength(8);
+            expect(doc.querySelector('section[aria-label="A: Thief Rogue 4"]')).not.toBeNull();
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        });
+
+        test('says why a report could not be saved', async () => {
+            stubApi({ ok: true, body: response(16.21) });
+            vi.stubGlobal('URL', {
+                ...URL,
+                createObjectURL: () => {
+                    throw new Error('Blobs are disabled');
+                },
+            });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await runAndSettle(user);
+
+            await user.click(screen.getByRole('button', { name: 'Download report' }));
+
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                "Couldn't save the report: Blobs are disabled",
+            );
         });
     });
 });

@@ -3,7 +3,7 @@
 // compiled request changes (decision D10), so A and B always share conditions.
 import type { TurnSimulationRequest, TurnSimulationResponse } from '../../api/types';
 import type { AcChartData } from './acChart';
-import type { Build } from './model';
+import type { Build, Scenario } from './model';
 
 /** A finished run, with the build and request it used (the form may have changed since). */
 export type RunRecord = {
@@ -14,6 +14,8 @@ export type RunRecord = {
     response: TurnSimulationResponse;
     label: string;
     targetAc: number;
+    /** The scenario's other half: it decides which attacks can Sneak Attack. */
+    allyNextToTarget: boolean;
     seed: number | null;
     /** Damage vs AC, which loads after the run itself. */
     chart: AcChartData;
@@ -49,6 +51,7 @@ export function runLabel(build: Build): string {
 export function newRunRecord(
     id: number,
     build: Build,
+    scenario: Scenario,
     request: TurnSimulationRequest,
     response: TurnSimulationResponse,
 ): RunRecord {
@@ -59,6 +62,7 @@ export function newRunRecord(
         response,
         label: runLabel(build),
         targetAc: request.target_ac,
+        allyNextToTarget: scenario.allyNextToTarget,
         seed: request.seed,
         chart: { status: 'loading' },
     };

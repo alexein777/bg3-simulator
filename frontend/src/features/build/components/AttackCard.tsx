@@ -26,7 +26,7 @@ const NO_SNEAK_ATTACK: Partial<Record<SneakAttackStatus, string>> = {
     needs_advantage_or_ally: 'No Sneak Attack: needs advantage or an ally next to the target.',
 };
 
-const DICE_MODIFIER_LABELS = {
+export const DICE_MODIFIER_LABELS = {
     great_weapon_fighting: 'Great Weapon Fighting',
     savage_attacker: 'Savage Attacker',
 } as const;

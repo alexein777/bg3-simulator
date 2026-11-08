@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import type { SourceDamage, TurnMetrics, TurnSimulationResponse } from '../../../api/types';
 import { Panel } from '../../../components/ui/Panel';
 import { CHART_STATS, formatChange, type ChartStatId } from '../acChart';
 import { meanMargin, runLabel, type Baseline, type RunRecord } from '../runs';
@@ -62,7 +63,8 @@ function Delta({ latest, previous, baseline }: DeltaProps) {
 
 type ChangeProps = { latest: RunRecord; other: RunRecord; against: string; suffix: string };
 
-function Change({ latest, other, against, suffix }: ChangeProps) {
+/** The latest average against another run's: "−5.71 vs A (Thief Rogue 4: 16.21)". */
+export function Change({ latest, other, against, suffix }: ChangeProps) {
     const otherMean = other.response.metrics.mean_damage;
     const change = latest.response.metrics.mean_damage - otherMean;
     const rounded = Math.round(change * 100) / 100;
@@ -118,15 +120,83 @@ function PinBar({ latest, baseline, busy, onPin, onUnpin, onSwap }: PinBarProps)
     );
 }
 
+/** The average damage per turn, with its 95% margin. */
+export function Headline({ response }: { response: TurnSimulationResponse }) {
+    const margin = meanMargin(response);
+    const turns = response.sample_size.toLocaleString('en-US');
+    return (
+        <div className="headline">
+            <span className="headline-value">{response.metrics.mean_damage.toFixed(2)}</span>
+            {margin === null ? null : (
+                <span
+                    className="headline-margin"
+                    title={
+                        `With ${turns} turns, the true average is very likely (95%) within ` +
+                        `${margin.toFixed(2)} of this. More turns make the margin smaller.`
+                    }
+                >
+                    ±{margin.toFixed(2)}
+                </span>
+            )}
+            <span className="headline-label">average damage per turn</span>
+        </div>
+    );
+}
+
+/** The statistics under the headline. */
+export function StatGrid({ metrics }: { metrics: TurnMetrics }) {
+    const stats: [string, string, string][] = [
+        ['Typical turn', number(metrics.median_damage), 'median'],
+        ['Good turn', number(metrics.p90_damage), '1 turn in 10 does at least this'],
+        ['Best turn', String(metrics.max_damage), 'highest single turn'],
+        ['Whiffed turns', percent(metrics.zero_damage_rate), 'turns with no damage'],
+        ['Hit chance', percent(metrics.hit_rate), 'per attack'],
+        ['Crit chance', percent(metrics.crit_rate), 'per attack'],
+    ];
+    return (
+        <dl className="stat-grid">
+            {stats.map(([label, value, detail]) => (
+                <div className="stat" key={label} title={detail}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                    <span className="stat-detail">{detail}</span>
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+/** Average damage per turn from each source, as bars. */
+export function DamageBreakdown({ rows }: { rows: SourceDamage[] }) {
+    const largest = Math.max(...rows.map((row) => row.mean_damage), 0);
+    return (
+        <ul className="breakdown">
+            {rows.map((row) => (
+                <li key={`${row.kind}:${row.name}`}>
+                    <span className="breakdown-name">{row.name}</span>
+                    <span className="breakdown-bar" aria-hidden="true">
+                        <span style={{ width: `${largest > 0 ? (row.mean_damage / largest) * 100 : 0}%` }} />
+                    </span>
+                    <span className="breakdown-value">{row.mean_damage.toFixed(2)}</span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 type ResultsPanelProps = {
     latest: RunRecord | null;
     previous: RunRecord | null;
     baseline: Baseline | null;
-    /** A run is in progress: pinning and swapping wait for it to finish. */
+    /** A run is in progress: pinning, swapping and downloading wait for it to finish. */
     busy: boolean;
     onPin: () => void;
     onUnpin: () => void;
     onSwap: () => void;
+    /** Save the latest run, and A's, as an HTML report. */
+    onDownload: () => void;
+    /** Why the last download failed, if it did. */
+    downloadError: string | null;
 };
 
 export function ResultsPanel({
@@ -137,6 +207,8 @@ export function ResultsPanel({
     onPin,
     onUnpin,
     onSwap,
+    onDownload,
+    downloadError,
 }: ResultsPanelProps) {
     const [statId, setStatId] = useState<ChartStatId>('mean');
     const pinBar = (
@@ -160,53 +232,42 @@ export function ResultsPanel({
     }
 
     const { metrics, damage_by_source: breakdown, sample_size } = latest.response;
-    const largest = Math.max(...breakdown.map((row) => row.mean_damage), 0);
-    const stats: [string, string, string][] = [
-        ['Typical turn', number(metrics.median_damage), 'median'],
-        ['Good turn', number(metrics.p90_damage), '1 turn in 10 does at least this'],
-        ['Best turn', String(metrics.max_damage), 'highest single turn'],
-        ['Whiffed turns', percent(metrics.zero_damage_rate), 'turns with no damage'],
-        ['Hit chance', percent(metrics.hit_rate), 'per attack'],
-        ['Crit chance', percent(metrics.crit_rate), 'per attack'],
-    ];
     const stat = CHART_STATS[statId];
-    const turns = sample_size.toLocaleString('en-US');
-    const margin = meanMargin(latest.response);
+    const hasMargin = meanMargin(latest.response) !== null;
+    const download = (
+        <button
+            type="button"
+            className="button-secondary"
+            disabled={busy}
+            title={
+                busy
+                    ? 'Available when this run and its charts finish'
+                    : 'Save this run, its build and charts as one HTML file. ' +
+                      'Open it in any browser, or print it to save a PDF.'
+            }
+            onClick={onDownload}
+        >
+            Download report
+        </button>
+    );
 
     return (
-        <Panel title="Results">
-            <div className="headline">
-                <span className="headline-value">{metrics.mean_damage.toFixed(2)}</span>
-                {margin === null ? null : (
-                    <span
-                        className="headline-margin"
-                        title={
-                            `With ${turns} turns, the true average is very likely (95%) within ` +
-                            `${margin.toFixed(2)} of this. More turns make the margin smaller.`
-                        }
-                    >
-                        ±{margin.toFixed(2)}
-                    </span>
-                )}
-                <span className="headline-label">average damage per turn</span>
-            </div>
+        <Panel title="Results" actions={download}>
+            {downloadError ? (
+                <p className="delta delta-error" role="alert">
+                    Couldn't save the report: {downloadError}
+                </p>
+            ) : null}
+            <Headline response={latest.response} />
             <p className="hint">
-                {latest.label} vs AC {latest.targetAc} · {turns} turns ·{' '}
+                {latest.label} vs AC {latest.targetAc} · {sample_size.toLocaleString('en-US')} turns ·{' '}
                 {latest.seed === null ? 'random seed' : `seed ${latest.seed}`}
-                {margin === null ? null : ' · ± is the 95% margin from dice luck'}
+                {hasMargin ? ' · ± is the 95% margin from dice luck' : null}
             </p>
             <Delta latest={latest} previous={previous} baseline={baseline} />
             {pinBar}
 
-            <dl className="stat-grid">
-                {stats.map(([label, value, detail]) => (
-                    <div className="stat" key={label} title={detail}>
-                        <dt>{label}</dt>
-                        <dd>{value}</dd>
-                        <span className="stat-detail">{detail}</span>
-                    </div>
-                ))}
-            </dl>
+            <StatGrid metrics={metrics} />
 
             <h3 className="section-title">{stat.title}</h3>
             <AcChart
@@ -221,23 +282,7 @@ export function ResultsPanel({
             {breakdown.length > 0 ? (
                 <>
                     <h3 className="section-title">Where the damage comes from</h3>
-                    <ul className="breakdown">
-                        {breakdown.map((row) => (
-                            <li key={`${row.kind}:${row.name}`}>
-                                <span className="breakdown-name">{row.name}</span>
-                                <span className="breakdown-bar" aria-hidden="true">
-                                    <span
-                                        style={{
-                                            width: `${largest > 0 ? (row.mean_damage / largest) * 100 : 0}%`,
-                                        }}
-                                    />
-                                </span>
-                                <span className="breakdown-value">
-                                    {row.mean_damage.toFixed(2)}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
+                    <DamageBreakdown rows={breakdown} />
                 </>
             ) : null}
 

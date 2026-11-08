@@ -10,21 +10,19 @@ import {
 
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import {
-    areaPath,
     CHART_STAT_LIST,
     chartGeometry,
     formatChange,
     formatStat,
-    linePath,
     nearestPoint,
     plotPoints,
     pointAt,
-    tickLabel,
     type AcChartData,
     type ChartPoint,
     type ChartStat,
     type ChartStatId,
 } from '../acChart';
+import { ChartSvg } from './ChartSvg';
 
 const FALLBACK_WIDTH = 320;
 const MIN_WIDTH = 240;
@@ -68,7 +66,7 @@ export type ComparisonSeries = {
     points: ChartPoint[];
 };
 
-const STAT_TABS = CHART_STAT_LIST.map((chartStat) => ({
+export const STAT_TABS = CHART_STAT_LIST.map((chartStat) => ({
     value: chartStat.id,
     label: chartStat.tab,
     title: chartStat.description,
@@ -125,10 +123,8 @@ function ReadyChart({ points, turnsPerAc, targetAc, stat, onStatChange, comparis
     const series = plotPoints(points, stat);
     const other = comparison ? plotPoints(comparison.points, stat) : [];
     const geometry = chartGeometry([series, other], size);
-    const { x, y, left, right, top, bottom } = geometry;
     const selected = pointAt(series, selectedAc) ?? nearestPoint(series, targetAc);
     const selectedRun = pointAt(points, selected.ac);
-    const target = pointAt(series, targetAc);
     const targetSample = pointAt(points, targetAc)?.sampleSize;
     const otherAtSelected = pointAt(other, selected.ac);
 
@@ -195,11 +191,15 @@ function ReadyChart({ points, turnsPerAc, targetAc, stat, onStatChange, comparis
                 aria-valuetext={`AC ${selected.ac}: ${formatStat(stat, selected.value)} ${stat.readout}`}
                 onKeyDown={onKeyDown}
             >
-                <svg
-                    width={size.width}
-                    height={size.height}
-                    viewBox={`0 0 ${size.width} ${size.height}`}
-                    aria-hidden="true"
+                <ChartSvg
+                    geometry={geometry}
+                    size={size}
+                    stat={stat}
+                    series={series}
+                    other={other}
+                    targetAc={targetAc}
+                    selected={selected}
+                    gradientId={gradientId}
                     onPointerDown={selectAt}
                     onPointerMove={selectAt}
                     onPointerLeave={(event) => {
@@ -207,58 +207,7 @@ function ReadyChart({ points, turnsPerAc, targetAc, stat, onStatChange, comparis
                             setSelectedAc(targetAc);
                         }
                     }}
-                >
-                    <defs>
-                        <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-                            <stop offset="0%" stopColor="var(--gold)" stopOpacity="0.38" />
-                            <stop offset="100%" stopColor="var(--gold)" stopOpacity="0.02" />
-                        </linearGradient>
-                    </defs>
-                    {geometry.yTicks.map((tick) => (
-                        <g key={`y${tick}`}>
-                            <line className="chart-grid" x1={left} x2={right} y1={y(tick)} y2={y(tick)} />
-                            <text className="chart-tick" x={left - 6} y={y(tick)} dy="0.32em" textAnchor="end">
-                                {tickLabel(stat, tick)}
-                            </text>
-                        </g>
-                    ))}
-                    {geometry.xTicks.map((ac) => (
-                        <text key={`x${ac}`} className="chart-tick" x={x(ac)} y={bottom + 14} textAnchor="middle">
-                            {ac}
-                        </text>
-                    ))}
-                    <text className="chart-tick chart-axis-name" x={left - 12} y={bottom + 14} textAnchor="end">
-                        AC
-                    </text>
-
-                    <path d={areaPath(series, geometry)} fill={`url(#${gradientId})`} />
-                    {other.length > 0 ? (
-                        <path className="chart-line-previous" d={linePath(other, geometry)} />
-                    ) : null}
-                    <path className="chart-line" d={linePath(series, geometry)} />
-                    {series.map((point) => (
-                        <circle
-                            key={point.ac}
-                            className="chart-dot"
-                            cx={x(point.ac)}
-                            cy={y(point.value)}
-                            r={2}
-                        />
-                    ))}
-
-                    {target ? (
-                        <>
-                            <line className="chart-target-line" x1={x(target.ac)} x2={x(target.ac)} y1={top} y2={bottom} />
-                            <circle className="chart-target-dot" cx={x(target.ac)} cy={y(target.value)} r={4.5} />
-                        </>
-                    ) : null}
-                    {selected.ac !== targetAc ? (
-                        <>
-                            <line className="chart-cursor" x1={x(selected.ac)} x2={x(selected.ac)} y1={top} y2={bottom} />
-                            <circle className="chart-selected-dot" cx={x(selected.ac)} cy={y(selected.value)} r={4} />
-                        </>
-                    ) : null}
-                </svg>
+                />
             </div>
 
             <SegmentedControl
