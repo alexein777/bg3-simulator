@@ -146,7 +146,10 @@ describe('BuildSimulator', () => {
 
         expect(await headline('16.21')).toBeInTheDocument();
         expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
-        expect(screen.getByText('Thief Rogue 4 vs AC 16 · 10,000 turns · seed 42')).toBeInTheDocument();
+        expect(
+            screen.getByText('Thief Rogue 4 vs AC 16 · 10,000 turns · seed 42 · ± is the 95% margin from dice luck'),
+        ).toBeInTheDocument();
+        expect(screen.getByText('±0.12')).toBeInTheDocument(); // 1.96 × 6.1 / √10,000
         const breakdown = screen.getByText('Where the damage comes from').nextElementSibling as HTMLElement;
         expect(within(breakdown).getByText('Sneak Attack')).toBeInTheDocument();
         expect(within(breakdown).getByText('7.14')).toBeInTheDocument();

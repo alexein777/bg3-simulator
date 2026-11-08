@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { Panel } from '../../../components/ui/Panel';
 import { CHART_STATS, formatChange, type ChartStatId } from '../acChart';
-import { runLabel, type Baseline, type RunRecord } from '../runs';
+import { meanMargin, runLabel, type Baseline, type RunRecord } from '../runs';
 import { AcChart, type ComparisonSeries } from './AcChart';
 
 /** A pinned A takes the previous run's place in the chart and the delta. */
@@ -170,16 +170,30 @@ export function ResultsPanel({
         ['Crit chance', percent(metrics.crit_rate), 'per attack'],
     ];
     const stat = CHART_STATS[statId];
+    const turns = sample_size.toLocaleString('en-US');
+    const margin = meanMargin(latest.response);
 
     return (
         <Panel title="Results">
             <div className="headline">
                 <span className="headline-value">{metrics.mean_damage.toFixed(2)}</span>
+                {margin === null ? null : (
+                    <span
+                        className="headline-margin"
+                        title={
+                            `With ${turns} turns, the true average is very likely (95%) within ` +
+                            `${margin.toFixed(2)} of this. More turns make the margin smaller.`
+                        }
+                    >
+                        ±{margin.toFixed(2)}
+                    </span>
+                )}
                 <span className="headline-label">average damage per turn</span>
             </div>
             <p className="hint">
-                {latest.label} vs AC {latest.targetAc} · {sample_size.toLocaleString('en-US')}{' '}
-                turns · {latest.seed === null ? 'random seed' : `seed ${latest.seed}`}
+                {latest.label} vs AC {latest.targetAc} · {turns} turns ·{' '}
+                {latest.seed === null ? 'random seed' : `seed ${latest.seed}`}
+                {margin === null ? null : ' · ± is the 95% margin from dice luck'}
             </p>
             <Delta latest={latest} previous={previous} baseline={baseline} />
             {pinBar}

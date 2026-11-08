@@ -7,6 +7,7 @@ import { CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
 import {
     baselineNeedsRun,
     jsonEqual,
+    meanMargin,
     newRunRecord,
     pinBaseline,
     swapWithBaseline,
@@ -99,5 +100,19 @@ describe('swapWithBaseline', () => {
         const swapped = swapWithBaseline({ build: edited, latest: fighterRun, baseline });
 
         expect(swapped.baseline).toEqual({ build: edited, record: null, error: null });
+    });
+});
+
+describe('meanMargin', () => {
+    test('is 1.96 standard errors of the average', () => {
+        // 1.96 × 6.9 / √10,000
+        expect(meanMargin(RESPONSE)).toBeCloseTo(0.13524, 5);
+        expect(meanMargin({ ...RESPONSE, sample_size: 100 })).toBeCloseTo(1.3524, 4);
+    });
+
+    test('is zero when every turn deals the same damage, and absent below two turns', () => {
+        const constant = { ...RESPONSE, metrics: { ...RESPONSE.metrics, stddev_damage: 0 } };
+        expect(meanMargin(constant)).toBe(0);
+        expect(meanMargin({ ...RESPONSE, sample_size: 1 })).toBeNull();
     });
 });

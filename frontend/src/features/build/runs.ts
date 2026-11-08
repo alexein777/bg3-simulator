@@ -28,6 +28,20 @@ export type Baseline = {
     error: string | null;
 };
 
+/** z for a two-sided 95% interval under the normal approximation. */
+const Z_95 = 1.96;
+
+/**
+ * The 95% margin of error of a run's average damage per turn (decision D12):
+ * the true average is very likely within this of the simulated one. It comes
+ * from dice luck alone, so more turns shrink it, and a fixed seed doesn't.
+ * Null below two turns, where there is no spread to measure.
+ */
+export function meanMargin(response: TurnSimulationResponse): number | null {
+    const { sample_size: turns } = response;
+    return turns < 2 ? null : (Z_95 * response.metrics.stddev_damage) / Math.sqrt(turns);
+}
+
 export function runLabel(build: Build): string {
     return build.character.name.trim() || 'Your build';
 }

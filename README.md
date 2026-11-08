@@ -85,7 +85,10 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
    shows what the engine will roll, e.g. `+7 to hit · 1d4 + 5 piercing`.
 5. **Target:** set the AC (1–36, slider or stepper), then press **Run
    simulation**. Results show:
-   - the average damage per turn, and the change since the previous run;
+   - the average damage per turn, and the change since the previous run. The
+     ± after it is the 95% margin from dice luck: the true average is very
+     likely within it. More turns shrink it; a fixed seed only makes it
+     repeatable;
    - a **damage vs AC** chart, with the previous run as a dashed line. Every
      AC uses the run's turns, up to 10,000. Tap, drag or use the arrow keys to
      read any AC. The tabs under the chart (DPT, Median, p90, p95, Max, Hit %,

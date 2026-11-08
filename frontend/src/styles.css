@@ -816,6 +816,13 @@ button:disabled {
     color: var(--gold-strong);
 }
 
+.headline-margin {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--gold);
+    cursor: help;
+}
+
 .headline-label {
     font-size: 1rem;
     color: var(--muted);

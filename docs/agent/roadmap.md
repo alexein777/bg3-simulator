@@ -1,7 +1,7 @@
 # Roadmap
 
-Last updated 2026-11-08: P1, P2, S7 and U2 done, P3 deferred; D12 explained,
-E1 (run export) planned. Read alongside
+Last updated 2026-11-08: P1, P2, S7, U2 and D12 (margin) done, P3 deferred;
+E1 (run export) in progress. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -70,6 +70,8 @@ the product owner's approval.
       `localStorage`; every value validated; unreadable data kept aside with
       a notice).
     - Save, load and delete named builds.
+17. **D12 margin of error (2026-11-08, `master`).** The headline shows the
+    average's 95% margin, 1.96 × sd / √turns, e.g. "16.21 ±0.14".
 
 ## Uncommitted work (product owner's)
 
@@ -110,12 +112,10 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
-1. **D12 decision** (explained 2026-11-08, see below). Build whatever the
-   product owner picks, if anything.
-2. **E1: download a run to the device.** Asked for by the product owner on
-   2026-11-08, ahead of resistances. The format is open: a self-contained
-   HTML report (recommended), a PDF, or a ZIP of report, CSV and JSON.
-3. Target resistance, vulnerability and immunity (from the backlog).
+1. **E1: download a run as a report.** Asked for by the product owner on
+   2026-11-08, ahead of resistances: one self-contained HTML file, user-facing,
+   "as descriptive and as well designed as" the app, to keep track of tests.
+2. Target resistance, vulnerability and immunity (from the backlog).
 
 **Backlog (unordered):**
 
@@ -178,7 +178,9 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
   p90, p95, and so on. The big DPT number stays the headline, and DPT is the
   default. A first version made the stat cards clickable; the product owner
   clarified tabs.
-- **D12 (explained 2026-11-08, decision pending):** a "could be noise" flag on
+- **D12 (decided 2026-11-08: option 1, done):** the headline shows the 95%
+  margin of the average (`meanMargin` in `runs.ts`), and nothing flags deltas.
+  It started as a "could be noise" flag on
   differences. "Noise" is Monte Carlo sampling error, not a sample-size
   difference. Measured on the Thief Rogue 4 at AC 16 over 200 seeds (true
   mean 16.17 from 2.2M turns; one turn's damage has a standard deviation of

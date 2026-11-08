@@ -79,11 +79,29 @@ test('shows the headline, stats and run context', () => {
     panel({ latest: record(9.5) });
 
     expect(screen.getByText('9.50')).toBeInTheDocument();
-    expect(screen.getByText('Fighter vs AC 15 · 1,000 turns · random seed')).toBeInTheDocument();
+    expect(
+        screen.getByText('Fighter vs AC 15 · 1,000 turns · random seed · ± is the 95% margin from dice luck'),
+    ).toBeInTheDocument();
     expect(screen.getByText('8.5')).toBeInTheDocument();
     expect(screen.getByText('65.0%')).toBeInTheDocument();
     expect(screen.queryByText('Where the damage comes from')).not.toBeInTheDocument();
     expect(screen.queryByText(/vs previous run/)).not.toBeInTheDocument();
+});
+
+test('shows the 95% margin of the average, which shrinks with more turns', () => {
+    // 1.96 × a standard deviation of 1 / √1,000 = 0.062
+    const { rerender, all } = panel({ latest: record(9.5) });
+    expect(screen.getByText('±0.06')).toHaveAttribute(
+        'title',
+        'With 1,000 turns, the true average is very likely (95%) within 0.06 of this. ' +
+            'More turns make the margin smaller.',
+    );
+
+    const once = record(9.5);
+    once.response = { ...once.response, sample_size: 1 };
+    rerender(<ResultsPanel {...all} latest={once} />);
+    expect(screen.queryByText(/^±/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/95% margin/)).not.toBeInTheDocument();
 });
 
 test.each([
