@@ -241,7 +241,7 @@ function ReadyChart({ points, turnsPerAc, targetAc, previous }: ReadyChartProps)
             <p className="hint">
                 Tap or drag across the chart to read any AC. AC {targetAc} is this run
                 {target ? ` (${target.sampleSize.toLocaleString('en-US')} turns)` : ''}; the
-                other ACs use {turnsPerAc.toLocaleString('en-US')} turns each, same seed.
+                other ACs use {turnsPerAc.toLocaleString('en-US')} turns each.
             </p>
 
             <details className="chart-table">
