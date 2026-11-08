@@ -1,62 +1,76 @@
 # Current slice
 
-**P2: Engine hot path (#17), plus equal turns per chart AC**
+**S7: Build comparison (A vs B)**
 
-**Status:** `verified` (2026-11-08). P1 is committed (`4260fa7`); P2 commits
-follow this file.
+**Status:** `planned` (2026-11-08). It waits for the product owner's answers
+to D10–D12. P2 is verified and committed (`62b0f4d`..`4df9171`), and P3 is
+deferred to the backlog.
 
-## What changed
+**Goal:** pin a build as A, change the editor into B, and every run then
+compares B with A under the same target, seed and turns, per AC.
 
-- **Engine:**
-  - `iter_turns` checks the inputs once, then yields turns. `simulate_turns`
-    is a list of them.
-  - `resolve_turn` = `check_turn_inputs` + `resolve_checked_turn`. It builds
-    its `TurnResult` once, plus one per conditional step.
-- **Hot path:**
-  - `roll_pool_total` (no `PoolRoll` when there are no modifiers);
-  - `ActionBudget.pay` without `dataclasses.replace`;
-  - riders only on a hit;
-  - list sums;
-  - a direct d20 draw;
-  - `RNG.randint` → `randrange(a, b + 1)`. A test pins it against
-    `random.randint`.
-- **Reporting:** `TurnStats`, a running accumulator with one int per turn.
-  - Per-source totals are keyed by object id, then merged.
-  - `TurnSimulationMetrics.from_result` uses it.
-  - The service and sweep workers fold turns into it directly.
-- **Frontend:** `chartTurnsPerAc = min(iterations, 10,000)` (D9). The caption
-  says "Every AC uses N turns.", or names the target's larger sample at
-  Precise.
+## Gap today
 
-## Acceptance evidence (2026-11-08)
+- Each run is compared with the previous run (delta and dashed line), but the
+  next run replaces it, so a baseline can't be kept.
+- The previous run may have used a different AC, seed or turn count. Its
+  delta then mixes conditions: "9.07 at AC 16".
+- Nothing tells you whether a difference is real or noise.
 
-1. **Seeded outputs unchanged:**
-   - the regression pins, the contract totals (162,088) and every existing
-     test pass unmodified;
-   - the only test edit repoints a mock from `simulate_turns` to `iter_turns`;
-   - HTTP rows were identical between the old and new servers.
-2. **Speed** (12 paired, alternating rounds):
-   - `/turns` at 10,000 turns: 2.0x (median 2,143 → 1,034 ms);
-   - one sweep AC: 1.5x;
-   - 13 ACs × 10,000 over HTTP: 9.3–11.1 s → 5.8–8.6 s.
-3. **Gates:**
-   - pytest: 309 tests, 100% branch coverage;
-   - ruff, format and mypy (90 files) clean;
-   - vitest: 127 tests; `tsc -b` clean.
-4. **Live dev server** (the UI's request sequence):
-   - Standard: headline about 1 s, chart 4.7–6.9 s later;
-   - Quick: 0.1 s, then 0.85 s.
+## Proposed behavior (recommended options; D10–D12 below)
 
-## Open points
+1. **Pin.** "Pin as A" on the results stores the run's build snapshot, plus
+   its run.
+2. **Fair comparison (D10, live baseline).** On every run, A is recompiled
+   with the current target, ally setting, seed and turns.
+   - If A's request equals the cached one, A's result is reused. So tweaking
+     B never reruns A.
+   - Otherwise A reruns too, so both use identical conditions and the same
+     per-AC seeds.
+3. **Results:**
+   - the headline shows B, with "+2.31 vs A (Champion Fighter 4: 13.90)";
+   - a difference within the 95% margin says "could be noise (±0.19)" (D12);
+   - the chart shows A as the dashed line;
+   - the readout gives "A 13.90 (+2.31)" at each AC;
+   - the table gets A and difference columns.
+4. **Unpin** returns to today's previous-run comparison. **Swap** loads A
+   into the editor and pins the current build as A, so neither build is lost.
+5. **Scope (D11):** one pinned build. More curves (the notebook draws up to 5)
+   can come later.
 
-- A Standard chart now takes 5–7 s on this laptop. Options, if that's too
-  slow:
-  - a progressive chart (1,000 turns first, then refined; the shorter run's
-    streams are prefixes of the longer one);
-  - a lower cap;
-  - P3.
-- #18: a dead worker breaks sweeps until the server restarts.
+Noise margin: 1.96 × √(sd_A²/n_A + sd_B²/n_B). This treats the runs as
+independent. Same-seed runs of similar builds are positively correlated, so
+the true margin is smaller; the label says "could be", not "is".
+
+## Acceptance criteria
+
+1. Pin, then edit, then run gives a delta and chart overlay against A, and A
+   isn't requested again: the test counts fetches.
+2. Changing the target, ally setting, seed or turns reruns A with B's settings
+   before comparing.
+3. Unpin and Swap work, and no build is lost.
+4. The noise-margin helper has a unit test. The label switches at the margin.
+5. No backend changes. vitest, tsc and build stay green, and screenshots look
+   right at 390 px and 1280 px.
+
+## Planned file areas
+
+- `frontend/src/features/build/comparison.ts` (new): the baseline type, the
+  request equality check, the difference margin, and the per-AC differences.
+- `components/BuildSimulator.tsx`: the baseline state, and running A when its
+  request changed.
+- `components/ResultsPanel.tsx` and `AcChart.tsx`: generalize the previous-run
+  series into a comparison series (A or previous run), with differences in
+  the readout and table.
+- Tests next to each.
+
+## Open decisions (product owner)
+
+- **D10:** live baseline (A is rerun under B's settings) or a snapshot (A's
+  old run, shown as it was)? Recommended: live.
+- **D11:** one pinned build, or several? Recommended: one for now.
+- **D12:** show the "could be noise" flag? Recommended: yes.
 
 ## Immediate next action
 
-S7: build comparison (pin A, edit B, and compare the curves).
+Get D10–D12, then build S7.

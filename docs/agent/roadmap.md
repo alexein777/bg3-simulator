@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-11-08: after S6 (damage vs AC) and the D7 review, plus the speed plan (P1–P3). Read alongside
+Last updated 2026-11-08: P1 and P2 done, P3 deferred, S7 planned. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -95,14 +95,10 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
-Speed comes first (product owner, 2026-11-08). The goal is a chart with the
-same number of turns at every AC that is still fast. The measurements behind
-P1 to P3 are in `docs/architecture.md` (Performance).
-
-- **P3 (optional, needs D8): Split one run across processes.** Seeds per
-  fixed-size chunk, and `TurnStats` merged across chunks. Only worth doing for
-  Precise.
-- **S7: Build comparison in the UI.** Pin the current build as "A", edit a "B", and compare them against the same ACs (the notebook's core workflow).
+- **S7: Build comparison in the UI.** Pin the current build as "A", then edit
+  and run "B". Both are simulated with the same target, seed and turns, and
+  the UI compares them per AC, flagging a difference that could be noise. This
+  is the notebook's core workflow. Plan: `docs/agent/current-slice.md`.
 - **U2: Saved builds.** Keep the current build across reloads (localStorage, versioned and validated), and save, load and delete named builds. Fixes #16.
 
 **Backlog (unordered):**
@@ -113,7 +109,16 @@ P1 to P3 are in `docs/architecture.md` (Performance).
 - target resistance, vulnerability, and immunity
 - advantage/disadvantage sources that cancel out
 - crit-immune targets
-- an iteration cap and streaming metrics (#11)
+- an iteration cap (#11). Streaming metrics were done in P2.
+- **P3: split one run across processes** (deferred 2026-11-08, needs D8).
+  - Seeds per fixed-size chunk, with `TurnStats` merged across chunks.
+  - On this laptop it would only take a Precise result from 11.5 s to about
+    6 s. The chart is already parallel, and its 13 ACs fill the 12-worker
+    pool.
+  - It would change every seeded API number, and the API would no longer
+    match the notebook for the same seed.
+  - Revisit if build comparison needs Precise-level margins (about ±0.04
+    damage per turn), or on a machine with many fast cores.
 - a CLI
 - pruning unused dependencies (#13)
 
@@ -139,7 +144,7 @@ P1 to P3 are in `docs/architecture.md` (Performance).
   - Duelling allowed together with a versatile weapon's two-handed die.
 
   Each is isolated in `compile.ts` and covered by a test.
-- **D8 (open, P3 only):** split a single run across processes? A chunked seed
+- **D8 (deferred with P3, 2026-11-08):** split a single run across processes? A chunked seed
   changes every seeded API number once (for example the 162,088 contract total
   and the regression values). It doesn't depend on the worker count. The
   notebook is unaffected.
