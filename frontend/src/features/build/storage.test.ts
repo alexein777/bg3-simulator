@@ -1,0 +1,218 @@
+import { describe, expect, test, vi } from 'vitest';
+
+import { DEFAULT_RUN_SETTINGS, DEFAULT_SCENARIO, type Build } from './model';
+import { CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
+import {
+    STORAGE_KEY,
+    STORAGE_VERSION,
+    UNREADABLE_KEY,
+    loadState,
+    parseBuild,
+    readStoredState,
+    saveState,
+    serializeState,
+    withSavedBuild,
+    withoutSavedBuild,
+    type StoredState,
+} from './storage';
+
+const ROGUE = THIEF_ROGUE.build;
+const FIGHTER = CHAMPION_FIGHTER.build;
+
+const DEFAULTS: StoredState = {
+    build: ROGUE,
+    scenario: DEFAULT_SCENARIO,
+    settings: DEFAULT_RUN_SETTINGS,
+    pinned: null,
+    saved: [],
+};
+
+const STATE: StoredState = {
+    build: FIGHTER,
+    scenario: { targetAc: 21, allyNextToTarget: false },
+    settings: { iterations: 1_000, seed: '' },
+    pinned: ROGUE,
+    saved: [{ name: 'Thief Rogue 4', build: ROGUE, savedAt: '2026-11-08T17:00:00.000Z' }],
+};
+
+/** A copy of `value` with `change` applied: what a hand-edited or older save looks like. */
+function edited<T>(value: T, change: (copy: any) => void): T {
+    const copy = structuredClone(value);
+    change(copy);
+    return copy;
+}
+
+const stored = (state: unknown) => JSON.stringify({ version: STORAGE_VERSION, ...(state as object) });
+
+test('a saved state reads back unchanged', () => {
+    expect(readStoredState(serializeState(STATE), DEFAULTS)).toEqual({ state: STATE, problems: [] });
+});
+
+test('nothing saved yet gives the defaults', () => {
+    expect(readStoredState(null, DEFAULTS)).toEqual({ state: DEFAULTS, problems: [] });
+});
+
+describe('parseBuild', () => {
+    test('accepts every preset', () => {
+        expect(parseBuild(structuredClone(ROGUE))).toEqual(ROGUE);
+        expect(parseBuild(structuredClone(FIGHTER))).toEqual(FIGHTER);
+    });
+
+    test('fills fields an older save lacks with their defaults', () => {
+        const older = edited(ROGUE, (b) => {
+            delete b.character.fastHands;
+            delete b.character.abilities.charisma;
+            delete b.character.feats.dualWielder;
+            delete b.mainHand.extraDamage;
+            delete b.turn.blessed;
+            delete b.turn.attacks[0].rollMode;
+        });
+
+        const build = parseBuild(older);
+
+        expect(build.character.fastHands).toBe(false);
+        expect(build.character.abilities.charisma).toBe(10);
+        expect(build.character.feats.dualWielder).toBe(false);
+        expect(build.mainHand.extraDamage).toEqual([]);
+        expect(build.turn.blessed).toBe(false);
+        expect(build.turn.attacks[0].rollMode).toBe('normal');
+    });
+
+    test.each<[string, (b: any) => void, string]>([
+        ['not an object', (b) => (b.character = 'rogue'), 'build.character should be an object'],
+        ['a level out of range', (b) => (b.character.level = 13), 'build.character.level should be a whole number from 1 to 12'],
+        ['a fractional score', (b) => (b.character.abilities.dexterity = 17.5), 'build.character.abilities.dexterity'],
+        ['an unknown weapon', (b) => (b.mainHand.weaponId = 'lightsaber'), 'build.mainHand.weaponId should be one of'],
+        ['a too-high enchantment', (b) => (b.offHand.weapon.enchantment = 4), 'build.offHand.weapon.enchantment'],
+        ['an unknown fighting style', (b) => (b.character.fightingStyle = 'kung_fu'), 'build.character.fightingStyle'],
+        ['an unknown crit threshold', (b) => (b.character.critThreshold = 17), 'build.character.critThreshold'],
+        ['bad extra damage', (b) => (b.mainHand.extraDamage = [{ dice: '9d9', damageType: 'fire' }]), 'build.mainHand.extraDamage[0].dice'],
+        ['an unknown off hand', (b) => (b.offHand = { kind: 'torch' }), 'build.offHand.kind'],
+        ['an unknown roll mode', (b) => (b.turn.attacks[1].rollMode = 'lucky'), 'build.turn.attacks[1].rollMode'],
+        ['repeated attack ids', (b) => (b.turn.attacks[2].id = 'attack-1'), 'build.turn.attacks should be attacks with unique ids'],
+        ['an empty attack id', (b) => (b.turn.attacks[0].id = ''), 'build.turn.attacks[0].id should be non-empty'],
+        ['attacks that are not a list', (b) => (b.turn.attacks = {}), 'build.turn.attacks should be a list'],
+        ['a missing section', (b) => delete b.turn, 'build.turn should be an object'],
+        ['a wrong type', (b) => (b.character.halflingLuck = 'yes'), 'build.character.halflingLuck should be true or false'],
+        ['a name that is too long', (b) => (b.character.name = 'x'.repeat(61)), 'build.character.name'],
+    ])('rejects %s', (_, change, message) => {
+        expect(() => parseBuild(edited(ROGUE, change))).toThrow(message);
+    });
+});
+
+describe('recovering what can be read', () => {
+    test('bad JSON or another version gives the defaults, with the reason', () => {
+        expect(readStoredState('{"version": 1, "build"', DEFAULTS)).toEqual({
+            state: DEFAULTS,
+            problems: ['saved data is not valid JSON'],
+        });
+        expect(readStoredState('[]', DEFAULTS).problems).toEqual(['saved data should be an object']);
+        expect(readStoredState(JSON.stringify({ ...STATE, version: 2 }), DEFAULTS)).toEqual({
+            state: DEFAULTS,
+            problems: ['saved data has version 2, not 1'],
+        });
+    });
+
+    test('a bad part falls back to its default and the rest is kept', () => {
+        const state = edited(STATE, (s) => {
+            s.build.character.level = 99;
+            s.scenario.targetAc = 0;
+        });
+
+        const result = readStoredState(stored(state), DEFAULTS);
+
+        expect(result.state).toEqual({ ...STATE, build: ROGUE, scenario: DEFAULT_SCENARIO });
+        expect(result.problems).toEqual([
+            'build.character.level should be a whole number from 1 to 12',
+            'scenario.targetAc should be a whole number from 1 to 36',
+        ]);
+    });
+
+    test('an unreadable or repeated saved build is skipped, and the others are kept', () => {
+        const fighterEntry = { name: 'Fighter', build: FIGHTER, savedAt: '' };
+        const state = edited(STATE, (s) => {
+            s.saved = [
+                { name: 'Broken', build: { ...FIGHTER, mainHand: null }, savedAt: '' },
+                fighterEntry,
+                { ...fighterEntry, build: ROGUE },
+            ];
+        });
+
+        const result = readStoredState(stored(state), DEFAULTS);
+
+        expect(result.state.saved).toEqual([fighterEntry]);
+        expect(result.problems).toEqual([
+            'saved[0].build.mainHand should be an object',
+            'saved[2].name repeats "Fighter"',
+        ]);
+    });
+
+    test('missing optional parts get their defaults without a problem', () => {
+        const result = readStoredState(JSON.stringify({ version: 1, build: FIGHTER }), DEFAULTS);
+
+        expect(result).toEqual({ state: { ...DEFAULTS, build: FIGHTER }, problems: [] });
+    });
+});
+
+describe('localStorage', () => {
+    test('save and load round-trip through the storage key', () => {
+        expect(saveState(localStorage, STATE)).toBeNull();
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY) as string).version).toBe(1);
+
+        expect(loadState(localStorage, DEFAULTS)).toEqual({ state: STATE, notice: null });
+        expect(localStorage.getItem(UNREADABLE_KEY)).toBeNull();
+    });
+
+    test('keeps a copy of unreadable data, and says so', () => {
+        localStorage.setItem(STORAGE_KEY, 'not json');
+
+        const result = loadState(localStorage, DEFAULTS);
+
+        expect(result.state).toEqual(DEFAULTS);
+        expect(result.notice).toBe(
+            "Part of your saved data couldn't be read, so defaults were used instead " +
+                '(first problem: saved data is not valid JSON). ' +
+                'The original was kept in this browser\'s storage under "bg3-simulator.unreadable".',
+        );
+        expect(localStorage.getItem(UNREADABLE_KEY)).toBe('not json');
+    });
+
+    test('a failing storage is reported, not thrown', () => {
+        const broken = {
+            getItem: vi.fn(() => {
+                throw new Error('storage is disabled');
+            }),
+            setItem: vi.fn(() => {
+                throw new Error('quota exceeded');
+            }),
+        } as unknown as Storage;
+
+        expect(loadState(broken, DEFAULTS)).toEqual({
+            state: DEFAULTS,
+            notice: "Couldn't read your saved data: storage is disabled",
+        });
+        expect(saveState(broken, STATE)).toBe('quota exceeded');
+    });
+});
+
+describe('named builds', () => {
+    const at = new Date('2026-11-08T18:00:00Z');
+    const saved = [{ name: 'Rogue', build: ROGUE, savedAt: 'earlier' }];
+
+    test('saving adds a new name, and replaces an existing one in place', () => {
+        const withFighter = withSavedBuild(saved, 'Fighter', FIGHTER, at);
+        expect(withFighter.map((entry) => entry.name)).toEqual(['Rogue', 'Fighter']);
+        expect(withFighter[1].savedAt).toBe('2026-11-08T18:00:00.000Z');
+
+        const changed: Build = { ...ROGUE, turn: { ...ROGUE.turn, blessed: true } };
+        const replaced = withSavedBuild(withFighter, 'Rogue', changed, at);
+        expect(replaced.map((entry) => entry.name)).toEqual(['Rogue', 'Fighter']);
+        expect(replaced[0].build).toBe(changed);
+    });
+
+    test('deleting removes only that name', () => {
+        expect(withoutSavedBuild(withSavedBuild(saved, 'Fighter', FIGHTER, at), 'Rogue')).toEqual([
+            { name: 'Fighter', build: FIGHTER, savedAt: '2026-11-08T18:00:00.000Z' },
+        ]);
+    });
+});

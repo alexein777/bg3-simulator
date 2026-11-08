@@ -5,12 +5,15 @@ import type { DamageType, RollMode } from '../../api/types';
 import type { Ability } from './rules';
 import { weaponById } from './weapons';
 
-export type FightingStyle =
-    | 'none'
-    | 'archery'
-    | 'dueling'
-    | 'great_weapon_fighting'
-    | 'two_weapon_fighting';
+export const FIGHTING_STYLES = [
+    'none',
+    'archery',
+    'dueling',
+    'great_weapon_fighting',
+    'two_weapon_fighting',
+] as const;
+
+export type FightingStyle = (typeof FIGHTING_STYLES)[number];
 
 export type Feats = {
     savageAttacker: boolean;

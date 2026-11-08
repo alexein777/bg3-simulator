@@ -4,6 +4,7 @@ import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField';
 import type { Build, ExtraDamage, OffHand, WeaponSlot } from '../model';
 import { equipMainHand, equipOffHand, updateMainHand, updateOffHandWeapon } from '../model';
+import { EXTRA_DAMAGE_DICE, EXTRA_DAMAGE_TYPES, MAX_ENCHANTMENT } from '../rules';
 import {
     WEAPONS,
     WEAPON_CATEGORY_LABELS,
@@ -13,26 +14,11 @@ import {
 } from '../weapons';
 import type { BuildUpdater } from './types';
 
-const ENCHANTMENTS = [0, 1, 2, 3].map((n) => ({ value: String(n), label: `+${n}` }));
-const EXTRA_DICE = ['1d4', '1d6', '1d8', '1d10', '1d12', '2d6'].map((dice) => ({
-    value: dice,
-    label: dice,
+const ENCHANTMENTS = Array.from({ length: MAX_ENCHANTMENT + 1 }, (_, n) => ({
+    value: String(n),
+    label: `+${n}`,
 }));
-const EXTRA_DAMAGE_TYPES: DamageType[] = [
-    'fire',
-    'cold',
-    'lightning',
-    'thunder',
-    'poison',
-    'acid',
-    'force',
-    'necrotic',
-    'radiant',
-    'psychic',
-    'slashing',
-    'piercing',
-    'bludgeoning',
-];
+const EXTRA_DICE = EXTRA_DAMAGE_DICE.map((dice) => ({ value: dice, label: dice }));
 const DAMAGE_TYPE_OPTIONS = EXTRA_DAMAGE_TYPES.map((type) => ({
     value: type,
     label: type[0].toUpperCase() + type.slice(1),

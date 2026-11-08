@@ -1,5 +1,6 @@
 // Character rules the build compiler needs. Sources and evidence classes are in
 // docs/mechanics.md ("UI build rules").
+import type { DamageType } from '../../api/types';
 
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 12;
@@ -7,7 +8,28 @@ export const MAX_LEVEL = 12;
 // modifier at -1, so weapon damage (at least 1d4) can never go below zero.
 export const MIN_ABILITY_SCORE = 8;
 export const MAX_ABILITY_SCORE = 30;
+export const MAX_NAME_LENGTH = 60;
 export const MAX_SNEAK_ATTACK_DICE = 6;
+export const MAX_ATTACKS_PER_ACTION = 3;
+/** Lowest natural roll that crits: 20, 19 (Improved Critical Hit) or 18 (two crit-range effects). */
+export const CRIT_THRESHOLDS = [20, 19, 18] as const;
+export const MAX_ENCHANTMENT = 3;
+export const EXTRA_DAMAGE_DICE = ['1d4', '1d6', '1d8', '1d10', '1d12', '2d6'] as const;
+export const EXTRA_DAMAGE_TYPES: readonly DamageType[] = [
+    'fire',
+    'cold',
+    'lightning',
+    'thunder',
+    'poison',
+    'acid',
+    'force',
+    'necrotic',
+    'radiant',
+    'psychic',
+    'slashing',
+    'piercing',
+    'bludgeoning',
+];
 // Project rule (product owner, 2026-11-08): targets go up to AC 36.
 export const MIN_TARGET_AC = 1;
 export const MAX_TARGET_AC = 36;

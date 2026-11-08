@@ -4,12 +4,15 @@ import { SelectField, type SelectOption } from '../../../components/ui/SelectFie
 import { ToggleField } from '../../../components/ui/ToggleField';
 import { attackAbilityNote } from '../compile';
 import type { Build, Character, Feats, FightingStyle } from '../model';
-import { updateAbilities, updateCharacter, updateFeats } from '../model';
+import { FIGHTING_STYLES, updateAbilities, updateCharacter, updateFeats } from '../model';
 import {
     ABILITIES,
     ABILITY_NAMES,
+    CRIT_THRESHOLDS,
     MAX_ABILITY_SCORE,
+    MAX_ATTACKS_PER_ACTION,
     MAX_LEVEL,
+    MAX_NAME_LENGTH,
     MAX_SNEAK_ATTACK_DICE,
     MIN_ABILITY_SCORE,
     MIN_LEVEL,
@@ -28,25 +31,37 @@ const SNEAK_ATTACK_OPTIONS: SelectOption[] = [
     })),
 ];
 
-const ATTACKS_PER_ACTION_OPTIONS: SelectOption[] = [
-    { value: '1', label: 'One attack' },
-    { value: '2', label: 'Two: Extra Attack (level 5 martial classes)' },
-    { value: '3', label: 'Three: Improved Extra Attack (Fighter 11)' },
+const ATTACKS_PER_ACTION_LABELS = [
+    'One attack',
+    'Two: Extra Attack (level 5 martial classes)',
+    'Three: Improved Extra Attack (Fighter 11)',
 ];
+const ATTACKS_PER_ACTION_OPTIONS: SelectOption[] = Array.from(
+    { length: MAX_ATTACKS_PER_ACTION },
+    (_, i) => ({ value: String(i + 1), label: ATTACKS_PER_ACTION_LABELS[i] }),
+);
 
-const CRIT_OPTIONS: SelectOption[] = [
-    { value: '20', label: 'Natural 20' },
-    { value: '19', label: '19–20: Improved Critical Hit (Champion 3)' },
-    { value: '18', label: '18–20: two crit-range effects' },
-];
+const CRIT_LABELS: Record<(typeof CRIT_THRESHOLDS)[number], string> = {
+    20: 'Natural 20',
+    19: '19–20: Improved Critical Hit (Champion 3)',
+    18: '18–20: two crit-range effects',
+};
+const CRIT_OPTIONS: SelectOption[] = CRIT_THRESHOLDS.map((threshold) => ({
+    value: String(threshold),
+    label: CRIT_LABELS[threshold],
+}));
 
-const FIGHTING_STYLE_OPTIONS: { value: FightingStyle; label: string }[] = [
-    { value: 'none', label: 'None' },
-    { value: 'archery', label: 'Archery: +2 to hit with ranged weapons' },
-    { value: 'dueling', label: 'Duelling: +2 damage with a one-handed melee weapon' },
-    { value: 'great_weapon_fighting', label: 'Great Weapon Fighting: reroll 1s and 2s' },
-    { value: 'two_weapon_fighting', label: 'Two-Weapon Fighting: modifier on off-hand damage' },
-];
+const FIGHTING_STYLE_LABELS: Record<FightingStyle, string> = {
+    none: 'None',
+    archery: 'Archery: +2 to hit with ranged weapons',
+    dueling: 'Duelling: +2 damage with a one-handed melee weapon',
+    great_weapon_fighting: 'Great Weapon Fighting: reroll 1s and 2s',
+    two_weapon_fighting: 'Two-Weapon Fighting: modifier on off-hand damage',
+};
+const FIGHTING_STYLE_OPTIONS = FIGHTING_STYLES.map((style) => ({
+    value: style,
+    label: FIGHTING_STYLE_LABELS[style],
+}));
 
 const FEAT_TOGGLES: { feat: keyof Feats; label: string; description: string }[] = [
     {
@@ -90,6 +105,7 @@ export function CharacterPanel({ build, update }: CharacterPanelProps) {
                         id="character-name"
                         type="text"
                         value={character.name}
+                        maxLength={MAX_NAME_LENGTH}
                         placeholder="My build"
                         onChange={(event) => set({ name: event.target.value })}
                     />

@@ -483,4 +483,81 @@ describe('BuildSimulator', () => {
             expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         });
     });
+
+    describe('keeping your work across reloads', () => {
+        test('restores the build, target, settings, pinned A and saved builds', async () => {
+            stubApi({ ok: true, body: response(16.21) });
+            const user = userEvent.setup();
+            const { unmount } = render(<BuildSimulator />);
+            await user.clear(screen.getByLabelText('Name'));
+            await user.type(screen.getByLabelText('Name'), 'My Rogue');
+            await user.click(screen.getByRole('button', { name: 'Increase Armour Class' }));
+            await user.selectOptions(screen.getByLabelText('Precision'), '1000');
+            await runAndSettle(user);
+            await user.click(screen.getByRole('button', { name: 'Pin as A' }));
+            await user.click(screen.getByRole('button', { name: 'Save build' }));
+            unmount();
+
+            render(<BuildSimulator />);
+
+            expect(screen.getByLabelText('Name')).toHaveValue('My Rogue');
+            expect(screen.getByLabelText('Armour Class')).toHaveValue(17);
+            expect(screen.getByLabelText('Precision')).toHaveValue('1000');
+            expect(screen.getByText('A: My Rogue', { selector: 'strong' })).toBeInTheDocument();
+            const yourBuilds = screen.getByRole('group', { name: 'Your builds' });
+            expect(within(yourBuilds).getByRole('button', { name: 'My Rogue' })).toHaveAttribute(
+                'aria-current',
+                'true',
+            );
+            expect(screen.getByText('Run a simulation to see your damage per turn.')).toBeInTheDocument();
+        });
+
+        test('loads a saved build into the editor, and forgets a deleted one', async () => {
+            stubApi();
+            vi.spyOn(window, 'confirm').mockReturnValue(true);
+            const user = userEvent.setup();
+            const { unmount } = render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Save build' }));
+            await user.click(screen.getByRole('button', { name: 'Champion Fighter 4' }));
+            const yourBuilds = () => screen.getByRole('group', { name: 'Your builds' });
+
+            await user.click(within(yourBuilds()).getByRole('button', { name: 'Thief Rogue 4' }));
+            expect(screen.getByLabelText('Name')).toHaveValue('Thief Rogue 4');
+            expect(attackCards()).toHaveLength(3);
+
+            await user.click(screen.getByRole('button', { name: 'Delete Thief Rogue 4' }));
+            unmount();
+            render(<BuildSimulator />);
+            expect(within(yourBuilds()).getByText('none yet')).toBeInTheDocument();
+        });
+
+        test('keeps unreadable saved data aside, explains, and starts from the defaults', async () => {
+            stubApi();
+            localStorage.setItem('bg3-simulator', '{"version": 1, "build": ');
+
+            render(<BuildSimulator />);
+
+            expect(
+                screen.getByText(/^Part of your saved data couldn't be read/, { selector: '.storage-notice' }),
+            ).toBeInTheDocument();
+            expect(localStorage.getItem('bg3-simulator.unreadable')).toBe('{"version": 1, "build": ');
+            expect(screen.getByLabelText('Name')).toHaveValue('Thief Rogue 4');
+            expect(JSON.parse(localStorage.getItem('bg3-simulator') as string).version).toBe(1);
+        });
+
+        test('says so when the browser refuses to save', () => {
+            stubApi();
+            vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('quota exceeded');
+            });
+
+            render(<BuildSimulator />);
+
+            expect(
+                screen.getByText(/^Couldn't save your builds in this browser: quota exceeded/, {
+                    selector: '.storage-notice',
+                }),
+            ).toBeInTheDocument();
+        });
+    });
 });

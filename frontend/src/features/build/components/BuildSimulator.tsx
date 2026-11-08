@@ -20,17 +20,58 @@ import {
     type Baseline,
     type RunRecord,
 } from '../runs';
+import {
+    loadState,
+    saveState,
+    withSavedBuild,
+    withoutSavedBuild,
+    type SavedBuild,
+    type StoredState,
+} from '../storage';
 import { validateSimulation } from '../validate';
 import { ApiStatus } from './ApiStatus';
 import { CharacterPanel } from './CharacterPanel';
 import { EquipmentPanel } from './EquipmentPanel';
 import { ResultsPanel } from './ResultsPanel';
 import { RunPanel } from './RunPanel';
+import { SavedBuilds } from './SavedBuilds';
 import { TargetPanel } from './TargetPanel';
 import { TurnPanel } from './TurnPanel';
 import type { BuildUpdater } from './types';
 
 type Runs = { latest: RunRecord | null; previous: RunRecord | null };
+
+const DEFAULT_STATE: StoredState = {
+    build: THIEF_ROGUE.build,
+    scenario: DEFAULT_SCENARIO,
+    settings: DEFAULT_RUN_SETTINGS,
+    pinned: null,
+    saved: [],
+};
+
+/** The browser's localStorage, or null where it's blocked (e.g. by privacy settings). */
+function browserStorage(): Storage | null {
+    try {
+        return window.localStorage;
+    } catch {
+        return null;
+    }
+}
+
+type Startup = { storage: Storage | null; state: StoredState; notice: string | null };
+
+/** The page as it was left: the stored state, or the defaults. */
+function startup(): Startup {
+    const storage = browserStorage();
+    if (storage === null) {
+        return {
+            storage,
+            state: DEFAULT_STATE,
+            notice: "This browser doesn't allow saving, so your builds won't be kept.",
+        };
+    }
+    return { storage, ...loadState(storage, DEFAULT_STATE) };
+}
 
 function messageOf(error: unknown, fallback: string): string {
     return error instanceof Error ? error.message : fallback;
@@ -60,11 +101,19 @@ async function loadChart(
 }
 
 export function BuildSimulator() {
-    const [build, setBuild] = useState<Build>(THIEF_ROGUE.build);
-    const [scenario, setScenario] = useState<Scenario>(DEFAULT_SCENARIO);
-    const [settings, setSettings] = useState<RunSettings>(DEFAULT_RUN_SETTINGS);
+    const [initial] = useState(startup);
+    const [build, setBuild] = useState<Build>(initial.state.build);
+    const [scenario, setScenario] = useState<Scenario>(initial.state.scenario);
+    const [settings, setSettings] = useState<RunSettings>(initial.state.settings);
+    const [saved, setSaved] = useState<SavedBuild[]>(initial.state.saved);
+    const [storageNotice, setStorageNotice] = useState<string | null>(initial.notice);
     const [runs, setRuns] = useState<Runs>({ latest: null, previous: null });
-    const [baseline, setBaseline] = useState<Baseline | null>(null);
+    // A restored A has no run yet; it runs with the next run.
+    const [baseline, setBaseline] = useState<Baseline | null>(
+        initial.state.pinned === null
+            ? null
+            : { build: initial.state.pinned, record: null, error: null },
+    );
     const [error, setError] = useState<string | null>(null);
     const [running, setRunning] = useState(false);
 
@@ -79,6 +128,24 @@ export function BuildSimulator() {
             resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
         }
     }, [latestRunId]);
+
+    // Autosave everything the page should keep across reloads.
+    const pinnedBuild = baseline?.build ?? null;
+    useEffect(() => {
+        if (initial.storage === null) {
+            return;
+        }
+        const failure = saveState(initial.storage, {
+            build,
+            scenario,
+            settings,
+            pinned: pinnedBuild,
+            saved,
+        });
+        if (failure !== null) {
+            setStorageNotice(`Couldn't save your builds in this browser: ${failure}`);
+        }
+    }, [initial.storage, build, scenario, settings, pinnedBuild, saved]);
 
     const update: BuildUpdater = useCallback((change) => setBuild(change), []);
     const issues = validateSimulation(build, scenario, settings);
@@ -187,6 +254,15 @@ export function BuildSimulator() {
                     </button>
                 ))}
             </nav>
+            <SavedBuilds
+                build={build}
+                saved={saved}
+                notice={storageNotice}
+                onSave={(name) => setSaved((current) => withSavedBuild(current, name, build, new Date()))}
+                onLoad={setBuild}
+                onDelete={(name) => setSaved((current) => withoutSavedBuild(current, name))}
+                onDismissNotice={() => setStorageNotice(null)}
+            />
 
             <div className="layout">
                 <div className="column">

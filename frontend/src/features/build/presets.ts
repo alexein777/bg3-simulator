@@ -2,7 +2,8 @@
 // (notebooks/rogue_vs_fighter.ipynb).
 import type { Build, Character } from './model';
 
-const BASE_CHARACTER: Character = {
+/** A blank character; also the defaults for fields an older saved build lacks. */
+export const BASE_CHARACTER: Character = {
     name: '',
     level: 4,
     abilities: {

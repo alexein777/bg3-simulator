@@ -121,6 +121,58 @@ h3 {
     margin: 1rem 0;
 }
 
+/* Your builds: one chip per saved build (load), with a delete button. */
+.saved-builds {
+    margin: -0.5rem 0 1rem;
+}
+
+.saved-builds .presets {
+    margin: 0;
+}
+
+.saved-builds > .hint {
+    margin: 0.3rem 0 0;
+}
+
+.saved-chip {
+    display: inline-flex;
+    align-items: stretch;
+}
+
+.saved-chip .chip-button {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.saved-chip.is-current .chip-button,
+.saved-chip.is-current .chip-delete {
+    border-color: var(--gold);
+    color: var(--gold-strong);
+}
+
+.chip-delete {
+    padding: 0 0.5rem;
+    font: inherit;
+    font-size: 0.9rem;
+    line-height: 1;
+    color: var(--muted);
+    background: var(--panel-raised);
+    border: 1px solid var(--line-strong);
+    border-left: 0;
+    border-radius: 0 999px 999px 0;
+    cursor: pointer;
+}
+
+.chip-delete:hover {
+    color: var(--danger);
+}
+
+.storage-notice {
+    margin: 0.4rem 0 0;
+    font-size: 0.85rem;
+    color: var(--danger);
+}
+
 .layout {
     display: grid;
     grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
