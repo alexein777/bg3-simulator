@@ -99,6 +99,11 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
      difference at each AC.
    - **Swap with A** edits A and pins the other build; **Unpin** goes back to
      the previous-run comparison.
+7. **Your builds:** the page keeps your build, target, settings and pinned A
+   across reloads.
+   - **Save build** keeps the current build under its name.
+   - Click a saved build to load it, or **×** to delete it.
+   - Everything stays in this browser (`localStorage`).
 
 The game rules the UI applies are listed in `docs/mechanics.md` ("UI build
 rules").

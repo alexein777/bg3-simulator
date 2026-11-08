@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-11-08: P1, P2 and S7 done, P3 deferred. Read alongside
+Last updated 2026-11-08: P1, P2, S7 and U2 done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -64,6 +64,11 @@ the product owner's approval.
     - Tabs under the chart (DPT, Median, p90, p95, Max, Hit %, Crit %,
       Whiffed %) switch the plotted statistic, with A's curve alongside. DPT
       stays the default and the headline.
+16. **U2 saved builds (2026-11-08, `master`).** Fixes #16.
+    - The build, target, run settings and pinned A survive reloads (versioned
+      `localStorage`; every value validated; unreadable data kept aside with
+      a notice).
+    - Save, load and delete named builds.
 
 ## Uncommitted work (product owner's)
 
@@ -78,7 +83,6 @@ the product owner's approval.
 | 11 | Minor | The API allows 2M iterations: about 16 MB since P2, but minutes of CPU. | `api/schemas/simulation.py` | backlog |
 | 13 | Minor | `numpy`, `pandas`, `scipy`, and `typer` are declared dependencies but `src` never imports them. Removing them needs approval. | `pyproject.toml` | backlog |
 | 15 | Minor | The engine doesn't clamp negative damage: a component's flat bonus can push it below 0. The UI avoids this with a minimum ability score of 8. | `engine/damage.py` | backlog |
-| 16 | Minor | UI state is lost on page reload, and there are no saved builds. | `frontend` | U2 |
 | 17 | Minor | After P2, a 3-attack turn takes about 65–100 µs and about 148 Python calls; the same dice as bare ints take 11 µs. The rest is spread out: result objects, the action budget, and `random.randrange` (about 15%). A Standard chart takes 5–7 s on this laptop. | `engine/` | backlog |
 | 18 | Minor | If a sweep worker process dies (for example out of memory), every later sweep fails with a 500 until the server restarts. The pool isn't replaced. | `api/app.py` | backlog |
 
@@ -97,13 +101,16 @@ Fixed in R0, each with a regression test:
 
 Fixed in S6: #6, for the API. Each AC now has its own `RNG(seed)` (`sweep_ac_seeded`). The notebook's `sweep_ac` keeps its shared stream on purpose.
 
+Fixed in U2: #16, UI state was lost on reload.
+
 Fixed in S3: #4, Halfling Luck rerolled only the first d20. It now matches BG3 patch 6+, checked against the bg3.wiki probability table.
 
 Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` never ran in the editor. Black's `--skip-string-normalization` meant quotes were kept, not flipped. The Black extension was removed, and the Ruff extension is now the formatter: in user settings, and pinned for this repo by `.vscode/settings.json`.
 
 ## Ordered slices
 
-- **U2: Saved builds.** Keep the current build across reloads (localStorage, versioned and validated), and save, load and delete named builds. Fixes #16.
+None. The next slice is to be chosen with the product owner from the backlog,
+or D12.
 
 **Backlog (unordered):**
 

@@ -1,63 +1,93 @@
 # Current slice
 
-**S7: Build comparison (A vs B)**
+**U2: Saved builds** (fixes #16)
 
-**Status:** `verified` (2026-11-08). The commits are `86c7cc5` (comparison)
-and the chart-tabs follow-up. D11 is clarified: tabs under the chart, with DPT
-as the default. D12 (noise flag) is postponed.
+**Status:** `verified` (2026-11-08). The commits follow this file.
 
-## What changed (frontend only)
+**Goal:** the page keeps your work across reloads, and you can save, load and
+delete named builds.
 
-- **`runs.ts`** (new, pure):
-  - `RunRecord`, which now keeps the build and request;
-  - `Baseline` (A);
-  - `pinBaseline`, `baselineNeedsRun` (structural equality of the compiled
-    request), `swapWithBaseline` and `jsonEqual`.
-- **`BuildSimulator`:**
-  - A run is B's `/turns`, then A's `/turns` if its request under the current
-    target and settings changed (D10), then B's chart, then A's chart.
-  - A's errors show in the delta and don't affect B.
-- **`ResultsPanel`:**
-  - **Pin as A**, Swap with A and Unpin (disabled while running);
-  - a delta against A ("−5.71 vs A (Thief Rogue 4: 16.21)"), or "Running
-    A…", or "Couldn't run A…";
-  - the headline and stat cards stay plain displays, and DPT is the default
-    chart.
-- **`acChart.ts` and `AcChart`:**
-  - `ChartPoint` keeps all metrics. `CHART_STAT_LIST` has 8 statistics, and
-    tabs under the chart switch between them (`SegmentedControl`, now with
-    an optional class and option tooltips): DPT, Median, p90, p95, Max,
-    Hit %, Crit %, Whiffed %;
-  - the geometry works on `{ac, value}`;
-  - the comparison series (A or the previous run) appears in the readout
-    ("A 16.21 (−5.71)"), the legend, and the table (A and Change columns);
-  - percentages show one decimal.
+## Behavior
+
+- **Autosave.** The editor's build, the target (AC and ally), the run
+  settings, and the pinned A's build are written to `localStorage` on every
+  change, and restored on load.
+  - Results aren't stored; they're re-runnable.
+  - A restored A has no run yet, so it runs with the next run.
+- **Named builds.** A "Your builds" row sits under the examples:
+  - **Save build** saves the current build under its character name, after a
+    confirm if that replaces a saved one; it's disabled while the name is
+    blank;
+  - a chip loads a build, and is highlighted while the editor matches it;
+  - × deletes, after a confirm.
+- **Untrusted input.** Stored JSON is validated: its version and structure,
+  plus every value the UI could choke on (weapon ids, ranges, enums, unique
+  attack ids).
+  - A field missing from an older save gets its default value, so adding
+    fields later won't lose builds.
+  - Any other change needs a version bump and a migration.
+- **Unreadable data.** Data that can't be read is never lost silently. The raw
+  text is copied to `bg3-simulator.unreadable`, and a notice says what
+  happened. The rest is recovered: valid saved builds are kept, and invalid
+  parts fall back to defaults.
+- **Save errors** (quota exceeded, storage disabled) show a notice. The app
+  keeps working.
+
+## Acceptance criteria
+
+1. A reload restores the build, the target, the settings, the pinned A and
+   the saved builds (component test with a real jsdom `localStorage`).
+2. Save, replace (confirm), load and delete (confirm) work. Save is disabled
+   for a blank name.
+3. Parser unit tests cover:
+   - a round trip;
+   - missing fields getting defaults;
+   - each kind of invalid value rejected;
+   - bad JSON or a wrong version leading to a backup plus a notice;
+   - partial recovery.
+4. A failed write shows a notice.
+5. vitest, tsc and build are green. The screenshots look right at 390 px and
+   1280 px.
+
+## Planned file areas
+
+- `features/build/rules.ts` and `model.ts`: the allowed value lists, moved out
+  of the components (enchantments, extra damage dice and types, crit
+  thresholds, attacks per action, fighting styles).
+- `features/build/storage.ts` (new): the parsers, read and serialize, the
+  saved-builds transitions, and the storage I/O.
+- `components/SavedBuilds.tsx` (new), `BuildSimulator.tsx`,
+  `EquipmentPanel.tsx` and `CharacterPanel.tsx` (they import the shared
+  lists).
+- `src/test/setup.ts`: clear `localStorage` after each test.
 
 ## Acceptance evidence (2026-11-08)
 
-1. **Tests:** vitest 161 tests, 12 files. New:
-   - `runs.test.ts` (13);
-   - `ResultsPanel`: stat tabs (including keeping the tab for the next run),
-    pin, A states, and busy;
-  - `AcChart` tab order, tooltips and `onStatChange`;
-   - `AcChart` comparison and a percent statistic;
-   - four `BuildSimulator` flows:
-     - compare, with A rerun only on a change (fetches counted);
-     - unpin;
-     - swap, with no rerun;
-     - A failure.
-2. **Gates:** `tsc -b` clean; `vite build` OK. No backend change.
-3. **Real UI** (Windows Chrome headless against the dev servers):
-   - Rogue run, Pin as A, Champion Fighter run: "−5.71 vs A (Thief Rogue 4:
-     16.21)", with A dashed on the chart;
-   - the p95 tab gives "24 p95 damage · A 27 (−3.0)";
-   - at 390 px the tabs wrap to two lines, with 0 overflowing elements.
+1. **Tests:** vitest 201 tests, 14 files.
+   - `storage.test.ts` (29):
+     - round trip, and defaults for missing fields;
+     - 16 kinds of invalid value rejected;
+     - bad JSON, the wrong version, partial recovery, and skipped saved
+       builds;
+     - backup and notice; a failing storage; the saved-builds transitions.
+   - `SavedBuilds.test.tsx` (6).
+   - Four `BuildSimulator` reload tests: full restore, load and delete,
+     unreadable data, and a refused save.
+2. **Gates:** `tsc -b` clean; `vite build` OK.
+3. **Real browser** (Windows Chrome headless, one throwaway profile):
+   - session 1 saved two builds and set AC 17;
+   - session 2 only loaded the page, and showed the Fighter build, AC 17,
+     both saved builds with the current one marked, and "Saved";
+   - at 390 px, 0 overflowing elements.
 
-## Open points
+## Open points (minor)
 
-- D12: explain "noise" (Monte Carlo sampling error) before building a flag.
-- A's chart error isn't shown separately: the dashed line is simply missing.
+- Two open tabs both autosave, so the last change wins.
+- A restored A has no result until the next run, which reruns it.
+- The character name input now holds at most 60 characters, the same limit
+  as the stored data.
 
 ## Immediate next action
 
-U2: saved builds (localStorage).
+Choose the next slice with the product owner: the backlog, or D12 (explain
+Monte Carlo noise first).
