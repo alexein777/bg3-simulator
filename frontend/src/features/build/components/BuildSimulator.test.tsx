@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 
@@ -235,6 +235,24 @@ describe('BuildSimulator', () => {
         await user.click(screen.getByRole('button', { name: 'Increase Wisdom' }));
         expect(within(character).getByLabelText('Wisdom')).toHaveValue(13);
         expect(within(attackCard(1)).getByText('1d4 + 5 piercing')).toBeInTheDocument();
+    });
+
+    test('the target AC goes from 1 to 36, by stepper or slider', async () => {
+        const fetchMock = stubApi({ ok: true, body: response(3.5) });
+        const user = userEvent.setup();
+        render(<BuildSimulator />);
+
+        fireEvent.change(screen.getByLabelText('Armour Class slider'), { target: { value: '35' } });
+        expect(screen.getByLabelText('Armour Class')).toHaveValue(35);
+        await user.click(screen.getByRole('button', { name: 'Increase Armour Class' }));
+        expect(screen.getByLabelText('Armour Class slider')).toHaveValue('36');
+        expect(screen.getByRole('button', { name: 'Increase Armour Class' })).toBeDisabled();
+
+        await user.click(runButton());
+        await waitFor(() => {
+            expect(sentRequests(fetchMock)).toHaveLength(1);
+        });
+        expect(sentRequests(fetchMock)[0].target_ac).toBe(36);
     });
 
     test('blocks a run with an invalid seed', async () => {

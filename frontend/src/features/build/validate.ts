@@ -8,8 +8,10 @@ import {
     ABILITY_NAMES,
     MAX_ABILITY_SCORE,
     MAX_LEVEL,
+    MAX_TARGET_AC,
     MIN_ABILITY_SCORE,
     MIN_LEVEL,
+    MIN_TARGET_AC,
 } from './rules';
 import { weaponById } from './weapons';
 
@@ -92,8 +94,8 @@ function turnIssues(build: Build): BuildIssue[] {
 
 function runIssues(scenario: Scenario, settings: RunSettings): BuildIssue[] {
     const issues: BuildIssue[] = [];
-    if (!inRange(scenario.targetAc, 1, 40)) {
-        issues.push({ message: 'Target AC must be from 1 to 40.' });
+    if (!inRange(scenario.targetAc, MIN_TARGET_AC, MAX_TARGET_AC)) {
+        issues.push({ message: `Target AC must be from ${MIN_TARGET_AC} to ${MAX_TARGET_AC}.` });
     }
     try {
         parseSeed(settings.seed);

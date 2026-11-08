@@ -110,16 +110,19 @@ describe('turn', () => {
 });
 
 describe('run settings', () => {
-    test('rejects an AC outside 1-40 and a non-integer seed', () => {
+    test('rejects a non-integer seed and an AC outside 1-36', () => {
         const found = issues(
             ROGUE,
             { ...DEFAULT_SCENARIO, targetAc: 0 },
             { iterations: 10, seed: '4.2' },
         );
         expect(messages(found)).toEqual([
-            'Target AC must be from 1 to 40.',
+            'Target AC must be from 1 to 36.',
             'Seed must be a whole number, or blank for a random run.',
         ]);
+        const tooHigh = issues(ROGUE, { ...DEFAULT_SCENARIO, targetAc: 37 });
+        expect(messages(tooHigh)).toEqual(['Target AC must be from 1 to 36.']);
+        expect(issues(ROGUE, { ...DEFAULT_SCENARIO, targetAc: 36 })).toEqual([]);
     });
 
     test('accepts a blank seed', () => {

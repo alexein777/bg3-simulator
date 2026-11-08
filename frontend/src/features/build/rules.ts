@@ -8,6 +8,9 @@ export const MAX_LEVEL = 12;
 export const MIN_ABILITY_SCORE = 8;
 export const MAX_ABILITY_SCORE = 30;
 export const MAX_SNEAK_ATTACK_DICE = 6;
+// Project rule (product owner, 2026-11-08): targets go up to AC 36.
+export const MIN_TARGET_AC = 1;
+export const MAX_TARGET_AC = 36;
 
 export const ABILITIES = [
     'strength',

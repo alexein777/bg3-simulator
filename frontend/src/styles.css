@@ -412,8 +412,7 @@ button:disabled {
     border-radius: 999px;
 }
 
-.chip-button:hover,
-.chip-button.selected {
+.chip-button:hover {
     border-color: var(--gold);
     color: var(--gold-strong);
 }
@@ -674,10 +673,23 @@ button:disabled {
 
 /* --- Target, run and results ------------------------------------------------- */
 
-.quick-picks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
+.slider input {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--gold);
+}
+
+.slider-scale {
+    position: relative;
+    height: 1.1rem;
+    margin: 0.15rem 0.5rem 0;
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+.slider-scale span {
+    position: absolute;
+    transform: translateX(-50%);
 }
 
 .run-form {
