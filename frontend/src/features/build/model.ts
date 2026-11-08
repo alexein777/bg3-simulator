@@ -2,6 +2,7 @@
 // Every change goes through a pure transition below. compile.ts turns a build
 // into an API request, and validate.ts reports what blocks a run.
 import type { DamageType, RollMode } from '../../api/types';
+import type { Ability } from './rules';
 import { weaponById } from './weapons';
 
 export type FightingStyle =
@@ -20,11 +21,13 @@ export type Feats = {
     dualWielder: boolean;
 };
 
+/** Weapon attacks use only STR and DEX; the other scores are kept for later features. */
+export type AbilityScores = Record<Ability, number>;
+
 export type Character = {
     name: string;
     level: number;
-    strength: number;
-    dexterity: number;
+    abilities: AbilityScores;
     halflingLuck: boolean;
     /** Number of d6; 0 means no Sneak Attack. */
     sneakAttackDice: number;
@@ -139,6 +142,10 @@ export function canAddAttack(build: Build, hand: Hand): boolean {
 
 export function updateCharacter(build: Build, changes: Partial<Character>): Build {
     return { ...build, character: { ...build.character, ...changes } };
+}
+
+export function updateAbilities(build: Build, changes: Partial<AbilityScores>): Build {
+    return updateCharacter(build, { abilities: { ...build.character.abilities, ...changes } });
 }
 
 export function updateFeats(build: Build, changes: Partial<Feats>): Build {

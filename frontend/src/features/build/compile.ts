@@ -12,16 +12,11 @@ import type {
     TurnStepRequest,
 } from '../../api/types';
 import type { Build, Character, PlannedAttack, RunSettings, Scenario, WeaponSlot } from './model';
-import { turnResources, weaponSlotFor } from './model';
-import { abilityModifier, formatModifier, proficiencyBonus } from './rules';
+import { offHandWeapon, turnResources, weaponSlotFor } from './model';
+import { ABILITY_NAMES, abilityModifier, formatModifier, proficiencyBonus } from './rules';
 import { isRanged, weaponById, type Weapon } from './weapons';
 
 export type AttackAbility = 'strength' | 'dexterity';
-
-export const ABILITY_LABELS: Record<AttackAbility, string> = {
-    strength: 'Strength',
-    dexterity: 'Dexterity',
-};
 
 const PROFICIENCY: SourceRefRequest = { kind: 'proficiency', name: 'Proficiency' };
 const ENCHANTMENT: SourceRefRequest = { kind: 'weapon', name: 'Weapon enchantment' };
@@ -38,10 +33,29 @@ export function attackAbility(character: Character, weapon: Weapon): AttackAbili
     if (isRanged(weapon)) {
         return 'dexterity';
     }
-    if (weapon.finesse && character.dexterity >= character.strength) {
+    const { strength, dexterity } = character.abilities;
+    if (weapon.finesse && dexterity >= strength) {
         return 'dexterity';
     }
     return 'strength';
+}
+
+/**
+ * Which ability the equipped weapons attack with, e.g. "Your attacks use
+ * Dexterity." or "Rapier attacks use Strength; Shortbow attacks use Dexterity."
+ */
+export function attackAbilityNote(build: Build): string {
+    const uses = [build.mainHand, offHandWeapon(build)]
+        .filter((slot): slot is WeaponSlot => slot !== null)
+        .map((slot) => weaponById(slot.weaponId))
+        .map((weapon) => ({
+            weapon: weapon.name,
+            ability: ABILITY_NAMES[attackAbility(build.character, weapon)],
+        }));
+    if (uses.every((use) => use.ability === uses[0].ability)) {
+        return `Your attacks use ${uses[0].ability}.`;
+    }
+    return `${uses.map((use) => `${use.weapon} attacks use ${use.ability}`).join('; ')}.`;
 }
 
 /** Everything about one planned attack that the rules depend on. */
@@ -73,7 +87,7 @@ export function attackContext(build: Build, attack: PlannedAttack): AttackContex
                 attack.hand === 'main' &&
                 build.offHand.kind === 'empty'),
         ability,
-        abilityModifier: abilityModifier(build.character[ability]),
+        abilityModifier: abilityModifier(build.character.abilities[ability]),
     };
 }
 
@@ -125,7 +139,7 @@ export function compileAttack(
     const { slot, weapon, ranged, twoHandedGrip, ability } = context;
     const melee = !ranged;
     const style = character.fightingStyle;
-    const abilitySource: SourceRefRequest = { kind: 'attribute', name: ABILITY_LABELS[ability] };
+    const abilitySource: SourceRefRequest = { kind: 'attribute', name: ABILITY_NAMES[ability] };
 
     const allInSource =
         character.feats.greatWeaponMaster && melee && twoHandedGrip

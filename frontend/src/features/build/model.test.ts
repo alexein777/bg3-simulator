@@ -12,6 +12,7 @@ import {
     setOffHand,
     setRollMode,
     turnResources,
+    updateAbilities,
     updateCharacter,
     updateFeats,
     updateMainHand,
@@ -174,11 +175,20 @@ describe('equipment transitions', () => {
     });
 });
 
-test('updateCharacter and updateFeats merge changes immutably', () => {
-    const changed = updateFeats(updateCharacter(ROGUE, { level: 5 }), { sharpshooter: true });
+test('updateCharacter, updateAbilities and updateFeats merge changes immutably', () => {
+    const changed = updateFeats(
+        updateAbilities(updateCharacter(ROGUE, { level: 5 }), { wisdom: 16, dexterity: 20 }),
+        { sharpshooter: true },
+    );
 
     expect(changed.character.level).toBe(5);
+    expect(changed.character.abilities).toEqual({
+        ...ROGUE.character.abilities,
+        wisdom: 16,
+        dexterity: 20,
+    });
     expect(changed.character.feats).toEqual({ ...ROGUE.character.feats, sharpshooter: true });
     expect(ROGUE.character.level).toBe(4);
+    expect(ROGUE.character.abilities.dexterity).toBe(18);
     expect(ROGUE.character.feats.sharpshooter).toBe(false);
 });

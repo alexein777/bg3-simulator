@@ -2,9 +2,12 @@ import { NumberStepper } from '../../../components/ui/NumberStepper';
 import { Panel } from '../../../components/ui/Panel';
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField';
 import { ToggleField } from '../../../components/ui/ToggleField';
-import type { Character, Feats, FightingStyle } from '../model';
-import { updateCharacter, updateFeats } from '../model';
+import { attackAbilityNote } from '../compile';
+import type { Build, Character, Feats, FightingStyle } from '../model';
+import { updateAbilities, updateCharacter, updateFeats } from '../model';
 import {
+    ABILITIES,
+    ABILITY_NAMES,
     MAX_ABILITY_SCORE,
     MAX_LEVEL,
     MAX_SNEAK_ATTACK_DICE,
@@ -69,29 +72,28 @@ const FEAT_TOGGLES: { feat: keyof Feats; label: string; description: string }[] 
 ];
 
 type CharacterPanelProps = {
-    character: Character;
+    build: Build;
     update: BuildUpdater;
 };
 
-export function CharacterPanel({ character, update }: CharacterPanelProps) {
-    const set = (changes: Partial<Character>) => update((build) => updateCharacter(build, changes));
-    const setFeats = (changes: Partial<Feats>) => update((build) => updateFeats(build, changes));
-    const abilityBadge = (score: number) => formatModifier(abilityModifier(score));
+export function CharacterPanel({ build, update }: CharacterPanelProps) {
+    const { character } = build;
+    const set = (changes: Partial<Character>) => update((b) => updateCharacter(b, changes));
+    const setFeats = (changes: Partial<Feats>) => update((b) => updateFeats(b, changes));
 
     return (
-        <Panel title="Character" subtitle="Level, abilities and class features">
-            <div className="field">
-                <label htmlFor="character-name">Name</label>
-                <input
-                    id="character-name"
-                    type="text"
-                    value={character.name}
-                    placeholder="My build"
-                    onChange={(event) => set({ name: event.target.value })}
-                />
-            </div>
-
-            <div className="grid-3">
+        <Panel title="Character" subtitle="Level, ability scores and class features">
+            <div className="grid-2">
+                <div className="field">
+                    <label htmlFor="character-name">Name</label>
+                    <input
+                        id="character-name"
+                        type="text"
+                        value={character.name}
+                        placeholder="My build"
+                        onChange={(event) => set({ name: event.target.value })}
+                    />
+                </div>
                 <NumberStepper
                     id="level"
                     label="Level"
@@ -101,25 +103,27 @@ export function CharacterPanel({ character, update }: CharacterPanelProps) {
                     onChange={(level) => set({ level })}
                     badge={`Prof. ${formatModifier(proficiencyBonus(character.level))}`}
                 />
-                <NumberStepper
-                    id="strength"
-                    label="Strength"
-                    value={character.strength}
-                    min={MIN_ABILITY_SCORE}
-                    max={MAX_ABILITY_SCORE}
-                    onChange={(strength) => set({ strength })}
-                    badge={abilityBadge(character.strength)}
-                />
-                <NumberStepper
-                    id="dexterity"
-                    label="Dexterity"
-                    value={character.dexterity}
-                    min={MIN_ABILITY_SCORE}
-                    max={MAX_ABILITY_SCORE}
-                    onChange={(dexterity) => set({ dexterity })}
-                    badge={abilityBadge(character.dexterity)}
-                />
             </div>
+
+            <h3 className="section-title">Ability scores</h3>
+            <div className="grid-3">
+                {ABILITIES.map((ability) => (
+                    <NumberStepper
+                        key={ability}
+                        id={ability}
+                        label={ABILITY_NAMES[ability]}
+                        value={character.abilities[ability]}
+                        min={MIN_ABILITY_SCORE}
+                        max={MAX_ABILITY_SCORE}
+                        onChange={(score) => update((b) => updateAbilities(b, { [ability]: score }))}
+                        badge={formatModifier(abilityModifier(character.abilities[ability]))}
+                    />
+                ))}
+            </div>
+            <p className="hint">
+                {attackAbilityNote(build)} Weapon attacks only use Strength or Dexterity; the
+                other scores are kept for later features.
+            </p>
 
             <h3 className="section-title">Class features</h3>
             <div className="grid-2">

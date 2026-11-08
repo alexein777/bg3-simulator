@@ -9,6 +9,26 @@ export const MIN_ABILITY_SCORE = 8;
 export const MAX_ABILITY_SCORE = 30;
 export const MAX_SNEAK_ATTACK_DICE = 6;
 
+export const ABILITIES = [
+    'strength',
+    'dexterity',
+    'constitution',
+    'intelligence',
+    'wisdom',
+    'charisma',
+] as const;
+
+export type Ability = (typeof ABILITIES)[number];
+
+export const ABILITY_NAMES: Record<Ability, string> = {
+    strength: 'Strength',
+    dexterity: 'Dexterity',
+    constitution: 'Constitution',
+    intelligence: 'Intelligence',
+    wisdom: 'Wisdom',
+    charisma: 'Charisma',
+};
+
 export function abilityModifier(score: number): number {
     return Math.floor((score - 10) / 2);
 }

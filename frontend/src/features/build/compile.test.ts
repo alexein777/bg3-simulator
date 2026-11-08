@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import type { DamageComponentRequest, TurnStepRequest } from '../../api/types';
 import {
     attackAbility,
+    attackAbilityNote,
     buildRequest,
     compileAttack,
     compileBuild,
@@ -17,6 +18,7 @@ import {
     equipMainHand,
     setOffHand,
     setRollMode,
+    updateAbilities,
     updateCharacter,
     updateFeats,
     updateMainHand,
@@ -45,13 +47,14 @@ function soldier(
     hand: Hand = 'main',
 ): Build {
     const build = setOffHand(
-        updateCharacter(FIGHTER, {
-            strength: 16,
-            dexterity: 14,
-            critThreshold: 20,
-            fightingStyle: 'none',
-            feats: { ...FIGHTER.character.feats, savageAttacker: false },
-        }),
+        updateAbilities(
+            updateCharacter(FIGHTER, {
+                critThreshold: 20,
+                fightingStyle: 'none',
+                feats: { ...FIGHTER.character.feats, savageAttacker: false },
+            }),
+            { strength: 16, dexterity: 14 },
+        ),
         offHand,
     );
     return {
@@ -92,8 +95,8 @@ describe('the Thief Rogue example', () => {
 
 describe('attack ability', () => {
     test('finesse uses the higher of STR and DEX, ranged uses DEX, others STR', () => {
-        const strong = { ...FIGHTER.character, strength: 18, dexterity: 12 };
-        const nimble = { ...FIGHTER.character, strength: 8, dexterity: 16 };
+        const strong = updateAbilities(FIGHTER, { strength: 18, dexterity: 12 }).character;
+        const nimble = updateAbilities(FIGHTER, { strength: 8, dexterity: 16 }).character;
 
         expect(attackAbility(strong, weaponById('rapier'))).toBe('strength');
         expect(attackAbility(nimble, weaponById('rapier'))).toBe('dexterity');
@@ -111,7 +114,7 @@ describe('attack ability', () => {
     });
 
     test('a negative modifier lowers hit and damage without its own damage component', () => {
-        const weak = updateCharacter(soldier('mace'), { strength: 8 });
+        const weak = updateAbilities(soldier('mace'), { strength: 8 });
         const s = step(weak);
         expect(bonusTotal(s)).toBe(1);
         expect(s.attack.damage.components).toHaveLength(1);
@@ -119,8 +122,30 @@ describe('attack ability', () => {
         expect(summarizeStep(s).damage).toBe('1d6 − 1 bludgeoning');
     });
 
+    test('Constitution, Intelligence, Wisdom and Charisma leave weapon attacks unchanged', () => {
+        const scholar = updateAbilities(ROGUE, {
+            constitution: 30,
+            intelligence: 30,
+            wisdom: 8,
+            charisma: 30,
+        });
+        expect(buildRequest(scholar, DEFAULT_SCENARIO, DEFAULT_RUN_SETTINGS)).toEqual(fixture);
+    });
+
+    test('the attack note names the ability each equipped weapon uses', () => {
+        expect(attackAbilityNote(ROGUE)).toBe('Your attacks use Dexterity.');
+        expect(attackAbilityNote(FIGHTER)).toBe('Your attacks use Strength.');
+        const mixed = setOffHand(soldier('mace'), {
+            kind: 'weapon',
+            weapon: { weaponId: 'hand_crossbow', enchantment: 0, extraDamage: [] },
+        });
+        expect(attackAbilityNote(mixed)).toBe(
+            'Mace attacks use Strength; Hand Crossbow attacks use Dexterity.',
+        );
+    });
+
     test('a zero modifier adds no component', () => {
-        const average = updateCharacter(soldier('mace'), { strength: 10 });
+        const average = updateAbilities(soldier('mace'), { strength: 10 });
         expect(step(average).attack.attack_bonus.components).toHaveLength(1);
     });
 });
@@ -153,6 +178,24 @@ describe('enchantment, grip and the off hand', () => {
                 dice_modifiers: [],
             },
         ]);
+    });
+
+    test('off-hand attack rolls add the ability modifier and full proficiency', () => {
+        const s = step(soldier('shortsword', DAGGER_OFF_HAND, 'off'));
+        expect(s.attack.attack_bonus.components).toEqual([
+            { source: { kind: 'attribute', name: 'Strength' }, flat: 3, pool_label: null },
+            { source: { kind: 'proficiency', name: 'Proficiency' }, flat: 2, pool_label: null },
+        ]);
+    });
+
+    test('off-hand damage ignores a negative modifier too; the attack roll keeps it', () => {
+        const clumsy = updateAbilities(soldier('shortsword', DAGGER_OFF_HAND, 'off'), {
+            strength: 8,
+            dexterity: 8,
+        });
+        const s = step(clumsy);
+        expect(bonusTotal(s)).toBe(1);
+        expect(summarizeStep(s).damage).toBe('1d4 piercing');
     });
 
     test('Two-Weapon Fighting adds the modifier to off-hand damage', () => {

@@ -5,6 +5,7 @@ import {
     DEFAULT_SCENARIO,
     addAttack,
     setOffHand,
+    updateAbilities,
     updateCharacter,
     updateFeats,
     updateMainHand,
@@ -32,11 +33,29 @@ test('every example build is valid', () => {
 
 describe('character', () => {
     test('rejects out-of-range level and ability scores', () => {
-        const build = updateCharacter(ROGUE, { level: 13, strength: 7, dexterity: 31 });
+        const build = updateAbilities(updateCharacter(ROGUE, { level: 13 }), {
+            strength: 7,
+            dexterity: 31,
+        });
         expect(messages(issues(build))).toEqual([
             'Level must be from 1 to 12.',
             'Strength must be from 8 to 30.',
             'Dexterity must be from 8 to 30.',
+        ]);
+    });
+
+    test('checks all six ability scores, in character-sheet order', () => {
+        const build = updateAbilities(ROGUE, {
+            constitution: 7,
+            intelligence: 31,
+            wisdom: 7.5,
+            charisma: 0,
+        });
+        expect(messages(issues(build))).toEqual([
+            'Constitution must be from 8 to 30.',
+            'Intelligence must be from 8 to 30.',
+            'Wisdom must be from 8 to 30.',
+            'Charisma must be from 8 to 30.',
         ]);
     });
 });

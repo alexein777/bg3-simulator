@@ -92,7 +92,7 @@ export function BuildSimulator() {
 
             <div className="layout">
                 <div className="column">
-                    <CharacterPanel character={build.character} update={update} />
+                    <CharacterPanel build={build} update={update} />
                     <EquipmentPanel build={build} update={update} />
                     <TurnPanel build={build} scenario={scenario} issues={issues} update={update} />
                 </div>

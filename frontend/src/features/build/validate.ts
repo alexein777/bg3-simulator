@@ -3,7 +3,14 @@
 import type { Build, RunSettings, Scenario } from './model';
 import { offHandWeapon, turnResources } from './model';
 import { parseSeed } from './compile';
-import { MAX_ABILITY_SCORE, MAX_LEVEL, MIN_ABILITY_SCORE, MIN_LEVEL } from './rules';
+import {
+    ABILITIES,
+    ABILITY_NAMES,
+    MAX_ABILITY_SCORE,
+    MAX_LEVEL,
+    MIN_ABILITY_SCORE,
+    MIN_LEVEL,
+} from './rules';
 import { weaponById } from './weapons';
 
 export type BuildIssue = {
@@ -16,18 +23,15 @@ function inRange(value: number, min: number, max: number): boolean {
 }
 
 function characterIssues(build: Build): BuildIssue[] {
-    const { level, strength, dexterity } = build.character;
+    const { level, abilities } = build.character;
     const issues: BuildIssue[] = [];
     if (!inRange(level, MIN_LEVEL, MAX_LEVEL)) {
         issues.push({ message: `Level must be from ${MIN_LEVEL} to ${MAX_LEVEL}.` });
     }
-    for (const [label, score] of [
-        ['Strength', strength],
-        ['Dexterity', dexterity],
-    ] as const) {
-        if (!inRange(score, MIN_ABILITY_SCORE, MAX_ABILITY_SCORE)) {
+    for (const ability of ABILITIES) {
+        if (!inRange(abilities[ability], MIN_ABILITY_SCORE, MAX_ABILITY_SCORE)) {
             issues.push({
-                message: `${label} must be from ${MIN_ABILITY_SCORE} to ${MAX_ABILITY_SCORE}.`,
+                message: `${ABILITY_NAMES[ability]} must be from ${MIN_ABILITY_SCORE} to ${MAX_ABILITY_SCORE}.`,
             });
         }
     }

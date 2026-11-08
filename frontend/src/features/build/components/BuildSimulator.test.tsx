@@ -214,6 +214,29 @@ describe('BuildSimulator', () => {
         expect(within(attackCard(1)).getByText('1d4 + 4 piercing')).toBeInTheDocument();
     });
 
+    test('edits all six ability scores; only the attack ability changes the attacks', async () => {
+        stubApi();
+        const user = userEvent.setup();
+        render(<BuildSimulator />);
+
+        const character = screen.getByRole('region', { name: 'Character' });
+        for (const [ability, score] of [
+            ['Strength', '8'],
+            ['Dexterity', '18'],
+            ['Constitution', '14'],
+            ['Intelligence', '10'],
+            ['Wisdom', '12'],
+            ['Charisma', '10'],
+        ]) {
+            expect(within(character).getByLabelText(ability)).toHaveValue(Number(score));
+        }
+        expect(within(character).getByText(/Your attacks use Dexterity\./)).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Increase Wisdom' }));
+        expect(within(character).getByLabelText('Wisdom')).toHaveValue(13);
+        expect(within(attackCard(1)).getByText('1d4 + 5 piercing')).toBeInTheDocument();
+    });
+
     test('blocks a run with an invalid seed', async () => {
         const fetchMock = stubApi();
         const user = userEvent.setup();
