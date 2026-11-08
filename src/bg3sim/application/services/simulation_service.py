@@ -16,10 +16,9 @@ from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 from bg3sim.domain.validation import validate_turn_plan
 from bg3sim.engine.exceptions import EngineError
 from bg3sim.engine.rng import RNG
-from bg3sim.engine.simulation import simulate_turns
-from bg3sim.reporting.aggregate import mean_damage_by_source
+from bg3sim.engine.simulation import iter_turns
 from bg3sim.reporting.exceptions import ReportingError
-from bg3sim.reporting.metrics import TurnSimulationMetrics
+from bg3sim.reporting.metrics import TurnStats
 from bg3sim.scenarios.exceptions import ScenarioError
 from bg3sim.scenarios.sweep import sweep_ac_seeded
 
@@ -49,15 +48,18 @@ class SimulationService:
         _validate_plan_fits_budget(request.plan, request.budget_spec)
 
         try:
-            sim_result = simulate_turns(
-                rng=RNG(seed=request.seed),
-                plan=request.plan,
-                target_ac=request.target_ac,
-                n_turns=request.n_turns,
-                budget_spec=request.budget_spec,
+            # Folded turn by turn: the run's results are never all in memory.
+            stats = TurnStats.of(
+                iter_turns(
+                    rng=RNG(seed=request.seed),
+                    plan=request.plan,
+                    target_ac=request.target_ac,
+                    n_turns=request.n_turns,
+                    budget_spec=request.budget_spec,
+                )
             )
-            metrics = TurnSimulationMetrics.from_result(sim_result)
-            damage_by_source = mean_damage_by_source(sim_result)
+            metrics = stats.metrics()
+            damage_by_source = stats.mean_damage_by_source()
         except _EXECUTION_ERRORS as exc:
             raise UseCaseExecutionError(f'Failed to simulate turns: {exc}') from exc
 

@@ -2,12 +2,14 @@ from dataclasses import asdict
 
 import pytest
 
+from bg3sim.domain.sources import SourceKind
 from bg3sim.domain.turns import TurnResult
 from bg3sim.domain.types import HitOutcome
 from bg3sim.engine.simulation import TurnsSimResult
+from bg3sim.reporting.aggregate import mean_damage_by_source
 from bg3sim.reporting.exceptions import ReportingValidationError
-from bg3sim.reporting.metrics import TurnSimulationMetrics
-from tests.support import attack_result
+from bg3sim.reporting.metrics import TurnSimulationMetrics, TurnStats
+from tests.support import attack_result, source
 
 HIT_6 = attack_result(6, outcome=HitOutcome.HIT)
 MISS_NAT3 = attack_result(outcome=HitOutcome.MISS, natural_roll=3)
@@ -84,3 +86,47 @@ def test_summary_is_an_aligned_table() -> None:
     assert lines[5].endswith(' 3')  # max damage is an integer
     assert lines[7].startswith('Hit rate')
     assert lines[7].endswith('50.00%')
+
+
+def test_turn_stats_added_one_at_a_time_match_the_whole_run() -> None:
+    turns = [
+        TurnResult(attacks=[HIT_6, MISS_NAT3]),
+        TurnResult(attacks=[CRIT_10, MISS_NAT1]),
+        TurnResult(),
+    ]
+    stats = TurnStats()
+    for turn in turns:
+        stats.add(turn)
+
+    assert stats.metrics() == _metrics(*turns)
+    assert stats.mean_damage_by_source() == mean_damage_by_source(
+        TurnsSimResult(turns=turns)
+    )
+
+
+def test_turn_stats_merge_equal_sources_in_first_seen_order() -> None:
+    # Equal sources can be different objects, e.g. one per weapon in a plan.
+    sword, smite = source('Sword', SourceKind.WEAPON), source('Smite')
+    sword_again = source('Sword', SourceKind.WEAPON)
+    assert sword == sword_again and sword is not sword_again
+    stats = TurnStats.of(
+        [
+            TurnResult(attacks=[attack_result(3, damage_source=smite)]),
+            TurnResult(
+                attacks=[
+                    attack_result(4, damage_source=sword),
+                    attack_result(6, damage_source=sword_again),
+                ]
+            ),
+        ]
+    )
+
+    by_source = stats.mean_damage_by_source()
+
+    assert by_source == {smite: 1.5, sword: 5.0}
+    assert list(by_source) == [smite, sword]
+
+
+def test_turn_stats_without_attacks_have_no_metrics() -> None:
+    with pytest.raises(ReportingValidationError, match='at least one attack'):
+        TurnStats().metrics()

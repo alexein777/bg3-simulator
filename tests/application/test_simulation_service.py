@@ -85,7 +85,7 @@ def test_simulate_turns_rejects_plan_exceeding_budget_as_validation_error() -> N
 def test_simulate_turns_wraps_execution_failures(mocker: MockerFixture) -> None:
     failure = EngineInvariantError('impossible state')
     mocker.patch(
-        'bg3sim.application.services.simulation_service.simulate_turns',
+        'bg3sim.application.services.simulation_service.iter_turns',
         side_effect=failure,
     )
 

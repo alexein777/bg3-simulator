@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 from bg3sim.engine.rng import RNG
-from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
-from bg3sim.reporting.metrics import TurnSimulationMetrics
+from bg3sim.engine.simulation import TurnsSimResult, iter_turns, simulate_turns
+from bg3sim.reporting.metrics import TurnSimulationMetrics, TurnStats
 from bg3sim.scenarios.exceptions import ScenarioLookupError, ScenarioValidationError
 
 
@@ -112,14 +112,14 @@ class _AcJob:
 
 
 def _simulate_ac(job: _AcJob) -> AcMetricsRow:
-    result = simulate_turns(
+    turns = iter_turns(
         RNG(seed=job.seed),
         plan=job.plan,
         target_ac=job.ac,
         n_turns=job.n_turns,
         budget_spec=job.budget_spec,
     )
-    return AcMetricsRow(ac=job.ac, metrics=TurnSimulationMetrics.from_result(result))
+    return AcMetricsRow(ac=job.ac, metrics=TurnStats.of(turns).metrics())
 
 
 def _validated_ac_values(ac_range: Iterable[int], n_turns: int) -> list[int]:
