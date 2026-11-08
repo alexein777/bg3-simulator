@@ -42,7 +42,7 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 | Flat-only damage (no dice) can crit but gets no extra damage | `engine/damage.py:43` skips dice when `pool is None`; the flat bonus is added once on HIT and CRIT | BG3-confirmed ([Critical hit]) | Matches. Fixed in R0 (it used to crash), with a regression test |
 | Dice modifiers apply to each pool roll, including crit dice | `roll_pool`, `engine/rolls.py:31`, called for each crit roll. Modifiers require a pool (`domain/damages.py:34`) | BG3-inferred. The GWF wiki's halberd example implies the reroll applies to crit dice | Matches the inference |
 | Great Weapon Fighting: a die showing 1 or 2 is rerolled once and the new result is kept | `RerollOnceIfIn({1,2})`, `engine/dice_modifiers.py:11` | BG3-confirmed ([GWF]). Applies to two-handed melee and to versatile weapons with an empty off-hand. In BG3 it also rerolls smite/superiority/coating dice, unlike 5e | Matches. The user attaches it to the right components |
-| Savage Attacker: each damage die is rolled twice and the higher kept, on every melee weapon attack. GWF applies first. Since patch 7 it also applies to Sneak Attack dice | `RollEachDieTwiceKeepHigher`, `engine/dice_modifiers.py:48`. Order follows the modifier sequence | BG3-confirmed ([Savage Attacker]). The wiki gives no once-per-turn limit | Matches if the user orders modifiers GWF then Savage. The notebook's description string says "once per turn", but its behavior (every attack) matches BG3 |
+| Savage Attacker: each damage die is rolled twice and the higher kept, on every melee weapon attack. GWF applies first. Since patch 7 it also applies to Sneak Attack dice | `RollEachDieTwiceKeepHigher`, `engine/dice_modifiers.py:48`. Order follows the modifier sequence. The API's `dice_modifiers` always applies GWF first, whatever order a request uses (`api/mappers.py`) | BG3-confirmed ([Savage Attacker]). The wiki gives no once-per-turn limit | Matches. In the notebook, the user orders the modifiers GWF then Savage. The notebook's description string says "once per turn", but its behavior (every attack) matches BG3 |
 | Resistance / vulnerability / immunity | Not modeled. No target model exists beyond AC | n/a | Not modeled |
 
 ## Action economy and turn structure
@@ -50,16 +50,16 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 | Mechanic | Engine behavior | Class | Status |
 |---|---|---|---|
 | One action and one bonus action per turn by default. The budget is configurable (for example Thief Fast Hands = 2 bonus actions, Action Surge = 2 actions) | `TurnBudgetSpec`, `domain/turns.py:120` | BG3-confirmed for the defaults. Extra resources are user-supplied | Matches |
-| Off-hand attack costs a bonus action and adds no ability modifier to damage unless the Two-Weapon Fighting style is taken | User data (the notebook sets off-hand `flat_bonus` without DEX) | BG3-confirmed ([Two-Weapon Fighting]) | User supplies values |
+| Off-hand attack costs a bonus action and adds no ability modifier to damage unless the Two-Weapon Fighting style is taken | User data in the notebook (off-hand `flat_bonus` without DEX). The UI applies it automatically (see "UI build rules") | BG3-confirmed ([Two-Weapon Fighting]) | Matches in the UI |
 | Attacks can't be free | `domain/turns.py:77` | Project rule | Enforced |
 | Conditional steps (for example "if a hit landed") are optional, don't count toward required budget, and are skipped if unaffordable | `domain/validation.py:19`, `engine/turn.py:38-40` | Project rule | Enforced, but not exposed via the API |
-| Extra Attack (two attacks per Attack action) | Not expressible directly. Approximate it with `actions=2` and two action-cost steps (numerically equivalent until combined with Action Surge) | BG3-confirmed mechanic | Gap (backlog) |
+| Extra Attack (two attacks per Attack action; three with Improved Extra Attack at Fighter 11). Action Surge's action gets it too; bonus-action attacks don't ([Extra Attack]) | No engine concept. The UI compiles it as extra actions: the budget has `actions × attacks per action` actions, and each main-hand attack costs one | BG3-confirmed | Exact for UI plans, where every action is an attack. Hand-built plans use the same trick |
 
 ## Riders and once-per-turn effects
 
 | Mechanic | BG3 facts | Engine | Status |
 |---|---|---|---|
-| Sneak Attack (melee) | Needs a finesse weapon (or ranged for the ranged variant). Triggers with advantage on the target, or with an ally within 1.5 m when you don't have disadvantage. Blocked by disadvantage. 1d6 at rogue level 1 and 2d6 at level 3, scaling to 6d6 at level 11. **Once per round**, refreshing after the rogue's turn ends. Usable as the action, or as a post-hit reaction after any finesse attack lands (no reaction resource cost). Has a crit variant ([Sneak Attack]) | `AttackProfile.once_per_turn_damage` (`domain/attacks.py:65`). It's added to the first attack that hits each turn among the attacks listing it (`engine/turn.py:65`). Its dice double on a crit, and it's attributed to its own source. Eligibility is decided by which attacks list it; the engine doesn't check finesse, advantage, adjacency, or disadvantage | **Supported in the engine (S4); API/UI pending (S5).** Project rule D6: the rider is used greedily on the first eligible hit, never held for a later crit, and only on the rogue's own turn. Savage Attacker on Sneak Attack dice (patch 7) works by adding it to the rider's `applied_modifiers`. Checked against the analytic first-hit expectation: 7.76 vs 7.78 per turn |
+| Sneak Attack (melee) | Needs a finesse weapon (or ranged for the ranged variant). Triggers with advantage on the target, or with an ally within 1.5 m when you don't have disadvantage. Blocked by disadvantage. 1d6 at rogue level 1 and 2d6 at level 3, scaling to 6d6 at level 11. **Once per round**, refreshing after the rogue's turn ends. Usable as the action, or as a post-hit reaction after any finesse attack lands (no reaction resource cost). Has a crit variant ([Sneak Attack]) | `AttackProfile.once_per_turn_damage` (`domain/attacks.py:65`). It's added to the first attack that hits each turn among the attacks listing it (`engine/turn.py:65`). Its dice double on a crit, and it's attributed to its own source. Eligibility is decided by which attacks list it; the engine doesn't check finesse, advantage, adjacency, or disadvantage | **Supported in the engine (S4), the API and the UI (2026-11-08).** The UI decides eligibility from the BG3 conditions (see "UI build rules"). Project rule D6: the rider is used greedily on the first eligible hit, never held for a later crit, and only on the rogue's own turn. Savage Attacker on Sneak Attack dice (patch 7) works by adding it to the rider's `applied_modifiers`. Checked against the analytic first-hit expectation: 7.76 vs 7.78 per turn |
 
 [Attack roll]: https://bg3.wiki/wiki/Attack_roll
 [Critical hit]: https://bg3.wiki/wiki/Critical_hit
@@ -68,4 +68,44 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 [GWF]: https://bg3.wiki/wiki/Great_Weapon_Fighting
 [Savage Attacker]: https://bg3.wiki/wiki/Savage_Attacker
 [Two-Weapon Fighting]: https://bg3.wiki/wiki/Two-Weapon_Fighting
+## UI build rules (`frontend/src/features/build/compile.ts`)
+
+The UI compiles a character into a turn plan. Sources were accessed
+2026-11-08 (BG3 patch 8 era).
+
+| Rule | UI behavior | Class |
+|---|---|---|
+| Ability modifier = floor((score − 10) / 2). Scores range 8–30 | `rules.ts` | Tabletop formula; BG3 shows the same modifiers. The minimum of 8 is a project rule: it keeps weapon damage ≥ 0 because the engine doesn't clamp negative damage |
+| Proficiency bonus by **total** character level: +2 (1–4), +3 (5–8), +4 (9–12) | `proficiencyBonus` | BG3-confirmed ([Proficiency bonus]); +4 at 10–12 is implied |
+| Proficient with every weapon | No toggle | Project rule (shown in the UI) |
+| Weapon stats: dice, damage type, finesse, light, two-handed, versatile die | `weapons.ts` catalog (31 base weapons) | BG3-confirmed ([Weapons]) |
+| Attack ability: ranged uses DEX, finesse the higher of STR and DEX, others STR. Damage uses the same modifier | `attackAbility` | BG3-confirmed ([Attack roll], [Weapons]) |
+| Enchantment +N adds to attack and damage rolls | `Weapon enchantment` components | BG3-confirmed ([Enchantment]) |
+| Versatile weapons use their two-handed die when the off hand is empty (no weapon, no shield) | `twoHandedGrip` | BG3-confirmed for GWF ("when off-hand is empty", [GWF]). The general rule is inferred |
+| Off-hand attack: costs a bonus action, and adds no ability modifier unless the Two-Weapon Fighting style is taken | `compileAttack` | BG3-confirmed ([Dual wielding], [Fighting Style]). Negative modifiers are **unknown** in BG3; the UI drops them too |
+| Dual-wielding needs Light weapons in both hands, unless the Dual Wielder feat is taken. Two-handed weapons can't be dual-wielded | `validate.ts` | BG3-confirmed ([Dual wielding]) |
+| The 5e rule that the off-hand attack must follow an Attack action | Not enforced | Unknown in BG3 |
+| Archery: +2 to hit with ranged weapons | | BG3-confirmed ([Fighting Style]) |
+| Duelling: +2 damage with a melee weapon that isn't Two-Handed, with no weapon in the other hand (a shield is fine), main-hand attacks only | | BG3-confirmed ([Duelling]). Since patch 8, versatile weapons qualify. Whether they also keep the two-handed die is **unknown**; the UI allows both |
+| Great Weapon Fighting: rerolls 1s and 2s once, on every damage die of attacks with a Two-Handed melee weapon or a versatile weapon held in both hands. It also covers extra damage dice | `great_weapon_fighting` modifier | BG3-confirmed ([GWF]). For Sneak Attack dice it's unknown, but moot: no finesse weapon is Two-Handed or Versatile |
+| Savage Attacker: every damage die of **melee** weapon attacks, including extra damage and Sneak Attack dice, after GWF | `savage_attacker` modifier | BG3-confirmed for weapon and Sneak Attack dice ([Savage Attacker], patch 7). The wiki implies extra weapon damage is covered |
+| Great Weapon Master "All In": −5 to hit, +10 damage with a Two-Handed weapon, or a versatile one in both hands. Sharpshooter "All In": the same with ranged weapons. Both are on whenever the feat is ticked | Flat components | BG3-confirmed ([Great Weapon Master], [Sharpshooter]). Always using All In is a project rule |
+| Bless: +1d4 to attack rolls | `Bless` dice component | BG3-confirmed ([Bless]) |
+| Fast Hands: an extra bonus action. Action Surge: an extra action | Budget | BG3-confirmed ([Fast Hands]) |
+| Crit range: 20, 19–20 (Improved Critical Hit, Champion 3) or 18–20 (two effects stacking) | `crit_min` | BG3-confirmed ([Improved Critical Hit]: −1 per effect, stacks) |
+| Sneak Attack: Nd6 by rogue level (1d6 at 1–2, up to 6d6 at 11–12). Needs a finesse or ranged weapon, no disadvantage, and either advantage or an ally next to the target. The damage type is the **main-hand** weapon's, even on off-hand attacks | `sneakAttackStatus`; the rider is attached to every eligible attack and spent on the first hit (D6) | BG3-confirmed ([Sneak Attack], [Rogue]). "Ally next to the target" is a scenario toggle, on by default |
+
 [Sneak Attack]: https://bg3.wiki/wiki/Sneak_Attack_(Melee)
+[Proficiency bonus]: https://bg3.wiki/wiki/Proficiency_bonus
+[Weapons]: https://bg3.wiki/wiki/Weapons
+[Enchantment]: https://bg3.wiki/wiki/Enchantment
+[Dual wielding]: https://bg3.wiki/wiki/Dual_wielding
+[Fighting Style]: https://bg3.wiki/wiki/Fighting_Style
+[Duelling]: https://bg3.wiki/wiki/Dueling
+[Great Weapon Master]: https://bg3.wiki/wiki/Great_Weapon_Master
+[Sharpshooter]: https://bg3.wiki/wiki/Sharpshooter
+[Bless]: https://bg3.wiki/wiki/Bless
+[Fast Hands]: https://bg3.wiki/wiki/Fast_Hands
+[Improved Critical Hit]: https://bg3.wiki/wiki/Improved_Critical_Hit
+[Extra Attack]: https://bg3.wiki/wiki/Extra_Attack
+[Rogue]: https://bg3.wiki/wiki/Rogue

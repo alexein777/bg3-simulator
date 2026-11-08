@@ -42,8 +42,8 @@ implementation.
 | `reporting/` | Statistics over a run, plus matplotlib helpers for notebooks | `TurnSimulationMetrics.from_result()` (frozen, computed eagerly in one pass), `percentile`, `ecdf`, `running_mean`, per-source and per-type aggregates, `PlotFigure` with `plot_*` primitives |
 | `scenarios/` | Reusable setups and parameter sweeps | `sweep_ac` → `list[SweepRow]`, `presets.default_turn_plan()` |
 | `application/` | Use cases. Validates requests up front, builds the seeded RNG, wraps execution failures | `SimulationService.simulate_turns` and `.sweep_ac`, request and result DTOs |
-| `api/` | Transport. Pydantic schemas (using the domain enums), schema-to-domain mappers, table-driven exception-to-HTTP mapping | `create_app`, `mappers.py`, `exceptions.ERROR_RESPONSES`, `GET /health`, `POST /api/v1/simulations/turns`, `POST /api/v1/simulations/sweep/ac` (sweep uses the default plan) |
-| `frontend/` | Vite + React 18 + TypeScript, on one page | `features/simulations/plan.ts` (pure: defaults, validation, normalization), editor components (`TurnStepEditor`, `AttackBonusComponentRow`, `DamageComponentRow`, `SourceRefFields`, `BudgetEditor`, `PlanSummary`), `TurnSimulationForm` (state and submit), `types.ts` (mirrors the API schemas by hand) |
+| `api/` | Transport. Pydantic schemas (using the domain enums), schema-to-domain mappers, table-driven exception-to-HTTP mapping | `create_app`, `mappers.py` (incl. named `dice_modifiers` → BG3-ordered modifiers), `exceptions.ERROR_RESPONSES`, `GET /health`, `POST /api/v1/simulations/turns` (accepts `once_per_turn_damage`; returns `damage_by_source`), `POST /api/v1/simulations/sweep/ac` (sweep uses the default plan) |
+| `frontend/` | Vite + React 18 + TypeScript, on one page. A **build editor**: the user describes a BG3 character, and the frontend compiles it into a turn plan | `api/` (`client.ts`, `types.ts` mirroring the API schemas by hand); `features/build/` pure TS model: `rules.ts`, `weapons.ts` (catalog), `model.ts` (types and pure transitions), `compile.ts` (build → request, plus the summary line), `validate.ts` (blocking issues), `presets.ts`; `features/build/components/` panels (`CharacterPanel`, `EquipmentPanel`, `TurnPanel` + `AttackCard`, `TargetPanel`, `RunPanel`, `ResultsPanel`, `ApiStatus`) under `BuildSimulator` (state and run); `components/ui/` primitives (`NumberStepper`, `SegmentedControl`, `SelectField`, `ToggleField`, `Panel`) |
 
 ### Value-object conventions
 
@@ -127,7 +127,7 @@ become `UseCaseExecutionError`.
 Backend (venv at `./env`, Python 3.12.3). Every check below passes clean:
 
 ```bash
-./env/bin/pytest                                          # 232 tests
+./env/bin/pytest                                          # 275 tests
 ./env/bin/pytest --cov=bg3sim --cov-report=term-missing   # 100% branch coverage; gate is 95%
 ./env/bin/ruff check .                                    # lint (notebooks/ excluded)
 ./env/bin/ruff format --check .                           # format (single quotes)
@@ -141,7 +141,7 @@ build info goes to `node_modules/.tmp`:
 ```bash
 cd frontend
 npm run typecheck   # tsc -b over tsconfig.app.json (src) and tsconfig.node.json (vite config)
-npm run test        # vitest: 16 tests
+npm run test        # vitest: 93 tests
 npm run build       # typecheck + vite build to dist/ (gitignored)
 ```
 
@@ -160,8 +160,17 @@ npm run build       # typecheck + vite build to dist/ (gitignored)
     frontend sends.
 - Statistical checks use fixed seeds and assert ordering or bounds, never exact
   frequencies.
-- Frontend: pure logic in `plan.ts` gets unit tests. Components are tested
-  through Testing Library with `fetch` stubbed.
+- Frontend:
+  - every build rule in `compile.ts` and `validate.ts` has a unit test, and
+    so do the model's transitions;
+  - components are tested through Testing Library with `fetch` stubbed. The
+    main test drives the whole `BuildSimulator`.
+- **Frontend-backend contract:** `frontend/src/features/build/fixtures/thief-rogue-4.request.json`
+  is the compiled Thief Rogue example, written out by hand.
+  - `compile.test.ts` checks that compile produces exactly this request.
+  - `tests/api/test_frontend_contract.py` posts it to the real API and pins
+    the seeded totals. Without Sneak Attack, it rolls exactly like the old
+    hand-built quickstart.
 
 ## Performance (measured 2026-11-07, default single-attack plan)
 

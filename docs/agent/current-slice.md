@@ -1,49 +1,55 @@
 # Current slice
 
-**S4: Once-per-turn damage rider (Sneak Attack) in the engine**
+**U1: Build-based simulator UI (absorbed S5)**
 
-**Status:** `verified` and committed on `master` (`feat: Add once-per-turn
-damage riders such as Sneak Attack`).
+**Status:** `verified`. Built on branch `feature/ux-redesign` (4 commits) and
+merged into `master`.
 
-## What it does
+## What changed
 
-`AttackProfile.once_per_turn_damage` holds riders such as 2d6 Sneak Attack.
+- **API** (`71d671f`):
+  - `attack.once_per_turn_damage` (Sneak Attack riders);
+  - `damage component.dice_modifiers` (`great_weapon_fighting`,
+    `savage_attacker`, always applied in BG3 order);
+  - the turn response has `damage_by_source`, the mean damage per turn for
+    each source.
+- **Build model** (`75b8ea6`, `frontend/src/features/build/`):
+  - BG3 rules, a 31-weapon catalog, the build state with pure transitions,
+    compile, validate, and presets (Thief Rogue 4, Champion Fighter 4);
+  - a hand-written request fixture shared with a backend contract test.
+- **UI** (`f198a33`):
+  - panels for Character, Equipment, Your turn (pips, attack cards), Target,
+    Simulation and Results (headline, change, stat tiles, breakdown);
+  - a dark theme with reusable primitives in `src/components/ui/`;
+  - the old component form is deleted.
+- **Docs:** "UI build rules" in `docs/mechanics.md` (each rule with its
+  evidence class), plus updates to architecture, README, and the roadmap
+  (D7 for review).
 
-- Each turn, a rider is added to the **first attack that hits** among the
-  attacks listing it.
-- On a crit, its dice double.
-- It's attributed to its own source.
-- It resets the next turn.
+## Acceptance evidence (2026-11-08)
 
-Riders are identified by their source, so the main-hand and off-hand attacks
-share one use per turn. Project rule D6: the rider is used greedily, never
-held back for a crit, and only on the attacker's own turn.
+1. **Contract.** The compiled Thief Rogue fixture, without Sneak Attack, gives
+   total 90,682, identical to the old hand-built quickstart (mean 9.07). With
+   Sneak Attack it gives 16.21 (analytic estimate 16.17). Checked by
+   `tests/api/test_frontend_contract.py` and `compile.test.ts`.
+2. **Gates:**
+   - pytest: 275 tests, 100% branch coverage;
+   - ruff, format and mypy (89 files) clean;
+   - vitest: 93 tests; `tsc -b` clean;
+   - `vite build` OK.
+   - Commit `75b8ea6` was checked on its own in a clean worktree: tsc and 91
+     tests passed.
+3. **Real UI** (the running dev servers, headless Chrome screenshots):
+   - Run without the ally gives 9.07, and with the ally 16.21, shown as
+     "+7.14 vs previous run". The breakdown rows add up to the mean.
+   - At 390 px width nothing overflows. The steppers were fixed after the
+     first phone screenshot.
 
-## Acceptance evidence (2026-11-07)
+## Open points
 
-1. **Scripted-dice tests** (`tests/engine/test_turn.py`) cover:
-   - first hit only;
-   - main hand misses and the off hand hits;
-   - an attack that doesn't list the rider doesn't spend it;
-   - crit doubling;
-   - reset on the next turn.
-
-   Domain, damage, and attack tests cover tuple storage, duplicate sources,
-   rider roll order, spent riders, and misses.
-2. **Analytic check** (`tests/scenarios/test_once_per_turn_damage.py`). Three
-   daggers with advantage vs AC 16 over 40k seeded turns give 7.76 Sneak Attack
-   damage per turn, against an expected 7.78. Wiring Sneak Attack to the main
-   hand only, as the notebook does, gives 6.56.
-3. **Plans without riders are unaffected.** The golden snapshot is identical to
-   S3, and the existing seeded pins are unchanged. A new pin covers a Sneak
-   Attack plan.
-4. **Gates:**
-   - 264 tests, 100% coverage
-   - ruff and format clean
-   - mypy clean (88 files)
+- D7 project choices need product-owner review (see the roadmap).
+- U1 adds no persistence: a page reload resets the build (#16, slice U2).
 
 ## Immediate next action
 
-S5: expose riders in the API and UI. Decide the UI shape during planning: a
-per-attack "once per turn" damage list, or a plan-level Sneak Attack with
-per-step checkboxes.
+S6: damage vs AC for the current build (sweep for custom plans, plus a chart).

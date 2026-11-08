@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-11-07, after the R0 clean-baseline refactor. Read alongside
+Last updated 2026-11-08, after the U1 UX redesign. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -34,6 +34,10 @@ the product owner's approval.
 
    R0 and S3 were fast-forward merged into `master` on 2026-11-07.
 10. **S4 once-per-turn damage riders (2026-11-07, `master`).** `AttackProfile.once_per_turn_damage` (for example Sneak Attack) applies to the first eligible hit each turn.
+11. **U1 build-based UI redesign (2026-11-08, branch `feature/ux-redesign`, merged).** This also completed S5. Users describe a BG3 character (level, scores, features, feats, weapons) and its turn, and a pure TS build model compiles that into the plan.
+    - The API accepts Sneak Attack riders and named damage-dice modifiers (GWF, Savage Attacker), and returns per-source damage.
+    - Results show a headline DPR, the change since the previous run, and a breakdown.
+    - A shared JSON fixture pins the frontend–backend contract.
 
 ## Uncommitted work (product owner's)
 
@@ -48,6 +52,8 @@ the product owner's approval.
 | 6 | Minor | An AC sweep uses one RNG stream, so a per-AC result depends on which other ACs are in the request. | `scenarios/sweep.py` | S6 |
 | 11 | Minor | The API allows 2M iterations, about 30 s and more than 1 GB. | `api/schemas/simulation.py` | backlog |
 | 13 | Minor | `numpy`, `pandas`, `scipy`, and `typer` are declared dependencies but `src` never imports them. Removing them needs approval. | `pyproject.toml` | backlog |
+| 15 | Minor | The engine doesn't clamp negative damage: a component's flat bonus can push it below 0. The UI avoids this with a minimum ability score of 8. | `engine/damage.py` | backlog |
+| 16 | Minor | UI state is lost on page reload, and there are no saved builds. | `frontend` | U2 |
 
 Fixed in R0, each with a regression test:
 
@@ -68,13 +74,15 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
-- **S5: Riders in the API and UI.** Expose `once_per_turn_damage` through the schemas and mappers. In the UI, add a per-attack "once per turn" damage list, or a plan-level Sneak Attack with per-step eligibility checkboxes; decide during the slice's planning.
-- **S6: AC sweep for custom plans in the API and UI.** `/sweep/ac` accepts `plan`/`budget_spec` (reusing `api/mappers.py`), and the UI shows a per-AC table or chart. Fix #6. *Decision D4.*
-- **S7: Build comparison in the UI.** Two plans against the same AC set (the notebook's core workflow).
+- **S6: Damage vs AC.** `/sweep/ac` accepts `plan`/`budget_spec` (reusing `api/mappers.py`), and the Results panel gets a damage-vs-AC chart for the current build. Fix #6. *Decision D4.*
+- **S7: Build comparison in the UI.** Pin the current build as "A", edit a "B", and compare them against the same ACs (the notebook's core workflow).
+- **U2: Saved builds.** Keep the current build across reloads (localStorage, versioned and validated), and save, load and delete named builds. Fixes #16.
 
 **Backlog (unordered):**
 
-- Extra Attack as multiple attacks per action (approximated today with `actions=2`)
+- spell attacks such as Fire Bolt and Eldritch Blast (needs a spellcasting ability in the build model)
+- thrown weapons, and separate melee and ranged weapon sets
+- Extra Attack as an engine concept (the UI compiles it to extra actions, which is exact for attack-only plans)
 - target resistance, vulnerability, and immunity
 - advantage/disadvantage sources that cancel out
 - crit-immune targets
@@ -96,6 +104,15 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 - **D3:** Replace the deliberate "first die only" Halfling Luck rule (`bb36495`) with the BG3 patch 6+ behavior? **Approved and done 2026-11-07** (S3).
 - **D4 (at S6):** Give each AC its own RNG, derived from the request seed? This changes existing seeded sweep numbers. Proposed: yes.
 - **D6:** Sneak Attack policy: greedy, applied to the first eligible hit on the rogue's own turn, with no "hold for crit". **Approved and implemented 2026-11-07** (S4).
+- **D7 (U1, for review):** project choices in the UI build rules (`docs/mechanics.md`):
+  - proficient with every weapon;
+  - GWM and Sharpshooter "All In" always on when ticked;
+  - "an ally is next to the target" on by default;
+  - ability scores from 8;
+  - an off-hand attack drops a negative modifier too;
+  - Duelling allowed together with a versatile weapon's two-handed die.
+
+  Each is isolated in `compile.ts` and covered by a test.
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
 
 **Working agreement (D2, decided 2026-11-07):**

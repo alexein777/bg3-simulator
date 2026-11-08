@@ -1,6 +1,6 @@
 # BG3 Simulator
 
-BG3 Simulator is a Python-first combat simulation engine with a lightweight FastAPI wrapper and a minimal React UI for interactive local testing.
+BG3 Simulator is a Python-first combat simulation engine with a lightweight FastAPI wrapper and a React UI: describe a BG3 character and its turn, and see its damage per turn.
 
 ## Project layout
 
@@ -64,6 +64,25 @@ npm run dev
 ```
 
 Open the URL printed by Vite (usually `http://localhost:5173`).
+
+### 4. Use it
+
+1. Pick an example at the top (**Thief Rogue 4** or **Champion Fighter 4**),
+   or edit the current build.
+2. **Character:** level (sets proficiency), Strength and Dexterity, class
+   features (Sneak Attack dice, Extra Attack, crit range, fighting style) and
+   feats.
+3. **Equipment:** weapons for the main hand and off hand, their enchantment,
+   and any extra damage on hit.
+4. **Your turn:** add main-hand attacks (Action) and off-hand attacks (Bonus
+   action), or press **Fill turn**. Set advantage on each attack. Each card
+   shows what the engine will roll, e.g. `+7 to hit · 1d4 + 5 piercing`.
+5. **Target:** set the AC, then press **Run simulation**. Results show the
+   average damage per turn, the change since the previous run, and where the
+   damage comes from.
+
+The game rules the UI applies are listed in `docs/mechanics.md` ("UI build
+rules").
 
 ## CORS configuration
 
