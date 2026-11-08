@@ -88,10 +88,22 @@ export function nearestPoint<P extends { ac: number }>(points: P[], ac: number):
 
 // --- Statistics ----------------------------------------------------------------
 
-export type ChartStatId = 'mean' | 'median' | 'p90' | 'max' | 'whiffed' | 'hit' | 'crit';
+export type ChartStatId =
+    | 'mean'
+    | 'median'
+    | 'p90'
+    | 'p95'
+    | 'max'
+    | 'hit'
+    | 'crit'
+    | 'whiffed';
 
 export type ChartStat = {
     id: ChartStatId;
+    /** The tab under the chart: "DPT", "p95". */
+    tab: string;
+    /** What the statistic means, as the tab's tooltip. */
+    description: string;
     /** "Damage vs AC": the chart's title and accessible name. */
     title: string;
     /** After the value in the readout: "16.21 damage per turn". */
@@ -102,26 +114,80 @@ export type ChartStat = {
     value: (metrics: TurnMetrics) => number;
 };
 
+type StatText = Omit<ChartStat, 'id' | 'unit' | 'value'>;
+
 function stat(
     id: ChartStatId,
-    name: string,
-    readout: string,
     unit: ChartStat['unit'],
     value: (metrics: TurnMetrics) => number,
+    text: StatText,
 ): ChartStat {
-    return { id, title: `${name} vs AC`, readout, column: name, unit, value };
+    return { id, unit, value, ...text };
 }
 
-/** What the chart can plot: the headline's average, and each stat card. */
-export const CHART_STATS: Record<ChartStatId, ChartStat> = {
-    mean: stat('mean', 'Damage', 'damage per turn', 'damage', (m) => m.mean_damage),
-    median: stat('median', 'Typical turn', 'on a typical turn', 'damage', (m) => m.median_damage),
-    p90: stat('p90', 'Good turn', 'on a good turn (1 in 10)', 'damage', (m) => m.p90_damage),
-    max: stat('max', 'Best turn', 'on the best turn', 'damage', (m) => m.max_damage),
-    whiffed: stat('whiffed', 'Whiffed turns', 'whiffed turns', 'percent', (m) => m.zero_damage_rate),
-    hit: stat('hit', 'Hit chance', 'hit chance', 'percent', (m) => m.hit_rate),
-    crit: stat('crit', 'Crit chance', 'crit chance', 'percent', (m) => m.crit_rate),
-};
+/** What the chart can plot, in the order of its tabs. */
+export const CHART_STAT_LIST: readonly ChartStat[] = [
+    stat('mean', 'damage', (m) => m.mean_damage, {
+        tab: 'DPT',
+        description: 'Average damage per turn',
+        title: 'Damage vs AC',
+        readout: 'damage per turn',
+        column: 'DPT',
+    }),
+    stat('median', 'damage', (m) => m.median_damage, {
+        tab: 'Median',
+        description: 'Half of all turns deal at least this',
+        title: 'Median damage vs AC',
+        readout: 'median damage',
+        column: 'Median',
+    }),
+    stat('p90', 'damage', (m) => m.p90_damage, {
+        tab: 'p90',
+        description: '1 turn in 10 deals at least this',
+        title: 'p90 damage vs AC',
+        readout: 'p90 damage',
+        column: 'p90',
+    }),
+    stat('p95', 'damage', (m) => m.p95_damage, {
+        tab: 'p95',
+        description: '1 turn in 20 deals at least this',
+        title: 'p95 damage vs AC',
+        readout: 'p95 damage',
+        column: 'p95',
+    }),
+    stat('max', 'damage', (m) => m.max_damage, {
+        tab: 'Max',
+        description: 'The highest single turn',
+        title: 'Max damage vs AC',
+        readout: 'max damage',
+        column: 'Max',
+    }),
+    stat('hit', 'percent', (m) => m.hit_rate, {
+        tab: 'Hit %',
+        description: 'Chance that an attack hits',
+        title: 'Hit chance vs AC',
+        readout: 'hit chance',
+        column: 'Hit chance',
+    }),
+    stat('crit', 'percent', (m) => m.crit_rate, {
+        tab: 'Crit %',
+        description: 'Chance that an attack crits',
+        title: 'Crit chance vs AC',
+        readout: 'crit chance',
+        column: 'Crit chance',
+    }),
+    stat('whiffed', 'percent', (m) => m.zero_damage_rate, {
+        tab: 'Whiffed %',
+        description: 'Turns that deal no damage',
+        title: 'Whiffed turns vs AC',
+        readout: 'whiffed turns',
+        column: 'Whiffed turns',
+    }),
+];
+
+export const CHART_STATS = Object.fromEntries(
+    CHART_STAT_LIST.map((chartStat) => [chartStat.id, chartStat]),
+) as Record<ChartStatId, ChartStat>;
 
 /** A statistic's value as shown: 16.21 (average), 15 or 25.4 (other damage), 60.3%. */
 export function formatStat(stat: ChartStat, value: number): string {

@@ -113,25 +113,30 @@ test('charts damage vs AC under the stats, with the previous run when it has a c
     expect(container.querySelector('.chart-line-previous')).not.toBeNull();
 });
 
-test('tapping a stat charts it, and the headline brings back damage', async () => {
+test('the tabs under the chart switch the plotted statistic, and it stays for the next run', async () => {
     const user = userEvent.setup();
-    panel({ latest: record(9.5, { chart: chartOf(9.5, 0.65) }) });
-    const headlineButton = screen.getByRole('button', { name: /average damage per turn/ });
-    const hitCard = screen.getByRole('button', { name: /Hit chance/ });
-    expect(headlineButton).toHaveAttribute('aria-pressed', 'true');
+    const { rerender, all } = panel({ latest: record(9.5, { chart: chartOf(9.5, 0.65) }) });
 
-    await user.click(hitCard);
+    await user.click(screen.getByRole('radio', { name: 'Hit %' }));
 
-    expect(hitCard).toHaveAttribute('aria-pressed', 'true');
-    expect(headlineButton).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('heading', { name: 'Hit chance vs AC' })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: 'Hit chance vs AC' })).toHaveAttribute(
         'aria-valuetext',
         'AC 15: 65.0% hit chance',
     );
 
-    await user.click(headlineButton);
-    expect(screen.getByRole('slider', { name: 'Damage vs AC' })).toBeInTheDocument();
+    rerender(<ResultsPanel {...all} latest={record(8, { id: 2, chart: chartOf(8, 0.5) })} />);
+    expect(screen.getByRole('radio', { name: 'Hit %' })).toBeChecked();
+    expect(screen.getByRole('slider', { name: 'Hit chance vs AC' })).toHaveAttribute(
+        'aria-valuetext',
+        'AC 15: 50.0% hit chance',
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'p95' }));
+    expect(screen.getByRole('slider', { name: 'p95 damage vs AC' })).toHaveAttribute(
+        'aria-valuetext',
+        'AC 15: 16 p95 damage',
+    );
 });
 
 test('offers to pin the latest run as A', async () => {

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import type { AcSweepRow, TurnMetrics, TurnSimulationRequest } from '../../api/types';
 import {
     areaPath,
+    CHART_STAT_LIST,
     CHART_STATS,
     chartAcs,
     chartGeometry,
@@ -158,24 +159,33 @@ test('linePath and areaPath trace the points, closing the area at zero damage', 
 });
 
 describe('chart statistics', () => {
-    const m = { ...metrics(16.214, 0.6031), median_damage: 15, p90_damage: 25.4, max_damage: 44 };
+    const m = {
+        ...metrics(16.214, 0.6031),
+        median_damage: 15,
+        p90_damage: 25.4,
+        p95_damage: 28,
+        max_damage: 44,
+    };
 
-    test('each statistic reads its metric and formats it', () => {
-        const shown = Object.values(CHART_STATS).map((stat) => [
+    test('each statistic, in tab order, reads its metric and formats it', () => {
+        const shown = CHART_STAT_LIST.map((stat) => [
+            stat.tab,
             stat.title,
             formatStat(stat, stat.value(m)),
             stat.readout,
         ]);
 
         expect(shown).toEqual([
-            ['Damage vs AC', '16.21', 'damage per turn'],
-            ['Typical turn vs AC', '15', 'on a typical turn'],
-            ['Good turn vs AC', '25.4', 'on a good turn (1 in 10)'],
-            ['Best turn vs AC', '44', 'on the best turn'],
-            ['Whiffed turns vs AC', '10.0%', 'whiffed turns'],
-            ['Hit chance vs AC', '60.3%', 'hit chance'],
-            ['Crit chance vs AC', '5.0%', 'crit chance'],
+            ['DPT', 'Damage vs AC', '16.21', 'damage per turn'],
+            ['Median', 'Median damage vs AC', '15', 'median damage'],
+            ['p90', 'p90 damage vs AC', '25.4', 'p90 damage'],
+            ['p95', 'p95 damage vs AC', '28', 'p95 damage'],
+            ['Max', 'Max damage vs AC', '44', 'max damage'],
+            ['Hit %', 'Hit chance vs AC', '60.3%', 'hit chance'],
+            ['Crit %', 'Crit chance vs AC', '5.0%', 'crit chance'],
+            ['Whiffed %', 'Whiffed turns vs AC', '10.0%', 'whiffed turns'],
         ]);
+        expect(CHART_STATS.p95).toBe(CHART_STAT_LIST[3]);
     });
 
     test.each([

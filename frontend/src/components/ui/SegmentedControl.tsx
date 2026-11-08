@@ -1,6 +1,8 @@
 export type SegmentOption<T extends string> = {
     value: T;
     label: string;
+    /** A tooltip explaining the option. */
+    title?: string;
 };
 
 type SegmentedControlProps<T extends string> = {
@@ -12,6 +14,8 @@ type SegmentedControlProps<T extends string> = {
     onChange: (value: T) => void;
     /** Hide the legend visually (it stays available to screen readers). */
     hideLabel?: boolean;
+    /** Extra class for a styling variant. */
+    className?: string;
 };
 
 /** A row of mutually exclusive choices, built on native radio buttons. */
@@ -22,15 +26,17 @@ export function SegmentedControl<T extends string>({
     options,
     onChange,
     hideLabel = false,
+    className,
 }: SegmentedControlProps<T>) {
     return (
-        <fieldset className="segmented">
+        <fieldset className={className ? `segmented ${className}` : 'segmented'}>
             <legend className={hideLabel ? 'visually-hidden' : undefined}>{label}</legend>
             <div className="segmented-options">
                 {options.map((option) => (
                     <label
                         key={option.value}
                         className={option.value === value ? 'segment selected' : 'segment'}
+                        title={option.title}
                     >
                         <input
                             type="radio"

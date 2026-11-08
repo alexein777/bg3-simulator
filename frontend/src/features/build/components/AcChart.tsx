@@ -8,8 +8,10 @@ import {
     type RefObject,
 } from 'react';
 
+import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import {
     areaPath,
+    CHART_STAT_LIST,
     chartGeometry,
     formatChange,
     formatStat,
@@ -21,6 +23,7 @@ import {
     type AcChartData,
     type ChartPoint,
     type ChartStat,
+    type ChartStatId,
 } from '../acChart';
 
 const FALLBACK_WIDTH = 320;
@@ -65,15 +68,23 @@ export type ComparisonSeries = {
     points: ChartPoint[];
 };
 
+const STAT_TABS = CHART_STAT_LIST.map((chartStat) => ({
+    value: chartStat.id,
+    label: chartStat.tab,
+    title: chartStat.description,
+}));
+
 type AcChartProps = {
     chart: AcChartData;
     targetAc: number;
     stat: ChartStat;
+    /** The tabs under the chart pick the statistic. */
+    onStatChange: (id: ChartStatId) => void;
     comparison: ComparisonSeries | null;
 };
 
 /** One statistic of a run against every charted AC. */
-export function AcChart({ chart, targetAc, stat, comparison }: AcChartProps) {
+export function AcChart({ chart, targetAc, stat, onStatChange, comparison }: AcChartProps) {
     if (chart.status === 'loading') {
         return <p className="chart-placeholder">Charting damage against other ACs…</p>;
     }
@@ -90,6 +101,7 @@ export function AcChart({ chart, targetAc, stat, comparison }: AcChartProps) {
             turnsPerAc={chart.turnsPerAc}
             targetAc={targetAc}
             stat={stat}
+            onStatChange={onStatChange}
             comparison={comparison}
         />
     );
@@ -100,10 +112,11 @@ type ReadyChartProps = {
     turnsPerAc: number;
     targetAc: number;
     stat: ChartStat;
+    onStatChange: (id: ChartStatId) => void;
     comparison: ComparisonSeries | null;
 };
 
-function ReadyChart({ points, turnsPerAc, targetAc, stat, comparison }: ReadyChartProps) {
+function ReadyChart({ points, turnsPerAc, targetAc, stat, onStatChange, comparison }: ReadyChartProps) {
     const [frameRef, width] = useWidth<HTMLDivElement>();
     const [selectedAc, setSelectedAc] = useState(targetAc);
     const gradientId = `ac-chart-fill-${useId().replace(/:/g, '')}`;
@@ -247,6 +260,16 @@ function ReadyChart({ points, turnsPerAc, targetAc, stat, comparison }: ReadyCha
                     ) : null}
                 </svg>
             </div>
+
+            <SegmentedControl
+                name="chart-statistic"
+                label="Statistic to chart"
+                hideLabel
+                className="chart-stat-tabs"
+                value={stat.id}
+                options={STAT_TABS}
+                onChange={onStatChange}
+            />
 
             <div className="chart-legend">
                 <span>

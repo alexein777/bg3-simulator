@@ -161,27 +161,22 @@ export function ResultsPanel({
 
     const { metrics, damage_by_source: breakdown, sample_size } = latest.response;
     const largest = Math.max(...breakdown.map((row) => row.mean_damage), 0);
-    const stats: [ChartStatId, string, string, string][] = [
-        ['median', 'Typical turn', number(metrics.median_damage), 'median'],
-        ['p90', 'Good turn', number(metrics.p90_damage), '1 turn in 10 does at least this'],
-        ['max', 'Best turn', String(metrics.max_damage), 'highest single turn'],
-        ['whiffed', 'Whiffed turns', percent(metrics.zero_damage_rate), 'turns with no damage'],
-        ['hit', 'Hit chance', percent(metrics.hit_rate), 'per attack'],
-        ['crit', 'Crit chance', percent(metrics.crit_rate), 'per attack'],
+    const stats: [string, string, string][] = [
+        ['Typical turn', number(metrics.median_damage), 'median'],
+        ['Good turn', number(metrics.p90_damage), '1 turn in 10 does at least this'],
+        ['Best turn', String(metrics.max_damage), 'highest single turn'],
+        ['Whiffed turns', percent(metrics.zero_damage_rate), 'turns with no damage'],
+        ['Hit chance', percent(metrics.hit_rate), 'per attack'],
+        ['Crit chance', percent(metrics.crit_rate), 'per attack'],
     ];
     const stat = CHART_STATS[statId];
 
     return (
         <Panel title="Results">
-            <button
-                type="button"
-                className="headline"
-                aria-pressed={statId === 'mean'}
-                onClick={() => setStatId('mean')}
-            >
+            <div className="headline">
                 <span className="headline-value">{metrics.mean_damage.toFixed(2)}</span>
                 <span className="headline-label">average damage per turn</span>
-            </button>
+            </div>
             <p className="hint">
                 {latest.label} vs AC {latest.targetAc} · {sample_size.toLocaleString('en-US')}{' '}
                 turns · {latest.seed === null ? 'random seed' : `seed ${latest.seed}`}
@@ -189,23 +184,15 @@ export function ResultsPanel({
             <Delta latest={latest} previous={previous} baseline={baseline} />
             {pinBar}
 
-            <div className="stat-grid" role="group" aria-label="Chart a statistic">
-                {stats.map(([id, label, value, detail]) => (
-                    <button
-                        type="button"
-                        className="stat"
-                        key={id}
-                        title={detail}
-                        aria-pressed={statId === id}
-                        onClick={() => setStatId(id)}
-                    >
-                        <span className="stat-label">{label}</span>
-                        <span className="stat-value">{value}</span>
+            <dl className="stat-grid">
+                {stats.map(([label, value, detail]) => (
+                    <div className="stat" key={label} title={detail}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
                         <span className="stat-detail">{detail}</span>
-                    </button>
+                    </div>
                 ))}
-            </div>
-            <p className="hint">Tap the average or a stat to chart it against AC.</p>
+            </dl>
 
             <h3 className="section-title">{stat.title}</h3>
             <AcChart
@@ -213,6 +200,7 @@ export function ResultsPanel({
                 chart={latest.chart}
                 targetAc={latest.targetAc}
                 stat={stat}
+                onStatChange={setStatId}
                 comparison={comparisonSeries(previous, baseline)}
             />
 

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, test, vi } from 'vitest';
 
 import { CHART_STATS, type ChartPoint } from '../acChart';
 import { AcChart } from './AcChart';
@@ -29,25 +30,26 @@ const POINTS = [point(10, 20.5, 0.85), point(12, 18.25, 0.75), point(14, 15.5, 0
 const ready = { status: 'ready', points: POINTS, turnsPerAc: 1_000 } as const;
 
 const DAMAGE = CHART_STATS.mean;
+const noop = () => {};
 const chart = () => screen.getByRole('slider', { name: 'Damage vs AC' });
 const readout = () => document.querySelector('.chart-readout') as HTMLElement;
 
 describe('AcChart', () => {
     test('says it is loading, or why it failed', () => {
         const { rerender } = render(
-            <AcChart chart={{ status: 'loading' }} targetAc={12} stat={DAMAGE} comparison={null} />,
+            <AcChart chart={{ status: 'loading' }} targetAc={12} stat={DAMAGE} onStatChange={noop} comparison={null} />,
         );
         expect(screen.getByText('Charting damage against other ACs…')).toBeInTheDocument();
 
         rerender(
-            <AcChart chart={{ status: 'error', message: 'Backend down' }} targetAc={12} stat={DAMAGE} comparison={null} />,
+            <AcChart chart={{ status: 'error', message: 'Backend down' }} targetAc={12} stat={DAMAGE} onStatChange={noop} comparison={null} />,
         );
         expect(screen.getByText("Couldn't chart damage vs AC. Backend down")).toBeInTheDocument();
         expect(screen.queryByRole('slider')).not.toBeInTheDocument();
     });
 
     test('reads out the target AC first', () => {
-        render(<AcChart chart={ready} targetAc={12} stat={DAMAGE} comparison={null} />);
+        render(<AcChart chart={ready} targetAc={12} stat={DAMAGE} onStatChange={noop} comparison={null} />);
 
         expect(within(readout()).getByText('AC 12 · your target')).toBeInTheDocument();
         expect(within(readout()).getByText('18.25')).toBeInTheDocument();
@@ -61,7 +63,7 @@ describe('AcChart', () => {
     test('says when the target AC has more turns than the others', () => {
         const precise = POINTS.map((p) => (p.ac === 12 ? { ...p, sampleSize: 100_000 } : p));
         render(
-            <AcChart chart={{ ...ready, points: precise }} targetAc={12} stat={DAMAGE} comparison={null} />,
+            <AcChart chart={{ ...ready, points: precise }} targetAc={12} stat={DAMAGE} onStatChange={noop} comparison={null} />,
         );
 
         expect(
@@ -70,7 +72,7 @@ describe('AcChart', () => {
     });
 
     test('arrow, Home and End keys move the readout between ACs', () => {
-        render(<AcChart chart={ready} targetAc={12} stat={DAMAGE} comparison={null} />);
+        render(<AcChart chart={ready} targetAc={12} stat={DAMAGE} onStatChange={noop} comparison={null} />);
 
         fireEvent.keyDown(chart(), { key: 'ArrowRight' });
         expect(within(readout()).getByText('AC 14')).toBeInTheDocument();
@@ -94,14 +96,14 @@ describe('AcChart', () => {
     };
 
     test('shows the run it is compared with in the readout, legend and table', () => {
-        render(<AcChart chart={ready} targetAc={12} stat={DAMAGE} comparison={pinned} />);
+        render(<AcChart chart={ready} targetAc={12} stat={DAMAGE} onStatChange={noop} comparison={pinned} />);
 
         expect(within(readout()).getByText('A 9.75 (+8.50)')).toBeInTheDocument();
         expect(screen.getByText(/A: Fighter/)).toBeInTheDocument();
 
         const rows = within(screen.getByRole('table')).getAllByRole('row');
         expect(rows.map((row) => row.textContent)).toEqual([
-            'ACDamageAChange',
+            'ACDPTAChange',
             '1020.50––',
             '1218.259.75+8.50',
             '1415.508.00+7.50',
@@ -111,7 +113,7 @@ describe('AcChart', () => {
 
     test('charts another statistic, with its own units and comparison', () => {
         const { container } = render(
-            <AcChart chart={ready} targetAc={12} stat={CHART_STATS.hit} comparison={pinned} />,
+            <AcChart chart={ready} targetAc={12} stat={CHART_STATS.hit} onStatChange={noop} comparison={pinned} />,
         );
 
         const hitChart = screen.getByRole('slider', { name: 'Hit chance vs AC' });
@@ -127,11 +129,40 @@ describe('AcChart', () => {
     });
 
     test('draws the line, one dot per AC and the target marker', () => {
-        const { container } = render(<AcChart chart={ready} targetAc={12} stat={DAMAGE} comparison={null} />);
+        const { container } = render(<AcChart chart={ready} targetAc={12} stat={DAMAGE} onStatChange={noop} comparison={null} />);
 
         expect(container.querySelector('.chart-line')?.getAttribute('d')).toMatch(/^M[\d.]+,[\d.]+ L/);
         expect(container.querySelectorAll('.chart-dot')).toHaveLength(3);
         expect(container.querySelectorAll('.chart-target-dot')).toHaveLength(1);
         expect(container.querySelector('.chart-line-previous')).toBeNull();
+    });
+
+    test('tabs under the chart pick the statistic', async () => {
+        const user = userEvent.setup();
+        const onStatChange = vi.fn();
+        render(
+            <AcChart chart={ready} targetAc={12} stat={DAMAGE} onStatChange={onStatChange} comparison={null} />,
+        );
+
+        const tabs = within(screen.getByRole('group', { name: 'Statistic to chart' })).getAllByRole('radio');
+        expect(tabs.map((tab) => tab.closest('label')?.textContent)).toEqual([
+            'DPT',
+            'Median',
+            'p90',
+            'p95',
+            'Max',
+            'Hit %',
+            'Crit %',
+            'Whiffed %',
+        ]);
+        expect(screen.getByRole('radio', { name: 'DPT' })).toBeChecked();
+        expect(screen.getByRole('radio', { name: 'p95' }).closest('label')).toHaveAttribute(
+            'title',
+            '1 turn in 20 deals at least this',
+        );
+
+        await user.click(screen.getByRole('radio', { name: 'p95' }));
+
+        expect(onStatChange).toHaveBeenCalledWith('p95');
     });
 });
