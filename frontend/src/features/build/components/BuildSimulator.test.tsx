@@ -2,7 +2,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 
-import type { TurnSimulationRequest, TurnSimulationResponse } from '../../../api/types';
+import type {
+    AcSweepRequest,
+    TurnSimulationRequest,
+    TurnSimulationResponse,
+} from '../../../api/types';
 import fixture from '../fixtures/thief-rogue-4.request.json';
 import { BuildSimulator } from './BuildSimulator';
 
@@ -33,14 +37,35 @@ function response(mean: number): TurnSimulationResponse {
 
 type Reply = { ok: boolean; body: unknown };
 
-/** Stub fetch: /health answers ok, each turn simulation gets the next reply. */
-function stubApi(...replies: Reply[]) {
-    const queue = [...replies];
-    const fetchMock = vi.fn(async (url: string) => {
+/** One row per requested AC, with damage falling by 0.5 per AC. */
+function sweepReply(request: AcSweepRequest): Reply {
+    return {
+        ok: true,
+        body: {
+            seed: request.seed,
+            rows: request.ac_values.map((ac) => ({
+                ac,
+                sample_size: request.iterations,
+                metrics: response(20 - ac / 2).metrics,
+            })),
+        },
+    };
+}
+
+/**
+ * Stub fetch: /health answers ok, each turn simulation gets the next queued
+ * reply, and each sweep the next queued sweep reply (by default, a generated one).
+ */
+function stubApiWith({ turns, sweeps = [] }: { turns: Reply[]; sweeps?: Reply[] }) {
+    const turnQueue = [...turns];
+    const sweepQueue = [...sweeps];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
         if (url.endsWith('/health')) {
             return { ok: true, status: 200, json: async () => ({ status: 'ok' }) };
         }
-        const reply = queue.shift() ?? { ok: false, body: 'no reply queued' };
+        const reply = url.endsWith('/sweep/ac')
+            ? (sweepQueue.shift() ?? sweepReply(JSON.parse(init?.body as string) as AcSweepRequest))
+            : (turnQueue.shift() ?? { ok: false, body: 'no reply queued' });
         return {
             ok: reply.ok,
             status: reply.ok ? 200 : 422,
@@ -52,19 +77,27 @@ function stubApi(...replies: Reply[]) {
     return fetchMock;
 }
 
-function sentRequests(fetchMock: ReturnType<typeof stubApi>): TurnSimulationRequest[] {
-    return fetchMock.mock.calls
-        .filter(([url]) => url.endsWith('/simulations/turns'))
-        .map((call) => {
-            const init = (call as unknown as [string, RequestInit])[1];
-            return JSON.parse(init.body as string) as TurnSimulationRequest;
-        });
+function stubApi(...turns: Reply[]) {
+    return stubApiWith({ turns });
 }
+
+function sentBodies<T>(fetchMock: ReturnType<typeof stubApi>, path: string): T[] {
+    return fetchMock.mock.calls
+        .filter(([url]) => url.endsWith(path))
+        .map(([, init]) => JSON.parse(init?.body as string) as T);
+}
+
+const sentRequests = (fetchMock: ReturnType<typeof stubApi>) =>
+    sentBodies<TurnSimulationRequest>(fetchMock, '/simulations/turns');
+const sentSweeps = (fetchMock: ReturnType<typeof stubApi>) =>
+    sentBodies<AcSweepRequest>(fetchMock, '/sweep/ac');
 
 const turnPanel = () => screen.getByRole('region', { name: 'Your turn' });
 const attackCards = () => within(turnPanel()).queryAllByRole('listitem', { name: /^Attack \d+$/ });
 const attackCard = (n: number) => within(turnPanel()).getByRole('listitem', { name: `Attack ${n}` });
 const runButton = () => screen.getByRole('button', { name: 'Run simulation' });
+const headline = (value: string) => screen.findByText(value, { selector: '.headline-value' });
+const chartReadout = () => document.querySelector('.chart-readout') as HTMLElement;
 
 describe('BuildSimulator', () => {
     test('starts from the Thief Rogue example and explains each attack', async () => {
@@ -96,7 +129,7 @@ describe('BuildSimulator', () => {
 
         await user.click(runButton());
 
-        expect(await screen.findByText('16.21')).toBeInTheDocument();
+        expect(await headline('16.21')).toBeInTheDocument();
         expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
         expect(screen.getByText('Thief Rogue 4 vs AC 16 · 10,000 turns · seed 42')).toBeInTheDocument();
         const breakdown = screen.getByText('Where the damage comes from').nextElementSibling as HTMLElement;
@@ -107,13 +140,64 @@ describe('BuildSimulator', () => {
         await user.click(screen.getByLabelText(/An ally is next to the target/));
         await user.click(runButton());
 
-        expect(await screen.findByText('9.07')).toBeInTheDocument();
+        expect(await headline('9.07')).toBeInTheDocument();
         expect(
             screen.getByText('−7.14 vs previous run (Thief Rogue 4: 16.21 at AC 16)'),
         ).toBeInTheDocument();
         const second = sentRequests(fetchMock)[1];
         expect(second.plan.steps.every((s) => s.attack.once_per_turn_damage.length === 0)).toBe(true);
         delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
+
+    test('charts damage vs AC after the run, with the run itself at the target AC', async () => {
+        const fetchMock = stubApi(
+            { ok: true, body: response(16.21) },
+            { ok: true, body: response(9.07) },
+        );
+        const user = userEvent.setup();
+        render(<BuildSimulator />);
+
+        await user.click(runButton());
+
+        const chart = await screen.findByRole('slider', { name: 'Damage vs AC' });
+        expect(sentSweeps(fetchMock)).toEqual([
+            {
+                iterations: 1_000,
+                seed: 42,
+                ac_values: [10, 12, 14, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36],
+                plan: fixture.plan,
+                budget_spec: fixture.budget_spec,
+            },
+        ]);
+        expect(chart).toHaveAttribute('aria-valuetext', 'AC 16: 16.21 damage per turn');
+        fireEvent.keyDown(chart, { key: 'Home' });
+        expect(within(chartReadout()).getByText('AC 10')).toBeInTheDocument();
+        expect(within(chartReadout()).getByText('15.00')).toBeInTheDocument();
+
+        await user.click(runButton());
+        await waitFor(() => {
+            expect(sentSweeps(fetchMock)).toHaveLength(2);
+        });
+        expect(await within(chartReadout()).findByText('previous run 16.21')).toBeInTheDocument();
+        expect(within(chartReadout()).getByText('9.07')).toBeInTheDocument();
+    });
+
+    test('a failed chart keeps the run results and explains itself', async () => {
+        stubApiWith({
+            turns: [{ ok: true, body: response(16.21) }],
+            sweeps: [{ ok: false, body: 'sweep exploded' }],
+        });
+        const user = userEvent.setup();
+        render(<BuildSimulator />);
+
+        await user.click(runButton());
+
+        expect(
+            await screen.findByText("Couldn't chart damage vs AC. API request failed (422): sweep exploded"),
+        ).toBeInTheDocument();
+        expect(await headline('16.21')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(runButton()).toBeEnabled();
     });
 
     test('explains when Sneak Attack cannot trigger, and advantage brings it back', async () => {

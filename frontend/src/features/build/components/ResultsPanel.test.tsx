@@ -24,7 +24,15 @@ function record(mean: number, overrides: Partial<RunRecord> = {}): RunRecord {
         },
         damage_by_source: [],
     };
-    return { response, label: 'Fighter', targetAc: 15, seed: null, ...overrides };
+    return {
+        id: 1,
+        response,
+        label: 'Fighter',
+        targetAc: 15,
+        seed: null,
+        chart: { status: 'loading' },
+        ...overrides,
+    };
 }
 
 test('shows the headline, stats and run context', () => {
@@ -46,4 +54,35 @@ test.each([
     render(<ResultsPanel latest={record(mean)} previous={record(9.5)} />);
 
     expect(screen.getByText(text)).toHaveClass(className);
+});
+
+test('charts damage vs AC under the stats, with the previous run when it has a chart', () => {
+    const chartOf = (mean: number) =>
+        ({
+            status: 'ready',
+            turnsPerAc: 500,
+            points: [14, 15, 16].map((ac) => ({
+                ac,
+                meanDamage: mean - (ac - 15),
+                hitRate: 0.6,
+                critRate: 0.05,
+                zeroDamageRate: 0.1,
+                sampleSize: 1_000,
+            })),
+        }) as const;
+    const { container, rerender } = render(
+        <ResultsPanel latest={record(9.5)} previous={record(8, { id: 0 })} />,
+    );
+    expect(screen.getByText('Damage vs AC')).toBeInTheDocument();
+    expect(screen.getByText('Charting damage against other ACs…')).toBeInTheDocument();
+
+    rerender(
+        <ResultsPanel
+            latest={record(9.5, { id: 2, chart: chartOf(9.5) })}
+            previous={record(8, { id: 1, chart: chartOf(8) })}
+        />,
+    );
+    expect(screen.getByRole('slider', { name: 'Damage vs AC' })).toHaveAttribute('aria-valuenow', '15');
+    expect(screen.getByText('previous run 8.00')).toBeInTheDocument();
+    expect(container.querySelector('.chart-line-previous')).not.toBeNull();
 });

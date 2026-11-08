@@ -1,4 +1,6 @@
 import type {
+    AcSweepRequest,
+    AcSweepResponse,
     HealthResponse,
     TurnSimulationRequest,
     TurnSimulationResponse,
@@ -15,6 +17,18 @@ async function parseJson<T>(response: Response): Promise<T> {
     return (await response.json()) as T;
 }
 
+async function postJson<T>(path: string, payload: unknown): Promise<T> {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+    });
+    return parseJson<T>(response);
+}
+
 export async function checkHealth(): Promise<HealthResponse> {
     const response = await fetch(`${API_BASE_URL}/health`, {
         method: 'GET',
@@ -29,14 +43,9 @@ export async function checkHealth(): Promise<HealthResponse> {
 export async function simulateTurns(
     payload: TurnSimulationRequest,
 ): Promise<TurnSimulationResponse> {
-    const response = await fetch(`${API_BASE_URL}/api/v1/simulations/turns`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
-    });
+    return postJson<TurnSimulationResponse>('/api/v1/simulations/turns', payload);
+}
 
-    return parseJson<TurnSimulationResponse>(response);
+export async function sweepAc(payload: AcSweepRequest): Promise<AcSweepResponse> {
+    return postJson<AcSweepResponse>('/api/v1/simulations/sweep/ac', payload);
 }

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { simulateTurns } from '../../../api/client';
+import { simulateTurns, sweepAc } from '../../../api/client';
+import type { TurnSimulationRequest, TurnSimulationResponse } from '../../../api/types';
+import { chartPoints, sweepRequestFor, type AcChartData } from '../acChart';
 import { buildRequest } from '../compile';
 import {
     DEFAULT_RUN_SETTINGS,
@@ -22,6 +24,32 @@ import type { BuildUpdater } from './types';
 
 type Runs = { latest: RunRecord | null; previous: RunRecord | null };
 
+/** Sweep the other charted ACs; the run itself is the target AC's point. */
+async function loadChart(
+    request: TurnSimulationRequest,
+    response: TurnSimulationResponse,
+): Promise<AcChartData> {
+    const sweep = sweepRequestFor(request);
+    try {
+        const result = await sweepAc(sweep);
+        const target = {
+            ac: request.target_ac,
+            sampleSize: response.sample_size,
+            metrics: response.metrics,
+        };
+        return {
+            status: 'ready',
+            points: chartPoints(result.rows, target),
+            turnsPerAc: sweep.iterations,
+        };
+    } catch (chartError: unknown) {
+        return {
+            status: 'error',
+            message: chartError instanceof Error ? chartError.message : 'Chart request failed.',
+        };
+    }
+}
+
 export function BuildSimulator() {
     const [build, setBuild] = useState<Build>(THIEF_ROGUE.build);
     const [scenario, setScenario] = useState<Scenario>(DEFAULT_SCENARIO);
@@ -31,13 +59,16 @@ export function BuildSimulator() {
     const [running, setRunning] = useState(false);
 
     const resultsRef = useRef<HTMLDivElement>(null);
+    const nextRunId = useRef(1);
+    const latestRunId = runs.latest?.id;
 
-    // On narrow screens the results sit below everything else: bring them into view.
+    // On narrow screens the results sit below everything else: bring a new run
+    // into view (once; its chart arriving later doesn't scroll again).
     useEffect(() => {
-        if (runs.latest !== null) {
+        if (latestRunId !== undefined) {
             resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
         }
-    }, [runs.latest]);
+    }, [latestRunId]);
 
     const update: BuildUpdater = useCallback((change) => setBuild(change), []);
     const issues = validateSimulation(build, scenario, settings);
@@ -51,13 +82,23 @@ export function BuildSimulator() {
         setError(null);
         try {
             const response = await simulateTurns(request);
+            const id = nextRunId.current++;
             const record: RunRecord = {
+                id,
                 response,
                 label: build.character.name.trim() || 'Your build',
                 targetAc: request.target_ac,
                 seed: request.seed,
+                chart: { status: 'loading' },
             };
             setRuns((current) => ({ latest: record, previous: current.latest }));
+
+            const chart = await loadChart(request, response);
+            setRuns((current) =>
+                current.latest?.id === id
+                    ? { ...current, latest: { ...current.latest, chart } }
+                    : current,
+            );
         } catch (runError: unknown) {
             setError(runError instanceof Error ? runError.message : 'Simulation request failed.');
         } finally {

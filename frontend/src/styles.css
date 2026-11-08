@@ -133,9 +133,16 @@ h3 {
     gap: 1rem;
 }
 
+/* Taller than most screens once results are in, so it scrolls on its own and
+   the Run button and results stay reachable while the build column scrolls. */
 .column-sticky {
     position: sticky;
     top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
 }
 
 /* --- Panels ---------------------------------------------------------------- */
@@ -852,6 +859,190 @@ button:disabled {
     font-variant-numeric: tabular-nums;
 }
 
+/* Damage vs AC chart */
+
+.ac-chart {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.chart-readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.8rem;
+    min-height: 1.6rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.chart-readout-ac {
+    font-weight: 700;
+    color: var(--text);
+}
+
+.chart-readout strong {
+    font-size: 1.05rem;
+    color: var(--gold-strong);
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-readout-previous {
+    font-style: italic;
+}
+
+.chart-frame {
+    border-radius: var(--radius-small);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent);
+    touch-action: pan-y;
+    cursor: crosshair;
+}
+
+.chart-frame:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.chart-frame svg {
+    display: block;
+    overflow: visible;
+}
+
+.chart-grid {
+    stroke: var(--line);
+    stroke-width: 1;
+}
+
+.chart-tick {
+    fill: var(--muted);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-axis-name {
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
+.chart-line {
+    fill: none;
+    stroke: var(--gold-strong);
+    stroke-width: 2.25;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.chart-line-previous {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+    opacity: 0.8;
+}
+
+.chart-dot {
+    fill: var(--gold);
+}
+
+.chart-target-line {
+    stroke: var(--gold);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+    opacity: 0.75;
+}
+
+.chart-target-dot {
+    fill: var(--gold-strong);
+    stroke: var(--panel);
+    stroke-width: 2;
+}
+
+.chart-cursor {
+    stroke: var(--text);
+    stroke-width: 1;
+    opacity: 0.35;
+}
+
+.chart-selected-dot {
+    fill: var(--panel);
+    stroke: var(--text);
+    stroke-width: 2;
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+.legend-swatch {
+    display: inline-block;
+    width: 1.1rem;
+    vertical-align: middle;
+    border-top: 2px solid var(--gold-strong);
+}
+
+.legend-previous {
+    border-top: 2px dashed var(--muted);
+}
+
+.legend-target {
+    width: 0.55rem;
+    height: 0.55rem;
+    border: none;
+    border-radius: 50%;
+    background: var(--gold-strong);
+}
+
+.chart-placeholder {
+    display: grid;
+    place-items: center;
+    min-height: 150px;
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-small);
+}
+
+.chart-error {
+    padding: 0.75rem;
+    text-align: center;
+    color: var(--danger);
+}
+
+.chart-table summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.chart-table table {
+    width: 100%;
+    margin-top: 0.4rem;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-table th,
+.chart-table td {
+    padding: 0.2rem 0.4rem;
+    text-align: right;
+    border-bottom: 1px solid var(--line);
+}
+
+.chart-table thead th {
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.chart-table .is-target {
+    color: var(--gold-strong);
+}
+
 .raw-json pre {
     max-height: 260px;
     overflow: auto;
@@ -872,6 +1063,8 @@ button:disabled {
 
     .column-sticky {
         position: static;
+        max-height: none;
+        overflow-y: visible;
     }
 }
 

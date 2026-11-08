@@ -1,13 +1,25 @@
 import type { TurnSimulationResponse } from '../../../api/types';
 import { Panel } from '../../../components/ui/Panel';
+import type { AcChartData } from '../acChart';
+import { AcChart, type PreviousSeries } from './AcChart';
 
 /** A finished run, with the settings it used (the form may have changed since). */
 export type RunRecord = {
+    /** Increases with every run. */
+    id: number;
     response: TurnSimulationResponse;
     label: string;
     targetAc: number;
     seed: number | null;
+    /** Damage vs AC, which loads after the run itself. */
+    chart: AcChartData;
 };
+
+function previousSeries(previous: RunRecord | null): PreviousSeries | null {
+    return previous?.chart.status === 'ready'
+        ? { label: previous.label, points: previous.chart.points }
+        : null;
+}
 
 function percent(value: number): string {
     return `${(value * 100).toFixed(1)}%`;
@@ -77,6 +89,14 @@ export function ResultsPanel({ latest, previous }: ResultsPanelProps) {
                     </div>
                 ))}
             </dl>
+
+            <h3 className="section-title">Damage vs AC</h3>
+            <AcChart
+                key={latest.id}
+                chart={latest.chart}
+                targetAc={latest.targetAc}
+                previous={previousSeries(previous)}
+            />
 
             {breakdown.length > 0 ? (
                 <>

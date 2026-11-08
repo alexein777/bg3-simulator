@@ -136,3 +136,24 @@ export type TurnSimulationResponse = {
     metrics: TurnMetrics;
     damage_by_source: SourceDamage[];
 };
+
+/** Iterations are per AC. Each AC uses its own RNG from the seed. */
+export type AcSweepRequest = {
+    iterations: number;
+    seed: number | null;
+    ac_values: number[];
+    plan: TurnPlanRequest;
+    budget_spec: TurnBudgetSpecRequest;
+};
+
+export type AcSweepRow = {
+    ac: number;
+    sample_size: number;
+    metrics: TurnMetrics;
+};
+
+/** Rows are sorted by AC. */
+export type AcSweepResponse = {
+    rows: AcSweepRow[];
+    seed: number | null;
+};
