@@ -61,8 +61,9 @@ the product owner's approval.
       target, ally setting, seed and turns (D10). A reruns only when its
       compiled request changes.
     - Swap with A, and Unpin.
-    - Tapping the headline or a stat card charts that statistic against AC,
-      with A's curve.
+    - Tabs under the chart (DPT, Median, p90, p95, Max, Hit %, Crit %,
+      Whiffed %) switch the plotted statistic, with A's curve alongside. DPT
+      stays the default and the headline.
 
 ## Uncommitted work (product owner's)
 
@@ -160,10 +161,11 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 - **D10 (decided 2026-11-08):** in a comparison, the pinned build A is rerun
   under B's target, ally setting, seed and turns, so the comparison is always
   fair. A's run is reused while its request is unchanged.
-- **D11 (decided 2026-11-08):** one pinned build. The product owner also wants
-  an easy switch to "another curve and statistic". This was built as: tap the
-  headline or a stat card to chart that statistic against AC, with A's curve
-  alongside. The reading still needs the product owner's confirmation.
+- **D11 (decided and clarified 2026-11-08):** one pinned build, plus a row of
+  small tabs under the chart that switch the plotted statistic: DPT, Median,
+  p90, p95, and so on. The big DPT number stays the headline, and DPT is the
+  default. A first version made the stat cards clickable; the product owner
+  clarified tabs.
 - **D12 (postponed 2026-11-08):** a "could be noise" flag on differences. The
   product owner accepts it only if "noise" means a difference in sample size,
   which it doesn't. Postponed; it needs a fuller explanation first.
