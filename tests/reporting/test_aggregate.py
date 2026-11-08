@@ -5,6 +5,7 @@ from bg3sim.domain.types import DamageType
 from bg3sim.engine.simulation import TurnsSimResult
 from bg3sim.reporting.aggregate import (
     max_single_turn_damage_by_source,
+    mean_damage_by_source,
     total_damage_by_source,
     total_damage_by_type,
 )
@@ -29,6 +30,19 @@ def test_total_damage_by_source_sums_across_turns() -> None:
     )
 
     assert total_damage_by_source(sim) == {SWORD: 12, SMITE: 8}
+
+
+def test_mean_damage_by_source_divides_by_every_turn() -> None:
+    sim = TurnsSimResult(
+        turns=[
+            TurnResult(attacks=[_hit(SWORD, 5), _hit(SMITE, 8, DamageType.RADIANT)]),
+            TurnResult(attacks=[_hit(SWORD, 7)]),
+            TurnResult(),
+            TurnResult(attacks=[_hit(SWORD, 0)]),
+        ]
+    )
+
+    assert mean_damage_by_source(sim) == {SWORD: 3.0, SMITE: 2.0}
 
 
 def test_max_single_turn_damage_by_source_sums_within_a_turn() -> None:

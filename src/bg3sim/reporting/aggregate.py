@@ -16,6 +16,12 @@ def total_damage_by_source(sim: TurnsSimResult) -> dict[SourceRef, int]:
     return dict(acc)
 
 
+def mean_damage_by_source(sim: TurnsSimResult) -> dict[SourceRef, float]:
+    """Mean damage per turn contributed by each source (sums to the mean DPR)."""
+    n_turns = len(sim.turns)
+    return {src: total / n_turns for src, total in total_damage_by_source(sim).items()}
+
+
 def max_single_turn_damage_by_source(sim: TurnsSimResult) -> dict[SourceRef, int]:
     """For each source, the most damage it contributed in any single turn."""
     best: dict[SourceRef, int] = defaultdict(int)

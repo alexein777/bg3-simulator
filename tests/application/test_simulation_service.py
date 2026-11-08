@@ -15,6 +15,7 @@ from bg3sim.domain.turns import TurnBudgetSpec
 from bg3sim.engine.exceptions import EngineInvariantError
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import simulate_turns
+from bg3sim.reporting.aggregate import mean_damage_by_source
 from bg3sim.reporting.metrics import TurnSimulationMetrics
 from tests.support import action_and_bonus_action_plan
 
@@ -45,6 +46,7 @@ def test_simulate_turns_returns_metrics_of_a_seeded_run() -> None:
     assert result.sample_size == 300
     assert result.seed == 123
     assert result.metrics == TurnSimulationMetrics.from_result(expected)
+    assert result.damage_by_source == mean_damage_by_source(expected)
 
 
 def test_simulate_turns_is_deterministic_with_seed() -> None:

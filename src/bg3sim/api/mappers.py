@@ -4,10 +4,13 @@ Domain constructors enforce cross-field rules and raise InvalidInputError,
 which the API maps to 422.
 """
 
+from collections.abc import Collection
+
 from bg3sim.api.schemas.simulation import (
     AttackBonusComponentRequestSchema,
     AttackProfileRequestSchema,
     DamageComponentRequestSchema,
+    DamageDiceModifier,
     SourceRefRequestSchema,
     TurnBudgetSpecRequestSchema,
     TurnPlanRequestSchema,
@@ -16,9 +19,21 @@ from bg3sim.api.schemas.simulation import (
 from bg3sim.domain.attacks import AttackBonus, AttackBonusComponent, AttackProfile
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
-from bg3sim.domain.dice import DicePool
-from bg3sim.domain.sources import SourceRef
+from bg3sim.domain.dice import AppliedPoolModifier, DicePool
+from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import ActionCost, TurnBudgetSpec, TurnPlan, TurnStep
+from bg3sim.engine.dice_modifiers import RerollOnceIfIn, RollEachDieTwiceKeepHigher
+
+_DICE_MODIFIERS: dict[DamageDiceModifier, AppliedPoolModifier] = {
+    DamageDiceModifier.GREAT_WEAPON_FIGHTING: AppliedPoolModifier(
+        source=SourceRef(kind=SourceKind.CLASS_FEATURE, name='Great Weapon Fighting'),
+        modifier=RerollOnceIfIn(values={1, 2}),
+    ),
+    DamageDiceModifier.SAVAGE_ATTACKER: AppliedPoolModifier(
+        source=SourceRef(kind=SourceKind.FEAT, name='Savage Attacker'),
+        modifier=RollEachDieTwiceKeepHigher(),
+    ),
+}
 
 
 def to_turn_plan(schema: TurnPlanRequestSchema) -> TurnPlan:
@@ -52,6 +67,9 @@ def _to_attack_profile(schema: AttackProfileRequestSchema) -> AttackProfile:
             mode=schema.spec.mode, halfling_luck=schema.spec.halfling_luck
         ),
         crit_min=schema.crit_min,
+        once_per_turn_damage=[
+            _to_damage_component(c) for c in schema.once_per_turn_damage
+        ],
     )
 
 
@@ -71,7 +89,15 @@ def _to_damage_component(schema: DamageComponentRequestSchema) -> DamageComponen
         flat_bonus=schema.flat_bonus,
         pool=_to_pool(schema.pool_label),
         damage_type=schema.damage_type,
+        applied_modifiers=_to_dice_modifiers(schema.dice_modifiers),
     )
+
+
+def _to_dice_modifiers(
+    requested: Collection[DamageDiceModifier],
+) -> tuple[AppliedPoolModifier, ...]:
+    # BG3 order, not request order: GWF rerolls before Savage Attacker.
+    return tuple(_DICE_MODIFIERS[m] for m in DamageDiceModifier if m in requested)
 
 
 def _to_source_ref(schema: SourceRefRequestSchema) -> SourceRef:

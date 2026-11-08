@@ -16,6 +16,7 @@ from bg3sim.domain.validation import validate_turn_plan
 from bg3sim.engine.exceptions import EngineError
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import simulate_turns
+from bg3sim.reporting.aggregate import mean_damage_by_source
 from bg3sim.reporting.exceptions import ReportingError
 from bg3sim.reporting.metrics import TurnSimulationMetrics
 from bg3sim.scenarios.exceptions import ScenarioError
@@ -48,11 +49,15 @@ class SimulationService:
                 budget_spec=request.budget_spec,
             )
             metrics = TurnSimulationMetrics.from_result(sim_result)
+            damage_by_source = mean_damage_by_source(sim_result)
         except _EXECUTION_ERRORS as exc:
             raise UseCaseExecutionError(f'Failed to simulate turns: {exc}') from exc
 
         return TurnSimulationResult(
-            metrics=metrics, sample_size=request.n_turns, seed=request.seed
+            metrics=metrics,
+            sample_size=request.n_turns,
+            seed=request.seed,
+            damage_by_source=damage_by_source,
         )
 
     def sweep_ac(self, request: AcSweepRequest) -> AcSweepResult:

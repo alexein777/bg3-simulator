@@ -1,6 +1,7 @@
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 
+from bg3sim.domain.sources import SourceRef
 from bg3sim.reporting.metrics import TurnSimulationMetrics
 
 
@@ -9,6 +10,8 @@ class TurnSimulationResult:
     metrics: TurnSimulationMetrics
     sample_size: int
     seed: int | None = None
+    # Mean damage per turn contributed by each source.
+    damage_by_source: Mapping[SourceRef, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

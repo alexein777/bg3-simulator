@@ -1,11 +1,14 @@
-from pydantic import Field
+from collections.abc import Mapping
+from enum import Enum
+
+from pydantic import Field, field_validator
 
 from bg3sim.api.schemas.common import StrictModel, TurnMetricsResponse
 from bg3sim.application.dto.simulation_results import (
     AcSweepResult,
     TurnSimulationResult,
 )
-from bg3sim.domain.sources import SourceKind
+from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import ActionType
 from bg3sim.domain.types import DamageType, RollMode
 
@@ -33,11 +36,32 @@ class AttackBonusRequestSchema(StrictModel):
     components: list[AttackBonusComponentRequestSchema] = Field(min_length=1)
 
 
+class DamageDiceModifier(Enum):
+    """
+    BG3 features that change how damage dice roll (see docs/mechanics.md).
+    They always apply in this declaration order, whatever order a request lists
+    them in: Great Weapon Fighting rerolls first, then Savage Attacker.
+    """
+
+    GREAT_WEAPON_FIGHTING = 'great_weapon_fighting'
+    SAVAGE_ATTACKER = 'savage_attacker'
+
+
 class DamageComponentRequestSchema(StrictModel):
     source: SourceRefRequestSchema
     flat_bonus: int = 0
     pool_label: str | None = None
     damage_type: DamageType = DamageType.UNTYPED
+    dice_modifiers: list[DamageDiceModifier] = Field(default_factory=list)
+
+    @field_validator('dice_modifiers')
+    @classmethod
+    def _modifiers_are_unique(
+        cls, modifiers: list[DamageDiceModifier]
+    ) -> list[DamageDiceModifier]:
+        if len(set(modifiers)) != len(modifiers):
+            raise ValueError('dice_modifiers must not repeat a modifier')
+        return modifiers
 
 
 class DamageProfileRequestSchema(StrictModel):
@@ -55,6 +79,10 @@ class AttackProfileRequestSchema(StrictModel):
     damage: DamageProfileRequestSchema
     spec: D20TestSpecRequestSchema = Field(default_factory=D20TestSpecRequestSchema)
     crit_min: int = Field(default=20, ge=1, le=20)
+    # Once-per-turn riders such as Sneak Attack (see AttackProfile).
+    once_per_turn_damage: list[DamageComponentRequestSchema] = Field(
+        default_factory=list
+    )
 
 
 class ActionCostRequestSchema(StrictModel):
@@ -90,10 +118,33 @@ class TurnSimulationRequestSchema(StrictModel):
     budget_spec: TurnBudgetSpecRequestSchema | None = None
 
 
+class SourceDamageResponseSchema(StrictModel):
+    """Mean damage per turn contributed by one source."""
+
+    kind: SourceKind
+    name: str
+    mean_damage: float
+
+    @classmethod
+    def rows_from(
+        cls, damage_by_source: Mapping[SourceRef, float]
+    ) -> list['SourceDamageResponseSchema']:
+        """Rows sorted by damage (highest first), then by kind and name."""
+        ordered = sorted(
+            damage_by_source.items(),
+            key=lambda item: (-item[1], item[0].kind.value, item[0].name),
+        )
+        return [
+            cls(kind=source.kind, name=source.name, mean_damage=mean_damage)
+            for source, mean_damage in ordered
+        ]
+
+
 class TurnSimulationResponseSchema(StrictModel):
     sample_size: int
     seed: int | None = None
     metrics: TurnMetricsResponse
+    damage_by_source: list[SourceDamageResponseSchema] = Field(default_factory=list)
 
     @classmethod
     def from_application_result(
@@ -103,6 +154,9 @@ class TurnSimulationResponseSchema(StrictModel):
             sample_size=result.sample_size,
             seed=result.seed,
             metrics=TurnMetricsResponse.from_metrics(result.metrics),
+            damage_by_source=SourceDamageResponseSchema.rows_from(
+                result.damage_by_source
+            ),
         )
 
 

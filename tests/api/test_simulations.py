@@ -18,7 +18,7 @@ from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidati
 from bg3sim.domain.attacks import AttackBonus, AttackBonusComponent, AttackProfile
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
-from bg3sim.domain.dice import DicePool
+from bg3sim.domain.dice import AppliedPoolModifier, DicePool
 from bg3sim.domain.exceptions import (
     InvalidInputError,
     TurnPlanValidationError,
@@ -33,6 +33,7 @@ from bg3sim.domain.turns import (
     TurnStep,
 )
 from bg3sim.domain.types import DamageType, RollMode
+from bg3sim.engine.dice_modifiers import RerollOnceIfIn, RollEachDieTwiceKeepHigher
 from bg3sim.reporting.metrics import TurnSimulationMetrics
 from bg3sim.scenarios.presets import default_turn_plan
 
@@ -214,7 +215,32 @@ def test_simulate_turns_returns_payload() -> None:
         'sample_size': 1000,
         'seed': 123,
         'metrics': METRICS_JSON,
+        'damage_by_source': [],
     }
+
+
+def test_damage_by_source_is_sorted_by_damage_then_kind_and_name() -> None:
+    class BreakdownService(RecordingSimulationService):
+        def simulate_turns(
+            self, request: TurnSimulationRequest
+        ) -> TurnSimulationResult:
+            return TurnSimulationResult(
+                metrics=METRICS,
+                sample_size=request.n_turns,
+                damage_by_source={
+                    SourceRef(SourceKind.WEAPON, 'Dagger'): 2.5,
+                    SourceRef(SourceKind.CLASS_FEATURE, 'Sneak Attack'): 4.0,
+                    SourceRef(SourceKind.ATTRIBUTE, 'Dexterity'): 2.5,
+                },
+            )
+
+    response = _client(BreakdownService()).post(TURNS_URL, json={'target_ac': 16})
+
+    assert response.json()['damage_by_source'] == [
+        {'kind': 'class_feature', 'name': 'Sneak Attack', 'mean_damage': 4.0},
+        {'kind': 'attribute', 'name': 'Dexterity', 'mean_damage': 2.5},
+        {'kind': 'weapon', 'name': 'Dagger', 'mean_damage': 2.5},
+    ]
 
 
 def test_simulate_turns_without_plan_uses_default_plan_and_budget() -> None:
@@ -255,6 +281,80 @@ def test_simulate_turns_maps_custom_plan_to_domain_objects() -> None:
             ),
         ]
     )
+
+
+SNEAK_ATTACK_JSON = {
+    'source': {'kind': 'class_feature', 'name': 'Sneak Attack'},
+    'pool_label': '2d6',
+    'damage_type': 'piercing',
+}
+GWF = AppliedPoolModifier(
+    source=SourceRef(SourceKind.CLASS_FEATURE, 'Great Weapon Fighting'),
+    modifier=RerollOnceIfIn(values={1, 2}),
+)
+SAVAGE_ATTACKER = AppliedPoolModifier(
+    source=SourceRef(SourceKind.FEAT, 'Savage Attacker'),
+    modifier=RollEachDieTwiceKeepHigher(),
+)
+
+
+def _with_rider_and_modifiers(modifiers: list[str]) -> dict[str, Any]:
+    payload = _ui_payload()
+    attack = payload['plan']['steps'][0]['attack']
+    attack['once_per_turn_damage'] = [
+        {**SNEAK_ATTACK_JSON, 'dice_modifiers': modifiers}
+    ]
+    attack['damage']['components'][0]['dice_modifiers'] = modifiers
+    return payload
+
+
+@pytest.mark.parametrize(
+    'modifiers',
+    [
+        ['great_weapon_fighting', 'savage_attacker'],
+        ['savage_attacker', 'great_weapon_fighting'],
+    ],
+)
+def test_riders_and_dice_modifiers_map_to_domain_objects_in_bg3_order(
+    modifiers: list[str],
+) -> None:
+    service = RecordingSimulationService()
+
+    response = _client(service).post(
+        TURNS_URL, json=_with_rider_and_modifiers(modifiers)
+    )
+
+    assert response.status_code == 200
+    assert service.turn_request is not None
+    attack = service.turn_request.plan.steps[0].attack
+    assert attack is not None
+    bg3_order = (GWF, SAVAGE_ATTACKER)
+    assert attack.damage.components[0].applied_modifiers == bg3_order
+    assert attack.once_per_turn_damage == (
+        DamageComponent(
+            source=SourceRef(SourceKind.CLASS_FEATURE, 'Sneak Attack'),
+            pool=DicePool.from_label('2d6'),
+            damage_type=DamageType.PIERCING,
+            applied_modifiers=bg3_order,
+        ),
+    )
+
+
+def test_repeated_dice_modifier_is_rejected() -> None:
+    payload = _with_rider_and_modifiers(['savage_attacker', 'savage_attacker'])
+
+    response = _client(RecordingSimulationService()).post(TURNS_URL, json=payload)
+
+    assert response.status_code == 422
+    assert 'dice_modifiers must not repeat a modifier' in response.text
+
+
+def test_unknown_dice_modifier_is_rejected() -> None:
+    payload = _with_rider_and_modifiers(['elven_accuracy'])
+
+    response = _client(RecordingSimulationService()).post(TURNS_URL, json=payload)
+
+    assert response.status_code == 422
 
 
 def test_simulate_turns_rejects_unknown_fields() -> None:
@@ -334,6 +434,22 @@ def test_custom_plan_simulates_reproducibly_end_to_end() -> None:
     assert metrics['mean_damage'] > 0
 
 
+def test_damage_by_source_adds_up_to_the_mean_end_to_end() -> None:
+    payload = _with_rider_and_modifiers(['great_weapon_fighting'])
+
+    body = _client().post(TURNS_URL, json=payload).json()
+
+    rows = body['damage_by_source']
+    assert [(row['kind'], row['name']) for row in rows] == [
+        ('weapon', 'Dagger +1'),
+        ('class_feature', 'Sneak Attack'),
+    ]
+    assert rows[0]['mean_damage'] > rows[1]['mean_damage'] > 0
+    assert sum(row['mean_damage'] for row in rows) == pytest.approx(
+        body['metrics']['mean_damage']
+    )
+
+
 def test_flat_only_damage_component_simulates_end_to_end() -> None:
     # Regression: a damage component without dice crashed the engine (HTTP 500).
     payload = _ui_payload()
@@ -400,6 +516,18 @@ def test_unknown_enum_values_are_rejected(path: tuple[Any, ...], value: str) -> 
                 pool_label=None, flat_bonus=-1
             ),
             'DamageComponent must have either a dice pool or a positive flat bonus',
+        ),
+        (
+            lambda step: step['attack']['damage']['components'][0].update(
+                pool_label=None, flat_bonus=3, dice_modifiers=['savage_attacker']
+            ),
+            'Dice modifiers require a dice pool',
+        ),
+        (
+            lambda step: step['attack'].update(
+                once_per_turn_damage=[SNEAK_ATTACK_JSON, SNEAK_ATTACK_JSON]
+            ),
+            'once_per_turn_damage sources must be unique',
         ),
     ],
 )
