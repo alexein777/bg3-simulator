@@ -1,63 +1,77 @@
 # Current slice
 
-**S6: Damage vs AC, plus the D7 review follow-ups**
+**P1: Parallel AC sweep**
 
-**Status:** `verified` (2026-11-08). Committed straight to `master`:
+**Status:** `planned` (2026-11-08). It waits for the product owner to confirm
+the speed plan. S6 is verified and committed (`b97305a`..`9e3c75c`).
 
-| Commit | Change |
+**Goal:** `/sweep/ac` simulates its ACs in parallel worker processes, and the
+rows are bit-identical to today's serial sweep.
+
+## Measurements behind the plan (2026-11-08, this laptop)
+
+Hardware: an i5-1335U, a 15 W chip with 2 performance cores and 8 efficiency
+cores, under WSL2 with 12 vCPUs. Workload: the Thief Rogue fixture at AC 16.
+
+| What | Measured |
 |---|---|
-| `b97305a` | Six ability scores |
-| `9d7155b` | Target AC up to 36 |
-| `45e6b34` | Seeded custom-plan sweep (API) |
-| `f74cb9d` | Damage-vs-AC chart |
+| 10,000 turns, serial | 1.4–2.0 s (140–200 µs per turn) |
+| Metrics plus breakdown for 10,000 turns | about 0.17 s (about 8%) |
+| Pickling the full `TurnsSimResult` (10,000 turns) | 3.6 MB; about 2.5 s to dump and 2.3 s to load, slower than simulating it |
+| Pickling one AC's metrics | 170 B |
+| Process pool cold start | 1.7–3.7 s (forkserver or spawn); a warm pool costs milliseconds |
+| Throughput with 1, 2, 4, 6 or 12 workers | 6.2k, 6.6k, 8.5k, 11.8k, 11.6k turns per second; with GC off it peaks at about 14k |
+| 14 ACs × 10,000 turns, 12 workers, warm | 12–16 s; serial is about 20–28 s |
+| The same dice as bare Python ints | 11 µs per turn, 12x faster than the engine |
 
-A docs commit follows.
+Conclusions:
 
-## What changed
+- **Processes give at most about 2x on this machine.** All-core clocks drop
+  sharply, and most of the cores are efficiency cores. A desktop with more
+  performance cores would scale further.
+- **Workers must return metrics, never results.** Pickling the result costs
+  more than simulating it.
+- **Parallelizing metrics on their own doesn't pay.** They're about 8% of the
+  work, and they come for free when each worker computes its own AC's metrics.
+- **The engine is the bigger lever.** That's P2, and it composes with P1.
 
-- **Character:**
-  - all six ability scores, each 8–30. Only STR or DEX affect weapon attacks;
-    a note in the panel says which one the equipped weapons use;
-  - tests pin the off-hand rules: the attack roll gets full proficiency, and
-    damage has no modifier, negative included, without Two-Weapon Fighting.
-- **Target:** AC from 1 to 36, by stepper or slider. The quick picks are gone.
-- **API:** `/sweep/ac` accepts `plan`/`budget_spec`, and limits `ac_values` to
-  40 values, each from 1 to 40.
-  - D4: each AC gets a fresh `RNG(seed)`, through `scenarios.sweep_ac_seeded`.
-  - The notebook's `sweep_ac` is unchanged.
-- **Results:** a damage-vs-AC chart after every run.
-  - It covers even ACs from 10 to 36, plus the target. The target point is the
-    run itself; the other ACs use a tenth of its turns, from 500 to 5,000.
-  - It shows the previous run as a dashed line, a readout (tap, drag or
-    arrows), a table view, and loading and error states.
-  - The sticky right column now scrolls on its own.
+Estimates for a Standard chart with 10,000 turns at each of 13 ACs:
 
-## Acceptance evidence (2026-11-08)
+| Setup | Estimate |
+|---|---|
+| Today | about 20 s |
+| P1 | about 10 s |
+| P1 + P2, if the engine gets 3x faster | about 3–4 s |
 
-1. **Gates:**
-   - pytest: 285 tests, 100% branch coverage;
-   - ruff, format and mypy (89 files) clean;
-   - vitest: 126 tests; `tsc -b` clean;
-   - `vite build` OK.
-2. **Contract:**
-   - The fixture is unchanged: six abilities compile to the same request.
-   - The sweep of the fixture at AC 16 gives total 162,088, the same as
-     `/turns` (`test_frontend_contract.py`).
-3. **Live API** (dev server): a 13-AC × 1,000-turn sweep takes 2.7 s. The curve
-   is monotonic, and flat from AC 28, where only natural 20s hit.
-4. **Real UI** (headless Chrome screenshots against the running dev servers):
-   - At 1280 px, two runs show the previous-run line, and the readout follows
-     the arrow keys.
-   - At 390 px nothing overflows. The chart, slider and six steppers fit.
-   - At 1280×900, the right column scrolls on its own, so the chart is
-     reachable.
+## Acceptance criteria
 
-## Open points
+1. For the same seed, rows from a real two-worker pool equal the serial
+   `sweep_ac_seeded` rows, every metric included.
+2. A worker returns only `(ac, metrics)`, never a `TurnsSimResult`.
+3. There is one persistent pool per app:
+   - created at startup in a spawn or forkserver context (never fork in a
+     threaded server) and shut down on exit;
+   - `BG3SIM_WORKERS` sets its size; the default is the CPU count, and `1`
+     means serial, in-process.
+4. Failures map to 422 and 500 exactly as they do today.
+5. Chart iterations don't change yet. Equal turns per AC comes at the end of
+   P2, once its timing is measured.
+6. Record the before and after wall time of the Standard chart sweep on this
+   laptop.
 
-- #17: engine speed. The chart costs about 3 s at Standard precision.
-- U2 (#16): there's still no persistence.
+## Planned file areas
+
+- `scenarios/sweep.py`: a module-level, picklable per-AC job, and a sweep
+  that takes a `map`-like callable. The default `map` keeps it serial and pure.
+- `application/services/simulation_service.py`: receives the map or executor.
+- `api/app.py` (lifespan) and `api/dependencies.py`: own the pool.
+- Tests:
+  - the serial path everywhere;
+  - one real-pool equivalence test;
+  - the API lifespan.
+- `docs/architecture.md`.
 
 ## Immediate next action
 
-S7: build comparison. Pin build A, edit B, and compare their damage-vs-AC
-curves.
+Confirm the plan with the product owner: P1, then P2, with P3 optional (D8)
+and D9 for Precise. Then build P1.

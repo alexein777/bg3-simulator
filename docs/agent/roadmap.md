@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-11-08, after S6 (damage vs AC) and the D7 review. Read alongside
+Last updated 2026-11-08: after S6 (damage vs AC) and the D7 review, plus the speed plan (P1–P3). Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -59,7 +59,7 @@ the product owner's approval.
 | 13 | Minor | `numpy`, `pandas`, `scipy`, and `typer` are declared dependencies but `src` never imports them. Removing them needs approval. | `pyproject.toml` | backlog |
 | 15 | Minor | The engine doesn't clamp negative damage: a component's flat bonus can push it below 0. The UI avoids this with a minimum ability score of 8. | `engine/damage.py` | backlog |
 | 16 | Minor | UI state is lost on page reload, and there are no saved builds. | `frontend` | U2 |
-| 17 | Minor | The engine takes about 150 µs per 3-attack turn, so the chart's sweep takes about 3 s at Standard precision. The cost is spread out, with no single hotspot (profiled 2026-11-08). | `engine/` | backlog |
+| 17 | Minor | The engine takes 140–200 µs per 3-attack turn. The same dice as bare Python ints take 11 µs, so the overhead is in the per-roll objects, spread across about 250 calls per turn with no single hotspot (profiled 2026-11-08). | `engine/` | P2 |
 
 Fixed in R0, each with a regression test:
 
@@ -82,6 +82,19 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
+Speed comes first (product owner, 2026-11-08). The goal is a chart with the
+same number of turns at every AC that is still fast. The measurements behind
+P1 to P3 are in `docs/agent/current-slice.md`.
+
+- **P1: Parallel AC sweep.** `/sweep/ac` runs its ACs in a persistent process
+  pool, and the rows are bit-identical to the serial sweep. D4 already makes
+  each AC independent.
+- **P2: Engine hot path (#17).** At least 2x faster single-core turns, with the
+  seeded outputs unchanged. Then the chart uses the run's turns at every AC
+  (Quick and Standard; Precise follows D9).
+- **P3 (optional, needs D8): Split one run across processes.** Seeds per
+  fixed-size chunk, plus exact mergeable metrics from a damage histogram. Only
+  worth doing for Precise.
 - **S7: Build comparison in the UI.** Pin the current build as "A", edit a "B", and compare them against the same ACs (the notebook's core workflow).
 - **U2: Saved builds.** Keep the current build across reloads (localStorage, versioned and validated), and save, load and delete named builds. Fixes #16.
 
@@ -95,7 +108,6 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 - crit-immune targets
 - an iteration cap and streaming metrics (#11)
 - a CLI
-- engine speed (#17), for faster charts and Precise runs
 - pruning unused dependencies (#13)
 
 ## Decisions and assumptions
@@ -120,6 +132,13 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
   - Duelling allowed together with a versatile weapon's two-handed die.
 
   Each is isolated in `compile.ts` and covered by a test.
+- **D8 (open, P3 only):** split a single run across processes? A chunked seed
+  changes every seeded API number once (for example the 162,088 contract total
+  and the regression values). It doesn't depend on the worker count. The
+  notebook is unaffected.
+- **D9 (open, after P2):** at Precise (100,000 turns), what should the chart
+  use? 100,000 at each of 13 ACs is 1.3M turns. The proposal is to cap the
+  chart at 10,000 turns per AC and say so in the caption.
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
 
 **Working agreement (D2, decided 2026-11-07):**
