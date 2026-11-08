@@ -1,0 +1,260 @@
+{
+    "iterations": 10000,
+    "seed": 42,
+    "target_ac": 16,
+    "plan": {
+        "steps": [
+            {
+                "name": "1. Main hand: Dagger +1",
+                "cost": {
+                    "kind": "action",
+                    "amount": 1
+                },
+                "attack": {
+                    "name": "1. Main hand: Dagger +1",
+                    "attack_bonus": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "attribute",
+                                    "name": "Dexterity"
+                                },
+                                "flat": 4,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "proficiency",
+                                    "name": "Proficiency"
+                                },
+                                "flat": 2,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Weapon enchantment"
+                                },
+                                "flat": 1,
+                                "pool_label": null
+                            }
+                        ]
+                    },
+                    "damage": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Dagger"
+                                },
+                                "flat_bonus": 0,
+                                "pool_label": "1d4",
+                                "damage_type": "piercing",
+                                "dice_modifiers": []
+                            },
+                            {
+                                "source": {
+                                    "kind": "attribute",
+                                    "name": "Dexterity"
+                                },
+                                "flat_bonus": 4,
+                                "pool_label": null,
+                                "damage_type": "piercing",
+                                "dice_modifiers": []
+                            },
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Weapon enchantment"
+                                },
+                                "flat_bonus": 1,
+                                "pool_label": null,
+                                "damage_type": "piercing",
+                                "dice_modifiers": []
+                            }
+                        ]
+                    },
+                    "spec": {
+                        "mode": "normal",
+                        "halfling_luck": false
+                    },
+                    "crit_min": 20,
+                    "once_per_turn_damage": [
+                        {
+                            "source": {
+                                "kind": "class_feature",
+                                "name": "Sneak Attack"
+                            },
+                            "flat_bonus": 0,
+                            "pool_label": "2d6",
+                            "damage_type": "piercing",
+                            "dice_modifiers": []
+                        }
+                    ]
+                }
+            },
+            {
+                "name": "2. Off hand: Dagger +1",
+                "cost": {
+                    "kind": "bonus_action",
+                    "amount": 1
+                },
+                "attack": {
+                    "name": "2. Off hand: Dagger +1",
+                    "attack_bonus": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "attribute",
+                                    "name": "Dexterity"
+                                },
+                                "flat": 4,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "proficiency",
+                                    "name": "Proficiency"
+                                },
+                                "flat": 2,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Weapon enchantment"
+                                },
+                                "flat": 1,
+                                "pool_label": null
+                            }
+                        ]
+                    },
+                    "damage": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Dagger (off-hand)"
+                                },
+                                "flat_bonus": 0,
+                                "pool_label": "1d4",
+                                "damage_type": "piercing",
+                                "dice_modifiers": []
+                            },
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Weapon enchantment"
+                                },
+                                "flat_bonus": 1,
+                                "pool_label": null,
+                                "damage_type": "piercing",
+                                "dice_modifiers": []
+                            }
+                        ]
+                    },
+                    "spec": {
+                        "mode": "normal",
+                        "halfling_luck": false
+                    },
+                    "crit_min": 20,
+                    "once_per_turn_damage": [
+                        {
+                            "source": {
+                                "kind": "class_feature",
+                                "name": "Sneak Attack"
+                            },
+                            "flat_bonus": 0,
+                            "pool_label": "2d6",
+                            "damage_type": "piercing",
+                            "dice_modifiers": []
+                        }
+                    ]
+                }
+            },
+            {
+                "name": "3. Off hand: Dagger +1",
+                "cost": {
+                    "kind": "bonus_action",
+                    "amount": 1
+                },
+                "attack": {
+                    "name": "3. Off hand: Dagger +1",
+                    "attack_bonus": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "attribute",
+                                    "name": "Dexterity"
+                                },
+                                "flat": 4,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "proficiency",
+                                    "name": "Proficiency"
+                                },
+                                "flat": 2,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Weapon enchantment"
+                                },
+                                "flat": 1,
+                                "pool_label": null
+                            }
+                        ]
+                    },
+                    "damage": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Dagger (off-hand)"
+                                },
+                                "flat_bonus": 0,
+                                "pool_label": "1d4",
+                                "damage_type": "piercing",
+                                "dice_modifiers": []
+                            },
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Weapon enchantment"
+                                },
+                                "flat_bonus": 1,
+                                "pool_label": null,
+                                "damage_type": "piercing",
+                                "dice_modifiers": []
+                            }
+                        ]
+                    },
+                    "spec": {
+                        "mode": "normal",
+                        "halfling_luck": false
+                    },
+                    "crit_min": 20,
+                    "once_per_turn_damage": [
+                        {
+                            "source": {
+                                "kind": "class_feature",
+                                "name": "Sneak Attack"
+                            },
+                            "flat_bonus": 0,
+                            "pool_label": "2d6",
+                            "damage_type": "piercing",
+                            "dice_modifiers": []
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "budget_spec": {
+        "actions": 1,
+        "bonus_actions": 2
+    }
+}

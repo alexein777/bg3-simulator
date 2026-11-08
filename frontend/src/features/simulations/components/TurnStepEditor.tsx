@@ -13,7 +13,7 @@ import type {
     DamageComponentRequest,
     RollMode,
     TurnStepRequest,
-} from '../types';
+} from '../../../api/types';
 import { AttackBonusComponentRow } from './AttackBonusComponentRow';
 import { DamageComponentRow } from './DamageComponentRow';
 

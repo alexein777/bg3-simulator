@@ -1,5 +1,5 @@
 import { bonusComponentLabel, damageComponentLabel, planBudgetUsage } from '../plan';
-import type { TurnBudgetSpecRequest, TurnStepRequest } from '../types';
+import type { TurnBudgetSpecRequest, TurnStepRequest } from '../../../api/types';
 
 type PlanSummaryProps = {
     steps: TurnStepRequest[];

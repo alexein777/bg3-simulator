@@ -1,4 +1,4 @@
-import type { TurnSimulationResponse } from '../types';
+import type { TurnSimulationResponse } from '../../../api/types';
 
 type SimulationResultCardProps = {
     result: TurnSimulationResponse;

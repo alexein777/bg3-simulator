@@ -1,4 +1,4 @@
-import type { TurnBudgetSpecRequest } from '../types';
+import type { TurnBudgetSpecRequest } from '../../../api/types';
 
 type BudgetEditorProps = {
     budget: TurnBudgetSpecRequest;

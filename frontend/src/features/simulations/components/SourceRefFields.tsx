@@ -1,5 +1,5 @@
 import { SOURCE_KINDS } from '../plan';
-import type { SourceKind, SourceRefRequest } from '../types';
+import type { SourceKind, SourceRefRequest } from '../../../api/types';
 
 type SourceRefFieldsProps = {
     source: SourceRefRequest;

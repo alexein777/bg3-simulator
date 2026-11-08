@@ -1,0 +1,82 @@
+// Example builds to start from. They mirror the notebook's level 4 profiles
+// (notebooks/rogue_vs_fighter.ipynb).
+import type { Build, Character } from './model';
+
+const BASE_CHARACTER: Character = {
+    name: '',
+    level: 4,
+    strength: 10,
+    dexterity: 10,
+    halflingLuck: false,
+    sneakAttackDice: 0,
+    attacksPerAction: 1,
+    critThreshold: 20,
+    fastHands: false,
+    fightingStyle: 'none',
+    feats: {
+        savageAttacker: false,
+        greatWeaponMaster: false,
+        sharpshooter: false,
+        dualWielder: false,
+    },
+};
+
+export type Preset = {
+    id: string;
+    label: string;
+    description: string;
+    build: Build;
+};
+
+export const THIEF_ROGUE: Preset = {
+    id: 'thief-rogue-4',
+    label: 'Thief Rogue 4',
+    description: 'Two +1 daggers, Sneak Attack 2d6, Fast Hands for a second off-hand attack.',
+    build: {
+        character: {
+            ...BASE_CHARACTER,
+            name: 'Thief Rogue 4',
+            strength: 8,
+            dexterity: 18,
+            sneakAttackDice: 2,
+            fastHands: true,
+        },
+        mainHand: { weaponId: 'dagger', enchantment: 1, extraDamage: [] },
+        offHand: { kind: 'weapon', weapon: { weaponId: 'dagger', enchantment: 1, extraDamage: [] } },
+        turn: {
+            attacks: [
+                { id: 'attack-1', hand: 'main', rollMode: 'normal' },
+                { id: 'attack-2', hand: 'off', rollMode: 'normal' },
+                { id: 'attack-3', hand: 'off', rollMode: 'normal' },
+            ],
+            actionSurge: false,
+            blessed: false,
+        },
+    },
+};
+
+export const CHAMPION_FIGHTER: Preset = {
+    id: 'champion-fighter-4',
+    label: 'Champion Fighter 4',
+    description: '+1 greataxe, Great Weapon Fighting, Savage Attacker, crits on 19–20.',
+    build: {
+        character: {
+            ...BASE_CHARACTER,
+            name: 'Champion Fighter 4',
+            strength: 20,
+            dexterity: 12,
+            critThreshold: 19,
+            fightingStyle: 'great_weapon_fighting',
+            feats: { ...BASE_CHARACTER.feats, savageAttacker: true },
+        },
+        mainHand: { weaponId: 'greataxe', enchantment: 1, extraDamage: [] },
+        offHand: { kind: 'empty' },
+        turn: {
+            attacks: [{ id: 'attack-1', hand: 'main', rollMode: 'normal' }],
+            actionSurge: false,
+            blessed: false,
+        },
+    },
+};
+
+export const PRESETS: readonly Preset[] = [THIEF_ROGUE, CHAMPION_FIGHTER];

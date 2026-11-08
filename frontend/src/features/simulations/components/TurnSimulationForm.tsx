@@ -8,7 +8,7 @@ import {
     replaceAt,
     validatePlan,
 } from '../plan';
-import type { TurnBudgetSpecRequest, TurnSimulationResponse, TurnStepRequest } from '../types';
+import type { TurnBudgetSpecRequest, TurnSimulationResponse, TurnStepRequest } from '../../../api/types';
 import { BudgetEditor } from './BudgetEditor';
 import { PlanSummary } from './PlanSummary';
 import { SimulationResultCard } from './SimulationResultCard';

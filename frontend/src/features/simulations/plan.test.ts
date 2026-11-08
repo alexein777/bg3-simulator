@@ -10,7 +10,7 @@ import {
     replaceAt,
     validatePlan,
 } from './plan';
-import type { TurnStepRequest } from './types';
+import type { TurnStepRequest } from '../../api/types';
 
 const BUDGET = { actions: 1, bonus_actions: 1 };
 

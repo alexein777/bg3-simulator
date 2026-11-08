@@ -9,7 +9,7 @@ import type {
     SourceKind,
     TurnBudgetSpecRequest,
     TurnStepRequest,
-} from './types';
+} from '../../api/types';
 
 export const SOURCE_KINDS: SourceKind[] = [
     'weapon',
@@ -68,6 +68,7 @@ export function createDefaultDamageComponent(flatBonus = 4): DamageComponentRequ
         flat_bonus: flatBonus,
         pool_label: '1d8',
         damage_type: 'piercing',
+        dice_modifiers: [],
     };
 }
 
@@ -91,6 +92,7 @@ export function createDefaultStep(index: number): TurnStepRequest {
             damage: {
                 components: [createDefaultDamageComponent(index === 1 ? 4 : 1)],
             },
+            once_per_turn_damage: [],
         },
     };
 }

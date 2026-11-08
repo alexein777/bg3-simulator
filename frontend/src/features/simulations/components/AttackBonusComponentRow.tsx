@@ -1,4 +1,4 @@
-import type { AttackBonusComponentRequest } from '../types';
+import type { AttackBonusComponentRequest } from '../../../api/types';
 import { SourceRefFields } from './SourceRefFields';
 
 type AttackBonusComponentRowProps = {

@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
-import type { TurnSimulationRequest } from '../types';
+import type { TurnSimulationRequest } from '../../../api/types';
 import { TurnSimulationForm } from './TurnSimulationForm';
 
 const RESPONSE = {

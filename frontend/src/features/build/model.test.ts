@@ -1,0 +1,184 @@
+import { describe, expect, test } from 'vitest';
+
+import {
+    addAttack,
+    canAddAttack,
+    equipMainHand,
+    equipOffHand,
+    fillTurn,
+    moveAttack,
+    removeAttack,
+    setAllRollModes,
+    setOffHand,
+    setRollMode,
+    turnResources,
+    updateCharacter,
+    updateFeats,
+    updateMainHand,
+    updateOffHandWeapon,
+    updateTurn,
+    type Build,
+} from './model';
+import { CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
+
+const ROGUE = THIEF_ROGUE.build;
+const FIGHTER = CHAMPION_FIGHTER.build;
+
+function withoutAttacks(build: Build): Build {
+    return { ...build, turn: { ...build.turn, attacks: [] } };
+}
+
+function hands(build: Build): string[] {
+    return build.turn.attacks.map((a) => a.hand);
+}
+
+describe('turnResources', () => {
+    test('counts one action and one bonus action by default', () => {
+        expect(turnResources(FIGHTER)).toEqual({
+            actionAttacks: 1,
+            usedActionAttacks: 1,
+            bonusActions: 1,
+            usedBonusActions: 0,
+        });
+    });
+
+    test('adds Fast Hands, Action Surge and Extra Attack', () => {
+        const build = updateTurn(updateCharacter(ROGUE, { attacksPerAction: 2 }), {
+            actionSurge: true,
+        });
+        expect(turnResources(build)).toEqual({
+            actionAttacks: 4,
+            usedActionAttacks: 1,
+            bonusActions: 2,
+            usedBonusActions: 2,
+        });
+    });
+});
+
+describe('canAddAttack', () => {
+    test('needs a free action attack for the main hand', () => {
+        expect(canAddAttack(FIGHTER, 'main')).toBe(false);
+        expect(canAddAttack(updateCharacter(FIGHTER, { attacksPerAction: 2 }), 'main')).toBe(
+            true,
+        );
+    });
+
+    test('needs an off-hand weapon and a free bonus action for the off hand', () => {
+        expect(canAddAttack(FIGHTER, 'off')).toBe(false);
+        expect(canAddAttack(ROGUE, 'off')).toBe(false);
+        expect(canAddAttack(removeAttack(ROGUE, 'attack-3'), 'off')).toBe(true);
+    });
+});
+
+describe('attack list transitions', () => {
+    test('addAttack appends with a new id and copies the last roll mode', () => {
+        const advantaged = setAllRollModes(removeAttack(ROGUE, 'attack-1'), 'advantage');
+        const added = addAttack(advantaged, 'main');
+
+        expect(added.turn.attacks.map((a) => a.id)).toEqual(['attack-2', 'attack-3', 'attack-4']);
+        expect(added.turn.attacks[2]).toEqual({
+            id: 'attack-4',
+            hand: 'main',
+            rollMode: 'advantage',
+        });
+        expect(addAttack(withoutAttacks(ROGUE), 'main').turn.attacks).toEqual([
+            { id: 'attack-1', hand: 'main', rollMode: 'normal' },
+        ]);
+    });
+
+    test('removeAttack drops only that attack and leaves the original untouched', () => {
+        const removed = removeAttack(ROGUE, 'attack-2');
+        expect(removed.turn.attacks.map((a) => a.id)).toEqual(['attack-1', 'attack-3']);
+        expect(ROGUE.turn.attacks).toHaveLength(3);
+    });
+
+    test('moveAttack swaps neighbours and ignores moves past either end', () => {
+        expect(hands(moveAttack(ROGUE, 'attack-2', -1))).toEqual(['off', 'main', 'off']);
+        expect(moveAttack(ROGUE, 'attack-1', -1)).toBe(ROGUE);
+        expect(moveAttack(ROGUE, 'attack-3', 1)).toBe(ROGUE);
+        expect(moveAttack(ROGUE, 'missing', 1)).toBe(ROGUE);
+    });
+
+    test('setRollMode changes one attack and setAllRollModes changes every attack', () => {
+        const one = setRollMode(ROGUE, 'attack-2', 'disadvantage');
+        expect(one.turn.attacks.map((a) => a.rollMode)).toEqual([
+            'normal',
+            'disadvantage',
+            'normal',
+        ]);
+        const all = setAllRollModes(one, 'advantage');
+        expect(all.turn.attacks.map((a) => a.rollMode)).toEqual([
+            'advantage',
+            'advantage',
+            'advantage',
+        ]);
+    });
+
+    test('fillTurn spends every action, then every bonus action', () => {
+        expect(hands(fillTurn(withoutAttacks(ROGUE)))).toEqual(['main', 'off', 'off']);
+        expect(hands(fillTurn(withoutAttacks(FIGHTER)))).toEqual(['main']);
+
+        const surging = updateTurn(updateCharacter(FIGHTER, { attacksPerAction: 2 }), {
+            actionSurge: true,
+        });
+        expect(hands(fillTurn(surging))).toEqual(['main', 'main', 'main', 'main']);
+    });
+});
+
+describe('equipment transitions', () => {
+    test('a two-handed main-hand weapon empties the off hand', () => {
+        const equipped = equipMainHand(ROGUE, 'greatsword');
+        expect(equipped.offHand).toEqual({ kind: 'empty' });
+        expect(equipped.mainHand).toEqual({
+            weaponId: 'greatsword',
+            enchantment: 1,
+            extraDamage: [],
+        });
+    });
+
+    test('a one-handed main-hand weapon keeps the off hand', () => {
+        expect(equipMainHand(ROGUE, 'shortsword').offHand).toBe(ROGUE.offHand);
+    });
+
+    test('equipOffHand holds nothing, a shield, or a weapon that keeps its enchantment', () => {
+        expect(equipOffHand(ROGUE, 'shield').offHand).toEqual({ kind: 'shield' });
+        expect(equipOffHand(ROGUE, 'empty').offHand).toEqual({ kind: 'empty' });
+        expect(equipOffHand(ROGUE, 'scimitar').offHand).toEqual({
+            kind: 'weapon',
+            weapon: { weaponId: 'scimitar', enchantment: 1, extraDamage: [] },
+        });
+        expect(equipOffHand(FIGHTER, 'dagger').offHand).toEqual({
+            kind: 'weapon',
+            weapon: { weaponId: 'dagger', enchantment: 0, extraDamage: [] },
+        });
+        expect(() => equipOffHand(ROGUE, 'lightsaber')).toThrow('Unknown weapon: lightsaber');
+    });
+
+    test('updateOffHandWeapon changes an off-hand weapon and ignores an empty hand', () => {
+        const changed = updateOffHandWeapon(ROGUE, { enchantment: 3 });
+        expect(changed.offHand).toEqual({
+            kind: 'weapon',
+            weapon: { weaponId: 'dagger', enchantment: 3, extraDamage: [] },
+        });
+        expect(updateOffHandWeapon(FIGHTER, { enchantment: 3 })).toBe(FIGHTER);
+    });
+
+    test('updateMainHand and setOffHand replace only their slot', () => {
+        const enchanted = updateMainHand(FIGHTER, { enchantment: 3 });
+        expect(enchanted.mainHand.enchantment).toBe(3);
+        expect(enchanted.mainHand.weaponId).toBe('greataxe');
+
+        const shielded = setOffHand(ROGUE, { kind: 'shield' });
+        expect(shielded.offHand).toEqual({ kind: 'shield' });
+        expect(shielded.mainHand).toBe(ROGUE.mainHand);
+    });
+});
+
+test('updateCharacter and updateFeats merge changes immutably', () => {
+    const changed = updateFeats(updateCharacter(ROGUE, { level: 5 }), { sharpshooter: true });
+
+    expect(changed.character.level).toBe(5);
+    expect(changed.character.feats).toEqual({ ...ROGUE.character.feats, sharpshooter: true });
+    expect(ROGUE.character.level).toBe(4);
+    expect(ROGUE.character.feats.sharpshooter).toBe(false);
+});

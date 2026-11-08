@@ -1,3 +1,5 @@
+// Request and response shapes of the backend API (src/bg3sim/api/schemas).
+
 export type HealthResponse = {
     status: 'ok' | string;
 };
@@ -46,6 +48,9 @@ export type DamageType =
     | 'radiant'
     | 'psychic';
 
+/** Applied by the backend in BG3 order (GWF first), whatever the list order. */
+export type DamageDiceModifier = 'great_weapon_fighting' | 'savage_attacker';
+
 export type AttackBonusComponentRequest = {
     source: SourceRefRequest;
     flat: number;
@@ -61,6 +66,7 @@ export type DamageComponentRequest = {
     flat_bonus: number;
     pool_label: string | null;
     damage_type: DamageType;
+    dice_modifiers: DamageDiceModifier[];
 };
 
 export type DamageProfileRequest = {
@@ -78,6 +84,7 @@ export type AttackProfileRequest = {
     damage: DamageProfileRequest;
     spec: D20TestSpecRequest;
     crit_min: number;
+    once_per_turn_damage: DamageComponentRequest[];
 };
 
 export type ActionType = 'action' | 'bonus_action';
@@ -117,8 +124,15 @@ export type TurnMetrics = {
     nat1_rate: number;
 };
 
+export type SourceDamage = {
+    kind: SourceKind;
+    name: string;
+    mean_damage: number;
+};
+
 export type TurnSimulationResponse = {
     sample_size: number;
     seed: number | null;
     metrics: TurnMetrics;
+    damage_by_source: SourceDamage[];
 };

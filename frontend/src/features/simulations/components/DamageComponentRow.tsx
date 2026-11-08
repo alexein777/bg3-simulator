@@ -1,5 +1,5 @@
 import { DAMAGE_TYPES } from '../plan';
-import type { DamageComponentRequest, DamageType } from '../types';
+import type { DamageComponentRequest, DamageType } from '../../../api/types';
 import { SourceRefFields } from './SourceRefFields';
 
 type DamageComponentRowProps = {
