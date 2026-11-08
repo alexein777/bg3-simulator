@@ -38,10 +38,10 @@ implementation.
 | Package | Responsibility | Key items |
 |---|---|---|
 | `domain/` | Immutable value objects, validated at construction (raise `InvalidInputError`), plus checking a plan against its budget | `Die`, `DicePool`, `PoolRoll`, `SourceRef`, `AttackBonus(Component)`, `AttackProfile`, `DamageComponent`, `DamageProfile`, `D20TestSpec`, `TurnStep`, `TurnPlan`, `TurnBudgetSpec`, `TurnResult`, the predicates (`HadHit`, `HadCrit`, `LastAttackWasCrit`, `And`, `Or`, `Not`), `validate_turn_plan`, `RandomSource` |
-| `engine/` | Rule resolution. Every random draw goes through a `RandomSource` | `RNG`, `roll_d20_test`, `roll_pool`, `classify_attack_roll` (pure), `resolve_attack_roll`, `roll_damage`, `resolve_attack`, `ActionBudget`, `resolve_turn`, `simulate_turns` → `TurnsSimResult`, dice modifiers (`RerollOnceIfIn`, `RollEachDieTwiceKeepHigher`) |
-| `reporting/` | Statistics over a run, plus matplotlib helpers for notebooks | `TurnSimulationMetrics.from_result()` (frozen, computed eagerly in one pass), `percentile`, `ecdf`, `running_mean`, per-source and per-type aggregates, `PlotFigure` with `plot_*` primitives |
+| `engine/` | Rule resolution. Every random draw goes through a `RandomSource` | `RNG`, `roll_d20_test`, `roll_pool`, `classify_attack_roll` (pure), `resolve_attack_roll`, `roll_damage`, `resolve_attack`, `ActionBudget`, `resolve_turn`, `simulate_turns` → `TurnsSimResult` (keeps every turn) and `iter_turns` (the same turns, one at a time; inputs checked once, up front), `roll_pool_total`, dice modifiers (`RerollOnceIfIn`, `RollEachDieTwiceKeepHigher`) |
+| `reporting/` | Statistics over a run, plus matplotlib helpers for notebooks | `TurnStats` (running totals, fed one turn at a time; keeps one int per turn), `TurnSimulationMetrics.from_result()` (frozen; computed through `TurnStats`, so both give identical numbers), `percentile`, `ecdf`, `running_mean`, per-source and per-type aggregates, `PlotFigure` with `plot_*` primitives |
 | `scenarios/` | Reusable setups and parameter sweeps | `sweep_ac` (one shared RNG stream; the notebook uses it) → `list[SweepRow]` with the full results; `sweep_ac_seeded` (a fresh `RNG(seed)` per AC; the API uses it; optional `executor` to run ACs in parallel) → `list[AcMetricsRow]`, metrics only; `presets.default_turn_plan()` |
-| `application/` | Use cases. Validates requests up front, builds the seeded RNG, wraps execution failures | `SimulationService(sweep_executor=None)` with `.simulate_turns` and `.sweep_ac`, request and result DTOs |
+| `application/` | Use cases. Validates requests up front, builds the seeded RNG, folds the turns into `TurnStats`, wraps execution failures | `SimulationService(sweep_executor=None)` with `.simulate_turns` and `.sweep_ac`, request and result DTOs |
 | `api/` | Transport. Pydantic schemas (using the domain enums), schema-to-domain mappers, table-driven exception-to-HTTP mapping, and the sweep's process pool | `create_app(sweep_workers=None)` (the lifespan keeps a spawn-context `ProcessPoolExecutor` of `BG3SIM_WORKERS` processes, by default one per CPU, in `app.state.sweep_executor`; `1` means no pool), `mappers.py` (incl. named `dice_modifiers` → BG3-ordered modifiers), `exceptions.ERROR_RESPONSES`, `GET /health`, `POST /api/v1/simulations/turns` (accepts `once_per_turn_damage`; returns `damage_by_source`), `POST /api/v1/simulations/sweep/ac` (accepts `plan`/`budget_spec` like `/turns`, otherwise the default plan; `ac_values` from 1 to 40, at most 40 of them; a row equals `/turns` at that AC with the same seed and iterations) |
 | `frontend/` | Vite + React 18 + TypeScript, on one page. A **build editor**: the user describes a BG3 character, and the frontend compiles it into a turn plan | `api/` (`client.ts`, `types.ts` mirroring the API schemas by hand); `features/build/` pure TS model: `rules.ts`, `weapons.ts` (catalog), `model.ts` (types and pure transitions), `compile.ts` (build → request, plus the summary line), `validate.ts` (blocking issues), `presets.ts`, `acChart.ts` (which ACs to chart, the sweep request, chart geometry); `features/build/components/` panels (`CharacterPanel`, `EquipmentPanel`, `TurnPanel` + `AttackCard`, `TargetPanel`, `RunPanel`, `ResultsPanel` + `AcChart`, `ApiStatus`) under `BuildSimulator` (state; a run is `/turns`, then a `/sweep/ac` for the chart); `components/ui/` primitives (`NumberStepper`, `SegmentedControl`, `SelectField`, `ToggleField`, `Panel`) |
 
@@ -136,7 +136,7 @@ become `UseCaseExecutionError`.
 Backend (venv at `./env`, Python 3.12.3). Every check below passes clean:
 
 ```bash
-./env/bin/pytest                                          # 299 tests
+./env/bin/pytest                                          # 309 tests
 ./env/bin/pytest --cov=bg3sim --cov-report=term-missing   # 100% branch coverage; gate is 95%
 ./env/bin/ruff check .                                    # lint (notebooks/ excluded)
 ./env/bin/ruff format --check .                           # format (single quotes)
@@ -150,7 +150,7 @@ build info goes to `node_modules/.tmp`:
 ```bash
 cd frontend
 npm run typecheck   # tsc -b over tsconfig.app.json (src) and tsconfig.node.json (vite config)
-npm run test        # vitest: 126 tests
+npm run test        # vitest: 127 tests
 npm run build       # typecheck + vite build to dist/ (gitignored)
 ```
 
@@ -205,17 +205,53 @@ damage is now computed once instead of once per statistic.
 
 - The gain is about 2x, not 12x. Only 2 of the chip's 10 cores are
   performance cores, and all-core clocks drop under load.
-- A single 10,000-turn run takes about 1.5 s, so a 3-attack turn costs
-  140–200 µs. The same dice as bare Python ints take 11 µs, so the cost is in
-  per-roll objects, with no single hotspot. That's roadmap slice P2.
+- Before P2, a single 10,000-turn run took about 1.5 s, so a 3-attack turn
+  cost 140–200 µs. The same dice as bare Python ints take 11 µs, so the cost
+  was in per-roll objects, with no single hotspot.
 - The `--reload` dev server watches the whole repo unless given
   `--reload-dir src`. Watching the whole repo, `node_modules` and both venvs
   included, costs about 75% of a core all the time; with `--reload-dir src`
   it's about 1%.
 
-Every `TurnResult` is kept in memory. The API allows up to 2,000,000
-iterations, which extrapolates to tens of seconds and more than 1 GB for
-multi-attack plans (backlog #11). In a pooled sweep, each worker holds one AC's
-results at a time, so the worst case grows with the worker count. If a worker
-dies, for example out of memory, that sweep fails with a 500, and so do later
-sweeps until the server restarts (#18).
+**Engine hot path (P2, 2026-11-08).** Seeded outputs are unchanged.
+Measured with paired, alternating runs: a long-lived process per version and
+the same request back to back, because this laptop's speed drifts too much for
+before-and-after runs.
+
+| Path, Thief Rogue fixture | Before P2 (median) | After P2 (median) | Speedup (median of 12 pairs) |
+|---|---|---|---|
+| `/turns` service, 10,000 turns at AC 16 | 2,143 ms | 1,034 ms | 2.0x |
+| One sweep AC, 10,000 turns at AC 22 | 1,529 ms | 991 ms | 1.5x |
+| HTTP: 13 ACs × 10,000, 12 workers | 9.3–11.1 s | 5.8–8.6 s | about 1.5x |
+
+Over HTTP on the live dev server, a Standard run shows its headline after
+about 1 s. The chart, 10,000 turns at each of 13 ACs, follows 4.7–6.9 s later.
+At Quick it's 0.1 s, then 0.85 s.
+
+Where the time went:
+
+1. **Keeping every turn.** The API's runs now fold turns into `TurnStats` as
+   they're made, instead of keeping every `TurnResult`. With every turn kept,
+   per-turn cost grew with run length (61, 82 and 121 µs per turn at 2k, 10k
+   and 50k turns, GC off), and the garbage collector rescanned the growing
+   heap (82 → 108 µs at 10k, GC on).
+2. **Python-level hashing of `SourceRef`** (the dataclass `__hash__` plus
+   `Enum.__hash__`) for the per-source totals. `TurnStats` keys by object id
+   and merges equal sources at the end.
+3. **Per-turn and per-roll overhead:**
+   - the plan was revalidated on every turn;
+   - `TurnResult` was rebuilt after every attack;
+   - `dataclasses.replace` ran in `ActionBudget.pay`;
+   - generator sums;
+   - a `PoolRoll` was built only to read its total;
+   - `random.randint` was called where `randrange(a, b + 1)` does the same.
+
+A 3-attack turn now makes about 148 Python calls, down from about 290. About
+15% of the time is still in `random.randrange`. Skipping it would mean the
+private `_randbelow`, so it stays.
+
+The API keeps one int per turn (about 8 bytes), so 2,000,000 iterations need
+about 16 MB, not more than 1 GB. They still take minutes (#11). The notebook's
+`simulate_turns` keeps every turn, as its plots need them. If a sweep worker
+dies, for example killed by the OS, that sweep fails with a 500, and so do
+later sweeps until the server restarts (#18).

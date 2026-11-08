@@ -49,6 +49,13 @@ the product owner's approval.
     CPU). The rows are identical to the serial sweep. The chart's sweep at
     1,000 turns per AC went from about 2 s to about 1.2 s; at 10,000 per AC,
     from 21–30 s to 11–12 s.
+14. **P2 engine hot path (2026-11-08, `master`).** Seeded outputs are unchanged.
+    - API runs fold their turns into `TurnStats` instead of keeping every
+      `TurnResult`.
+    - The plan is checked once per run, and the per-roll overhead is cut.
+    - `/turns` is 2.0x faster; the 13-AC × 10,000 sweep goes from 9–11 s to
+      6–9 s.
+    - The chart uses the run's turns at every AC, up to 10,000 (D9).
 
 ## Uncommitted work (product owner's)
 
@@ -60,11 +67,11 @@ the product owner's approval.
 
 | # | Severity | Issue | Where | Slice |
 |---|---|---|---|---|
-| 11 | Minor | The API allows 2M iterations, about 30 s and more than 1 GB. | `api/schemas/simulation.py` | backlog |
+| 11 | Minor | The API allows 2M iterations: about 16 MB since P2, but minutes of CPU. | `api/schemas/simulation.py` | backlog |
 | 13 | Minor | `numpy`, `pandas`, `scipy`, and `typer` are declared dependencies but `src` never imports them. Removing them needs approval. | `pyproject.toml` | backlog |
 | 15 | Minor | The engine doesn't clamp negative damage: a component's flat bonus can push it below 0. The UI avoids this with a minimum ability score of 8. | `engine/damage.py` | backlog |
 | 16 | Minor | UI state is lost on page reload, and there are no saved builds. | `frontend` | U2 |
-| 17 | Minor | The engine takes 140–200 µs per 3-attack turn. The same dice as bare Python ints take 11 µs, so the overhead is in the per-roll objects, spread across about 250 calls per turn with no single hotspot (profiled 2026-11-08). | `engine/` | P2 |
+| 17 | Minor | After P2, a 3-attack turn takes about 65–100 µs and about 148 Python calls; the same dice as bare ints take 11 µs. The rest is spread out: result objects, the action budget, and `random.randrange` (about 15%). A Standard chart takes 5–7 s on this laptop. | `engine/` | backlog |
 | 18 | Minor | If a sweep worker process dies (for example out of memory), every later sweep fails with a 500 until the server restarts. The pool isn't replaced. | `api/app.py` | backlog |
 
 Fixed in R0, each with a regression test:
@@ -92,12 +99,9 @@ Speed comes first (product owner, 2026-11-08). The goal is a chart with the
 same number of turns at every AC that is still fast. The measurements behind
 P1 to P3 are in `docs/architecture.md` (Performance).
 
-- **P2: Engine hot path (#17).** At least 2x faster single-core turns, with the
-  seeded outputs unchanged. Then the chart uses the run's turns at every AC
-  (Quick and Standard; Precise follows D9).
 - **P3 (optional, needs D8): Split one run across processes.** Seeds per
-  fixed-size chunk, plus exact mergeable metrics from a damage histogram. Only
-  worth doing for Precise.
+  fixed-size chunk, and `TurnStats` merged across chunks. Only worth doing for
+  Precise.
 - **S7: Build comparison in the UI.** Pin the current build as "A", edit a "B", and compare them against the same ACs (the notebook's core workflow).
 - **U2: Saved builds.** Keep the current build across reloads (localStorage, versioned and validated), and save, load and delete named builds. Fixes #16.
 

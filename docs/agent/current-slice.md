@@ -1,38 +1,62 @@
 # Current slice
 
-**P2: Engine hot path (#17)**
+**P2: Engine hot path (#17), plus equal turns per chart AC**
 
-**Status:** `in_progress` (2026-11-08). P1 is verified and committed.
+**Status:** `verified` (2026-11-08). P1 is committed (`4260fa7`); P2 commits
+follow this file.
 
-**Goal:** single-core turns at least 2x faster, with every seeded output
-unchanged. Then the chart uses the run's turns at every AC, up to 10,000 (D9).
+## What changed
 
-## Acceptance criteria
+- **Engine:**
+  - `iter_turns` checks the inputs once, then yields turns. `simulate_turns`
+    is a list of them.
+  - `resolve_turn` = `check_turn_inputs` + `resolve_checked_turn`. It builds
+    its `TurnResult` once, plus one per conditional step.
+- **Hot path:**
+  - `roll_pool_total` (no `PoolRoll` when there are no modifiers);
+  - `ActionBudget.pay` without `dataclasses.replace`;
+  - riders only on a hit;
+  - list sums;
+  - a direct d20 draw;
+  - `RNG.randint` → `randrange(a, b + 1)`. A test pins it against
+    `random.randint`.
+- **Reporting:** `TurnStats`, a running accumulator with one int per turn.
+  - Per-source totals are keyed by object id, then merged.
+  - `TurnSimulationMetrics.from_result` uses it.
+  - The service and sweep workers fold turns into it directly.
+- **Frontend:** `chartTurnsPerAc = min(iterations, 10,000)` (D9). The caption
+  says "Every AC uses N turns.", or names the target's larger sample at
+  Precise.
 
-1. The seeded regression pins and contract totals are unchanged, and so are
-   all existing tests. RNG draw order is part of the contract.
-2. The 10,000-turn Thief Rogue run is at least 2x faster, measured on the same
-   machine before and after.
-3. No rule or API change.
-4. Chart: `chartTurnsPerAc(iterations) = min(iterations, 10,000)`, with the
-   caption updated. The Standard chart's time is measured over HTTP.
+## Acceptance evidence (2026-11-08)
 
-## P1 evidence (2026-11-08)
+1. **Seeded outputs unchanged:**
+   - the regression pins, the contract totals (162,088) and every existing
+     test pass unmodified;
+   - the only test edit repoints a mock from `simulate_turns` to `iter_turns`;
+   - HTTP rows were identical between the old and new servers.
+2. **Speed** (12 paired, alternating rounds):
+   - `/turns` at 10,000 turns: 2.0x (median 2,143 → 1,034 ms);
+   - one sweep AC: 1.5x;
+   - 13 ACs × 10,000 over HTTP: 9.3–11.1 s → 5.8–8.6 s.
+3. **Gates:**
+   - pytest: 309 tests, 100% branch coverage;
+   - ruff, format and mypy (90 files) clean;
+   - vitest: 127 tests; `tsc -b` clean.
+4. **Live dev server** (the UI's request sequence):
+   - Standard: headline about 1 s, chart 4.7–6.9 s later;
+   - Quick: 0.1 s, then 0.85 s.
 
-- **Gates:**
-  - pytest: 299 tests, 100% branch coverage;
-  - ruff, format and mypy (90 files) clean.
-- **Tests:**
-  - a real two-worker pool equals the serial sweep, in scenarios and through
-    the API lifespan;
-  - the pool is shut down on exit.
-- **Live dev server** (12 workers): the 13-AC sweep is identical to serial,
-  1.24 s vs about 2 s.
-- **Separate server** (13 ACs, serial vs 12 workers):
-  - at 1,000 turns per AC: 1.9–2.1 s vs 1.0–1.5 s;
-  - at 10,000 turns per AC: 21–30 s vs 11–12 s.
+## Open points
+
+- A Standard chart now takes 5–7 s on this laptop. Options, if that's too
+  slow:
+  - a progressive chart (1,000 turns first, then refined; the shorter run's
+    streams are prefixes of the longer one);
+  - a lower cap;
+  - P3.
+- #18: a dead worker breaks sweeps until the server restarts.
 
 ## Immediate next action
 
-Profile `resolve_turn` → `resolve_attack` → `roll_damage` and the per-roll
-value objects. Optimize without changing the order of draws.
+S7: build comparison (pin A, edit B, and compare the curves).

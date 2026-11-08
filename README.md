@@ -86,8 +86,9 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
 5. **Target:** set the AC (1–36, slider or stepper), then press **Run
    simulation**. Results show:
    - the average damage per turn, and the change since the previous run;
-   - a **damage vs AC** chart, with the previous run as a dashed line. Tap,
-     drag or use the arrow keys to read any AC;
+   - a **damage vs AC** chart, with the previous run as a dashed line. Every
+     AC uses the run's turns, up to 10,000. Tap, drag or use the arrow keys to
+     read any AC;
    - where the damage comes from.
 
 The game rules the UI applies are listed in `docs/mechanics.md` ("UI build
