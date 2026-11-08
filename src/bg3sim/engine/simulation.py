@@ -1,11 +1,11 @@
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from bg3sim.domain.attacks import AttackResult
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan, TurnResult
 from bg3sim.engine.exceptions import SimulationParameterError
-from bg3sim.engine.turn import resolve_turn
+from bg3sim.engine.turn import check_turn_inputs, resolve_checked_turn
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,14 +38,29 @@ def simulate_turns(
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
 ) -> TurnsSimResult:
     """Resolve ``n_turns`` independent turns of ``plan`` from one RNG stream."""
+    return TurnsSimResult(
+        turns=list(iter_turns(rng, plan, target_ac, n_turns, budget_spec))
+    )
+
+
+def iter_turns(
+    rng: RandomSource,
+    plan: TurnPlan,
+    target_ac: int,
+    n_turns: int,
+    budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
+) -> Iterator[TurnResult]:
+    """
+    The turns of ``simulate_turns``, one at a time, so a caller can fold them
+    into statistics without keeping them all.
+
+    The inputs are checked now, not on the first ``next()``, and only once:
+    each turn is then exactly ``resolve_turn``.
+    """
     if n_turns <= 0:
         raise SimulationParameterError('n_turns must be positive')
 
-    return TurnsSimResult(
-        turns=[
-            resolve_turn(
-                rng=rng, plan=plan, target_ac=target_ac, budget_spec=budget_spec
-            )
-            for _ in range(n_turns)
-        ]
+    check_turn_inputs(plan, target_ac, budget_spec)
+    return (
+        resolve_checked_turn(rng, plan, target_ac, budget_spec) for _ in range(n_turns)
     )

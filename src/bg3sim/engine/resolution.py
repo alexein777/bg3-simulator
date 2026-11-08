@@ -7,7 +7,7 @@ from bg3sim.domain.attacks import (
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.types import HitOutcome
-from bg3sim.engine.rolls import roll_d20_test, roll_pool
+from bg3sim.engine.rolls import roll_d20_test, roll_pool_total
 
 
 def roll_attack_bonus(
@@ -18,7 +18,7 @@ def roll_attack_bonus(
     for component in attack_bonus.components:
         amount = component.flat
         if component.pool is not None:
-            amount += roll_pool(rng, pool=component.pool).total
+            amount += roll_pool_total(rng, pool=component.pool)
 
         contributions.append(
             AttackBonusRollContribution(source=component.source, amount=amount)

@@ -7,7 +7,7 @@ from bg3sim.domain.dice import DicePool, PoolRoll
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.types import RollMode
 from bg3sim.engine.rng import RNG
-from bg3sim.engine.rolls import roll_d20_test, roll_pool
+from bg3sim.engine.rolls import roll_d20_test, roll_pool, roll_pool_total
 from tests.support import ScriptedRandom, exact_distribution
 
 NORMAL = D20TestSpec(mode=RollMode.NORMAL)
@@ -159,3 +159,16 @@ def test_roll_pool_applies_modifiers_in_order() -> None:
 
     assert add_then_double.rolls == (4, 8)
     assert double_then_add.rolls == (3, 7)
+
+
+@pytest.mark.parametrize('modifiers', [[], [_AddToEachDie(1), _DoubleEachDie()]])
+def test_roll_pool_total_is_the_roll_pool_total_from_the_same_draws(
+    modifiers: list[_AddToEachDie | _DoubleEachDie],
+) -> None:
+    pool = DicePool.from_label('3d20')
+    rng = ScriptedRandom([4, 7, 2])
+
+    total = roll_pool_total(rng, pool, modifiers)
+
+    assert rng.remaining == 0
+    assert total == roll_pool(ScriptedRandom([4, 7, 2]), pool, modifiers).total

@@ -8,7 +8,7 @@ from bg3sim.domain.damages import (
 )
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.types import HitOutcome
-from bg3sim.engine.rolls import roll_pool
+from bg3sim.engine.rolls import roll_pool_total
 
 
 def roll_damage(
@@ -48,8 +48,8 @@ def _roll_component(
 ) -> int:
     amount = 0
     if component.pool is not None:
-        modifiers = component.dice_modifiers
+        modifiers = component.dice_modifiers if component.applied_modifiers else ()
         for _ in range(pool_rolls):
-            amount += roll_pool(rng, pool=component.pool, modifiers=modifiers).total
+            amount += roll_pool_total(rng, pool=component.pool, modifiers=modifiers)
 
     return amount + component.flat_bonus

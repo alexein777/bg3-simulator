@@ -64,8 +64,10 @@ class DicePool:
         return self.count * (self.die.sides + 1) / 2
 
     def roll(self, rng: RandomSource) -> 'PoolRoll':
+        # Each die is Die.roll, inlined: this is the engine's hottest loop.
+        randint, sides = rng.randint, self.die.sides
         return PoolRoll(
-            pool=self, rolls=tuple(self.die.roll(rng) for _ in range(self.count))
+            pool=self, rolls=tuple([randint(1, sides) for _ in range(self.count)])
         )
 
     @classmethod
@@ -98,8 +100,8 @@ class PoolRoll:
                 f'({self.pool.count})'
             )
 
-        sides = self.pool.die.sides
-        if any(r < 1 or r > sides for r in self.rolls):
+        # Non-empty: the count check above and DicePool.count >= 1.
+        if min(self.rolls) < 1 or max(self.rolls) > self.pool.die.sides:
             raise InvalidInputError('roll out of bounds for die sides')
 
     @property

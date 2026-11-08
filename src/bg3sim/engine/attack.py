@@ -3,6 +3,7 @@ from collections.abc import Collection
 from bg3sim.domain.attacks import AttackProfile, AttackResult
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.sources import SourceRef
+from bg3sim.domain.types import HitOutcome
 from bg3sim.engine.damage import roll_damage
 from bg3sim.engine.resolution import resolve_attack_roll
 
@@ -26,15 +27,19 @@ def resolve_attack(
         target_ac=target_ac,
         crit_min=profile.crit_min,
     )
-    damage_result = roll_damage(
-        rng,
-        profile=profile.damage,
-        hit_outcome=attack_roll_result.hit_outcome,
-        riders=[
+    hit_outcome = attack_roll_result.hit_outcome
+    # A miss deals no damage, so it never needs the riders.
+    riders = (
+        [
             rider
             for rider in profile.once_per_turn_damage
             if rider.source not in spent_once_per_turn
-        ],
+        ]
+        if profile.once_per_turn_damage and hit_outcome != HitOutcome.MISS
+        else []
+    )
+    damage_result = roll_damage(
+        rng, profile=profile.damage, hit_outcome=hit_outcome, riders=riders
     )
     return AttackResult(
         attack_roll_result=attack_roll_result,

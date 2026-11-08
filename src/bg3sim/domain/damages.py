@@ -72,4 +72,4 @@ class DamageResult:
 
     @property
     def total(self) -> int:
-        return sum(c.amount for c in self.contributions)
+        return sum([c.amount for c in self.contributions])

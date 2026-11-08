@@ -1,10 +1,11 @@
 import pytest
 
-from bg3sim.domain.turns import TurnResult
+from bg3sim.domain.exceptions import TurnPlanValidationError
+from bg3sim.domain.turns import TurnBudgetSpec, TurnResult
 from bg3sim.engine.exceptions import SimulationParameterError
 from bg3sim.engine.rng import RNG
-from bg3sim.engine.simulation import TurnsSimResult, simulate_turns
-from tests.support import action_and_bonus_action_plan, attack_result
+from bg3sim.engine.simulation import TurnsSimResult, iter_turns, simulate_turns
+from tests.support import ScriptedRandom, action_and_bonus_action_plan, attack_result
 
 
 def test_turns_sim_result_requires_at_least_one_turn() -> None:
@@ -42,3 +43,35 @@ def test_simulate_turns_runs_requested_turns_reproducibly() -> None:
     assert len(sim1.turns) == 200
     assert all(len(turn.attacks) == 2 for turn in sim1.turns)
     assert sim1 == sim2
+
+
+def test_iter_turns_yields_the_turns_of_simulate_turns() -> None:
+    plan, budget = action_and_bonus_action_plan()
+
+    turns = iter_turns(RNG(seed=9), plan, target_ac=14, n_turns=50, budget_spec=budget)
+
+    assert list(turns) == list(
+        simulate_turns(RNG(seed=9), plan, 14, n_turns=50, budget_spec=budget).turns
+    )
+
+
+@pytest.mark.parametrize(
+    ('target_ac', 'n_turns', 'budget', 'error', 'message'),
+    [
+        (14, 0, TurnBudgetSpec(), SimulationParameterError, 'n_turns must be positive'),
+        (0, 5, TurnBudgetSpec(), SimulationParameterError, 'Target AC must be'),
+        (14, 5, TurnBudgetSpec(bonus_actions=0), TurnPlanValidationError, 'bonus'),
+    ],
+)
+def test_iter_turns_checks_its_inputs_before_the_first_turn(
+    target_ac: int,
+    n_turns: int,
+    budget: TurnBudgetSpec,
+    error: type[Exception],
+    message: str,
+) -> None:
+    plan, _ = action_and_bonus_action_plan()
+    rng = ScriptedRandom([])  # any draw would fail the test
+
+    with pytest.raises(error, match=message):
+        iter_turns(rng, plan, target_ac, n_turns, budget)

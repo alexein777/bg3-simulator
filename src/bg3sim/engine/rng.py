@@ -18,4 +18,6 @@ class RNG:
         self._random = random.Random(self.seed)
 
     def randint(self, a: int, b: int) -> int:
-        return self._random.randint(a, b)
+        # random.Random.randint(a, b) is randrange(a, b + 1): same draws, one
+        # call fewer on the engine's hottest path.
+        return self._random.randrange(a, b + 1)

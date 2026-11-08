@@ -1,4 +1,4 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import assert_never
 
 from bg3sim.domain.turns import ActionCost, ActionType, TurnBudgetSpec
@@ -47,12 +47,15 @@ class ActionBudget:
                 f'{self.bonus_actions_left} bonus action(s) left'
             )
 
+        # Direct construction: dataclasses.replace is slow in the turn loop.
         match cost.kind:
             case ActionType.ACTION:
-                return replace(self, actions_left=self.actions_left - cost.amount)
+                return ActionBudget(
+                    self.actions_left - cost.amount, self.bonus_actions_left
+                )
             case ActionType.BONUS_ACTION:
-                return replace(
-                    self, bonus_actions_left=self.bonus_actions_left - cost.amount
+                return ActionBudget(
+                    self.actions_left, self.bonus_actions_left - cost.amount
                 )
             case ActionType.FREE:
                 return self

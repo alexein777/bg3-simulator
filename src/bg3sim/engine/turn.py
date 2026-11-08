@@ -1,3 +1,4 @@
+from bg3sim.domain.attacks import AttackResult
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.sources import SourceRef
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan, TurnResult
@@ -29,17 +30,37 @@ def resolve_turn(
     hits among the attacks listing it, and is then spent for the turn. Project
     rule D6: it is used greedily, never held back for a later crit.
     """
+    check_turn_inputs(plan, target_ac, budget_spec)
+    return resolve_checked_turn(rng, plan, target_ac, budget_spec)
+
+
+def check_turn_inputs(
+    plan: TurnPlan, target_ac: int, budget_spec: TurnBudgetSpec
+) -> None:
+    """Raise unless ``target_ac`` is positive and ``plan`` fits ``budget_spec``."""
     if target_ac <= 0:
         raise SimulationParameterError('Target AC must be a positive integer')
 
     validate_turn_plan(plan=plan, budget=budget_spec)
 
+
+def resolve_checked_turn(
+    rng: RandomSource,
+    plan: TurnPlan,
+    target_ac: int,
+    budget_spec: TurnBudgetSpec,
+) -> TurnResult:
+    """
+    ``resolve_turn`` for inputs that already passed ``check_turn_inputs``, so a
+    simulation checks them once instead of once per turn.
+    """
     budget = ActionBudget.from_spec(budget_spec)
-    turn = TurnResult()
+    attacks: list[AttackResult] = []
     spent_once_per_turn: frozenset[SourceRef] = frozenset()
 
     for step in plan.steps:
-        if not step.satisfied(turn):
+        # Conditions see the attacks made so far this turn.
+        if step.is_conditional and not step.satisfied(TurnResult(attacks=attacks)):
             continue
 
         if not budget.can_pay(step.cost):
@@ -61,8 +82,11 @@ def resolve_turn(
                 target_ac=target_ac,
                 spent_once_per_turn=spent_once_per_turn,
             )
-            if attack.hit_outcome != HitOutcome.MISS:
+            if (
+                step.attack.once_per_turn_damage
+                and attack.hit_outcome != HitOutcome.MISS
+            ):
                 spent_once_per_turn |= step.attack.once_per_turn_sources
-            turn = TurnResult(attacks=(*turn.attacks, attack))
+            attacks.append(attack)
 
-    return turn
+    return TurnResult(attacks=attacks)

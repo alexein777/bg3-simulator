@@ -1,11 +1,9 @@
 from collections.abc import Sequence
 
 from bg3sim.domain.d20 import D20TestSpec
-from bg3sim.domain.dice import DicePool, Die, PoolRoll, PoolRollModifier
+from bg3sim.domain.dice import DicePool, PoolRoll, PoolRollModifier
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.types import RollMode
-
-_D20 = Die(20)
 
 
 def roll_d20_test(rng: RandomSource, spec: D20TestSpec) -> int:
@@ -27,9 +25,10 @@ def roll_d20_test(rng: RandomSource, spec: D20TestSpec) -> int:
 
 
 def _roll_d20(rng: RandomSource, halfling_luck: bool) -> int:
-    roll = _D20.roll(rng)
+    # rng.randint(1, 20) is Die(20).roll, inlined for speed.
+    roll = rng.randint(1, 20)
     if halfling_luck and roll == 1:
-        return _D20.roll(rng)
+        return rng.randint(1, 20)
     return roll
 
 
@@ -44,3 +43,19 @@ def roll_pool(
         roll = modifier.apply(rng, roll)
 
     return roll
+
+
+def roll_pool_total(
+    rng: RandomSource,
+    pool: DicePool,
+    modifiers: Sequence[PoolRollModifier] = (),
+) -> int:
+    """
+    ``roll_pool(...).total``, from the same draws. Without modifiers it sums the
+    dice directly instead of building a ``PoolRoll``, since only the total is kept.
+    """
+    if modifiers:
+        return roll_pool(rng, pool, modifiers).total
+
+    randint, sides = rng.randint, pool.die.sides
+    return sum([randint(1, sides) for _ in range(pool.count)])
