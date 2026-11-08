@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Iterable
+from concurrent.futures import Executor, Future
 from fractions import Fraction
 
 from bg3sim.domain.attacks import (
@@ -58,6 +59,21 @@ class ScriptedRandom:
     @property
     def remaining(self) -> int:
         return len(self._values) - self._next
+
+
+class InlineExecutor(Executor):
+    """An Executor that runs each job at once in this process, and counts them."""
+
+    def __init__(self) -> None:
+        self.submitted = 0
+
+    def submit[**P, T](
+        self, fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs
+    ) -> Future[T]:
+        self.submitted += 1
+        future: Future[T] = Future()
+        future.set_result(fn(*args, **kwargs))
+        return future
 
 
 class _NeedsDraw(Exception):

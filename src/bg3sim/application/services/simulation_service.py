@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from concurrent.futures import BrokenExecutor, Executor
 
 from bg3sim.application.dto.simulation_requests import (
     AcSweepRequest,
@@ -32,7 +33,14 @@ class SimulationService:
 
     Requests are validated up front (UseCaseValidationError, a client error);
     anything that fails afterwards is wrapped in UseCaseExecutionError.
+
+    ``sweep_executor`` (such as a process pool) simulates a sweep's ACs in
+    parallel. Without one, a sweep runs in this process. The results are the
+    same either way.
     """
+
+    def __init__(self, sweep_executor: Executor | None = None) -> None:
+        self._sweep_executor = sweep_executor
 
     def simulate_turns(self, request: TurnSimulationRequest) -> TurnSimulationResult:
         _validate_n_turns(request.n_turns)
@@ -74,8 +82,10 @@ class SimulationService:
                 ac_range=sorted(request.ac_values),
                 n_turns=request.n_turns,
                 budget_spec=request.budget_spec,
+                executor=self._sweep_executor,
             )
-        except _EXECUTION_ERRORS as exc:
+        except (*_EXECUTION_ERRORS, BrokenExecutor) as exc:
+            # BrokenExecutor: a worker process died, e.g. out of memory.
             raise UseCaseExecutionError(f'Failed to sweep AC: {exc}') from exc
 
         return AcSweepResult(

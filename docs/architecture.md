@@ -40,9 +40,9 @@ implementation.
 | `domain/` | Immutable value objects, validated at construction (raise `InvalidInputError`), plus checking a plan against its budget | `Die`, `DicePool`, `PoolRoll`, `SourceRef`, `AttackBonus(Component)`, `AttackProfile`, `DamageComponent`, `DamageProfile`, `D20TestSpec`, `TurnStep`, `TurnPlan`, `TurnBudgetSpec`, `TurnResult`, the predicates (`HadHit`, `HadCrit`, `LastAttackWasCrit`, `And`, `Or`, `Not`), `validate_turn_plan`, `RandomSource` |
 | `engine/` | Rule resolution. Every random draw goes through a `RandomSource` | `RNG`, `roll_d20_test`, `roll_pool`, `classify_attack_roll` (pure), `resolve_attack_roll`, `roll_damage`, `resolve_attack`, `ActionBudget`, `resolve_turn`, `simulate_turns` → `TurnsSimResult`, dice modifiers (`RerollOnceIfIn`, `RollEachDieTwiceKeepHigher`) |
 | `reporting/` | Statistics over a run, plus matplotlib helpers for notebooks | `TurnSimulationMetrics.from_result()` (frozen, computed eagerly in one pass), `percentile`, `ecdf`, `running_mean`, per-source and per-type aggregates, `PlotFigure` with `plot_*` primitives |
-| `scenarios/` | Reusable setups and parameter sweeps | `sweep_ac` (one shared RNG stream; the notebook uses it) and `sweep_ac_seeded` (a fresh `RNG(seed)` per AC; the API uses it), both → `list[SweepRow]`; `presets.default_turn_plan()` |
-| `application/` | Use cases. Validates requests up front, builds the seeded RNG, wraps execution failures | `SimulationService.simulate_turns` and `.sweep_ac`, request and result DTOs |
-| `api/` | Transport. Pydantic schemas (using the domain enums), schema-to-domain mappers, table-driven exception-to-HTTP mapping | `create_app`, `mappers.py` (incl. named `dice_modifiers` → BG3-ordered modifiers), `exceptions.ERROR_RESPONSES`, `GET /health`, `POST /api/v1/simulations/turns` (accepts `once_per_turn_damage`; returns `damage_by_source`), `POST /api/v1/simulations/sweep/ac` (accepts `plan`/`budget_spec` like `/turns`, otherwise the default plan; `ac_values` from 1 to 40, at most 40 of them; a row equals `/turns` at that AC with the same seed and iterations) |
+| `scenarios/` | Reusable setups and parameter sweeps | `sweep_ac` (one shared RNG stream; the notebook uses it) → `list[SweepRow]` with the full results; `sweep_ac_seeded` (a fresh `RNG(seed)` per AC; the API uses it; optional `executor` to run ACs in parallel) → `list[AcMetricsRow]`, metrics only; `presets.default_turn_plan()` |
+| `application/` | Use cases. Validates requests up front, builds the seeded RNG, wraps execution failures | `SimulationService(sweep_executor=None)` with `.simulate_turns` and `.sweep_ac`, request and result DTOs |
+| `api/` | Transport. Pydantic schemas (using the domain enums), schema-to-domain mappers, table-driven exception-to-HTTP mapping, and the sweep's process pool | `create_app(sweep_workers=None)` (the lifespan keeps a spawn-context `ProcessPoolExecutor` of `BG3SIM_WORKERS` processes, by default one per CPU, in `app.state.sweep_executor`; `1` means no pool), `mappers.py` (incl. named `dice_modifiers` → BG3-ordered modifiers), `exceptions.ERROR_RESPONSES`, `GET /health`, `POST /api/v1/simulations/turns` (accepts `once_per_turn_damage`; returns `damage_by_source`), `POST /api/v1/simulations/sweep/ac` (accepts `plan`/`budget_spec` like `/turns`, otherwise the default plan; `ac_values` from 1 to 40, at most 40 of them; a row equals `/turns` at that AC with the same seed and iterations) |
 | `frontend/` | Vite + React 18 + TypeScript, on one page. A **build editor**: the user describes a BG3 character, and the frontend compiles it into a turn plan | `api/` (`client.ts`, `types.ts` mirroring the API schemas by hand); `features/build/` pure TS model: `rules.ts`, `weapons.ts` (catalog), `model.ts` (types and pure transitions), `compile.ts` (build → request, plus the summary line), `validate.ts` (blocking issues), `presets.ts`, `acChart.ts` (which ACs to chart, the sweep request, chart geometry); `features/build/components/` panels (`CharacterPanel`, `EquipmentPanel`, `TurnPanel` + `AttackCard`, `TargetPanel`, `RunPanel`, `ResultsPanel` + `AcChart`, `ApiStatus`) under `BuildSimulator` (state; a run is `/turns`, then a `/sweep/ac` for the chart); `components/ui/` primitives (`NumberStepper`, `SegmentedControl`, `SelectField`, `ToggleField`, `Panel`) |
 
 ### Value-object conventions
@@ -101,6 +101,12 @@ relies on this, and the seeded regression test pins it. The API's sweep uses
 `sweep_ac_seeded` instead (decision D4): every AC starts a fresh `RNG(seed)`, so
 a row doesn't depend on the other ACs and equals a `/turns` run at that AC.
 
+Because no AC depends on another, the API simulates a sweep's ACs in parallel,
+in the app's process pool. The rows are the same as in-process: the tests
+compare a real pool against the serial sweep. Each worker returns only its AC's
+metrics, because pickling a full 10,000-turn result (3.6 MB) takes longer than
+simulating it. A single `/turns` run still uses one process.
+
 ## Errors and HTTP mapping
 
 Each layer has its own hierarchy:
@@ -130,12 +136,12 @@ become `UseCaseExecutionError`.
 Backend (venv at `./env`, Python 3.12.3). Every check below passes clean:
 
 ```bash
-./env/bin/pytest                                          # 285 tests
+./env/bin/pytest                                          # 299 tests
 ./env/bin/pytest --cov=bg3sim --cov-report=term-missing   # 100% branch coverage; gate is 95%
 ./env/bin/ruff check .                                    # lint (notebooks/ excluded)
 ./env/bin/ruff format --check .                           # format (single quotes)
 ./env/bin/mypy                                            # strict on src/, test bodies checked
-./env/bin/uvicorn bg3sim.api.app:app --reload --port 8000 --app-dir src
+./env/bin/uvicorn bg3sim.api.app:app --reload --reload-dir src --port 8000 --app-dir src
 ```
 
 Frontend (Node 22, npm 10). Type-checking writes nothing into the repo, because
@@ -187,12 +193,29 @@ The second column was measured while the WSL host was heavily loaded, so only
 the relative comparison means anything. Metrics got faster because per-turn
 damage is now computed once instead of once per statistic.
 
-The damage-vs-AC chart (2026-11-08, over HTTP to the dev server) sweeps the
-Thief Rogue's 3-attack plan at 13 ACs × 1,000 turns in about 2.7 s. A single
-run of 10,000 turns takes about 1.5 s, so a 3-attack turn costs about 150 µs.
-The time is spread across object creation and dice rolling, with no single
-hotspot. Speeding it up is a backlog item.
+**AC sweep, serial vs process pool** (2026-11-08):
+
+- Workload: the Thief Rogue's 3-attack plan over HTTP, at the chart's 13 ACs,
+  on an i5-1335U laptop under WSL2 (12 vCPUs).
+
+| Turns per AC | `BG3SIM_WORKERS=1` | 6 workers | 12 workers (default) |
+|---|---|---|---|
+| 1,000 | 1.9–2.1 s | 0.9–1.6 s | 1.0–1.5 s |
+| 10,000 | 21–30 s | 14.5–14.7 s | 10.9–12.4 s |
+
+- The gain is about 2x, not 12x. Only 2 of the chip's 10 cores are
+  performance cores, and all-core clocks drop under load.
+- A single 10,000-turn run takes about 1.5 s, so a 3-attack turn costs
+  140–200 µs. The same dice as bare Python ints take 11 µs, so the cost is in
+  per-roll objects, with no single hotspot. That's roadmap slice P2.
+- The `--reload` dev server watches the whole repo unless given
+  `--reload-dir src`. Watching the whole repo, `node_modules` and both venvs
+  included, costs about 75% of a core all the time; with `--reload-dir src`
+  it's about 1%.
 
 Every `TurnResult` is kept in memory. The API allows up to 2,000,000
 iterations, which extrapolates to tens of seconds and more than 1 GB for
-multi-attack plans (backlog).
+multi-attack plans (backlog #11). In a pooled sweep, each worker holds one AC's
+results at a time, so the worst case grows with the worker count. If a worker
+dies, for example out of memory, that sweep fails with a 500, and so do later
+sweeps until the server restarts (#18).

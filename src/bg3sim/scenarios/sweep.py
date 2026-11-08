@@ -1,4 +1,5 @@
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
+from concurrent.futures import Executor
 from dataclasses import dataclass
 
 from bg3sim.domain.random_source import RandomSource
@@ -24,6 +25,14 @@ class SweepRow:
         raise ScenarioLookupError(f'No row found for AC {ac}')
 
 
+@dataclass(frozen=True, slots=True)
+class AcMetricsRow:
+    """One AC of ``sweep_ac_seeded``: its metrics, without the turn results."""
+
+    ac: int
+    metrics: TurnSimulationMetrics
+
+
 def sweep_ac(
     rng: RandomSource,
     plan: TurnPlan,
@@ -37,52 +46,10 @@ def sweep_ac(
     All ACs draw from the same ``rng`` stream, so a row's numbers depend on the
     ACs simulated before it. ``sweep_ac_seeded`` gives each AC its own stream.
     """
-    return _sweep(lambda: rng, plan, ac_range, n_turns, budget_spec)
-
-
-def sweep_ac_seeded(
-    seed: int | None,
-    plan: TurnPlan,
-    ac_range: Iterable[int],
-    n_turns: int,
-    budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
-) -> list[SweepRow]:
-    """
-    Simulate ``plan`` against each AC in ``ac_range``, each from a fresh
-    ``RNG(seed)`` (roadmap decision D4).
-
-    A row is exactly what ``simulate_turns(RNG(seed), ...)`` gives at that AC,
-    whichever other ACs are swept. With ``seed=None`` every AC gets its own
-    unseeded stream.
-    """
-    return _sweep(lambda: RNG(seed=seed), plan, ac_range, n_turns, budget_spec)
-
-
-def _sweep(
-    rng_for_next_ac: Callable[[], RandomSource],
-    plan: TurnPlan,
-    ac_range: Iterable[int],
-    n_turns: int,
-    budget_spec: TurnBudgetSpec,
-) -> list[SweepRow]:
-    ac_values = list(ac_range)
-    if not ac_values:
-        raise ScenarioValidationError('AC range cannot be empty')
-
-    if min(ac_values) <= 0:
-        raise ScenarioValidationError('AC values must be positive integers')
-
-    if n_turns <= 0:
-        raise ScenarioValidationError('Number of turns must be a positive integer')
-
     rows = []
-    for ac in ac_values:
+    for ac in _validated_ac_values(ac_range, n_turns):
         sim_res = simulate_turns(
-            rng_for_next_ac(),
-            plan=plan,
-            target_ac=ac,
-            n_turns=n_turns,
-            budget_spec=budget_spec,
+            rng, plan=plan, target_ac=ac, n_turns=n_turns, budget_spec=budget_spec
         )
         rows.append(
             SweepRow(
@@ -93,3 +60,77 @@ def _sweep(
         )
 
     return rows
+
+
+def sweep_ac_seeded(
+    seed: int | None,
+    plan: TurnPlan,
+    ac_range: Iterable[int],
+    n_turns: int,
+    budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
+    executor: Executor | None = None,
+) -> list[AcMetricsRow]:
+    """
+    Simulate ``plan`` against each AC in ``ac_range``, each from a fresh
+    ``RNG(seed)`` (roadmap decision D4). Rows keep the order of ``ac_range``.
+
+    A row's metrics are exactly those of ``simulate_turns(RNG(seed), ...)`` at
+    that AC, whichever other ACs are swept. With ``seed=None`` every AC gets
+    its own unseeded stream.
+
+    No AC depends on another, so an ``executor`` (such as a process pool) can
+    simulate them in parallel with the same results. Each job sends back only
+    its metrics: pickling a full ``TurnsSimResult`` costs more than simulating
+    it.
+    """
+    jobs = [
+        _AcJob(seed=seed, plan=plan, ac=ac, n_turns=n_turns, budget_spec=budget_spec)
+        for ac in _validated_ac_values(ac_range, n_turns)
+    ]
+    if executor is None:
+        return [_simulate_ac(job) for job in jobs]
+
+    return list(executor.map(_simulate_ac, jobs))
+
+
+def prepare_worker() -> None:
+    """
+    Do nothing. Submitting this to a new worker process makes it import this
+    module, and so the engine, before its first sweep job arrives.
+    """
+
+
+@dataclass(frozen=True, slots=True)
+class _AcJob:
+    """Everything one ``sweep_ac_seeded`` AC needs, picklable for a worker."""
+
+    seed: int | None
+    plan: TurnPlan
+    ac: int
+    n_turns: int
+    budget_spec: TurnBudgetSpec
+
+
+def _simulate_ac(job: _AcJob) -> AcMetricsRow:
+    result = simulate_turns(
+        RNG(seed=job.seed),
+        plan=job.plan,
+        target_ac=job.ac,
+        n_turns=job.n_turns,
+        budget_spec=job.budget_spec,
+    )
+    return AcMetricsRow(ac=job.ac, metrics=TurnSimulationMetrics.from_result(result))
+
+
+def _validated_ac_values(ac_range: Iterable[int], n_turns: int) -> list[int]:
+    ac_values = list(ac_range)
+    if not ac_values:
+        raise ScenarioValidationError('AC range cannot be empty')
+
+    if min(ac_values) <= 0:
+        raise ScenarioValidationError('AC values must be positive integers')
+
+    if n_turns <= 0:
+        raise ScenarioValidationError('Number of turns must be a positive integer')
+
+    return ac_values

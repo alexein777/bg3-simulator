@@ -44,6 +44,11 @@ the product owner's approval.
       overlaid.
     - The build has all six ability scores, and the target AC goes up to 36.
     - The off-hand rules are pinned by tests.
+13. **P1 parallel AC sweep (2026-11-08, `master`).** `/sweep/ac` simulates its
+    ACs in a process pool owned by the app (`BG3SIM_WORKERS`, by default one per
+    CPU). The rows are identical to the serial sweep. The chart's sweep at
+    1,000 turns per AC went from about 2 s to about 1.2 s; at 10,000 per AC,
+    from 21–30 s to 11–12 s.
 
 ## Uncommitted work (product owner's)
 
@@ -60,6 +65,7 @@ the product owner's approval.
 | 15 | Minor | The engine doesn't clamp negative damage: a component's flat bonus can push it below 0. The UI avoids this with a minimum ability score of 8. | `engine/damage.py` | backlog |
 | 16 | Minor | UI state is lost on page reload, and there are no saved builds. | `frontend` | U2 |
 | 17 | Minor | The engine takes 140–200 µs per 3-attack turn. The same dice as bare Python ints take 11 µs, so the overhead is in the per-roll objects, spread across about 250 calls per turn with no single hotspot (profiled 2026-11-08). | `engine/` | P2 |
+| 18 | Minor | If a sweep worker process dies (for example out of memory), every later sweep fails with a 500 until the server restarts. The pool isn't replaced. | `api/app.py` | backlog |
 
 Fixed in R0, each with a regression test:
 
@@ -84,11 +90,8 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 Speed comes first (product owner, 2026-11-08). The goal is a chart with the
 same number of turns at every AC that is still fast. The measurements behind
-P1 to P3 are in `docs/agent/current-slice.md`.
+P1 to P3 are in `docs/architecture.md` (Performance).
 
-- **P1: Parallel AC sweep.** `/sweep/ac` runs its ACs in a persistent process
-  pool, and the rows are bit-identical to the serial sweep. D4 already makes
-  each AC independent.
 - **P2: Engine hot path (#17).** At least 2x faster single-core turns, with the
   seeded outputs unchanged. Then the chart uses the run's turns at every AC
   (Quick and Standard; Precise follows D9).
@@ -136,9 +139,12 @@ P1 to P3 are in `docs/agent/current-slice.md`.
   changes every seeded API number once (for example the 162,088 contract total
   and the regression values). It doesn't depend on the worker count. The
   notebook is unaffected.
-- **D9 (open, after P2):** at Precise (100,000 turns), what should the chart
-  use? 100,000 at each of 13 ACs is 1.3M turns. The proposal is to cap the
-  chart at 10,000 turns per AC and say so in the caption.
+- **D9 (decided 2026-11-08):** the chart uses the run's turns at every AC, up
+  to 10,000 per AC. So Precise runs (100,000) chart at 10,000 per AC. The
+  product owner asked to cap the chart "if 10k is enough for trustworthy
+  metrics". It is: for the Thief Rogue at AC 10 to 28, the 95% margin on mean
+  damage at 10,000 turns is ±0.09 to ±0.17, against ±0.3 to ±0.5 at 1,000.
+  Hit chance is within about ±0.6 points.
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
 
 **Working agreement (D2, decided 2026-11-07):**

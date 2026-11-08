@@ -23,8 +23,14 @@ BG3 Simulator is a Python-first combat simulation engine with a lightweight Fast
 ### 2. Start API server
 
 ```bash
-./env/bin/uvicorn bg3sim.api.app:app --reload --host 0.0.0.0 --port 8000 --app-dir src
+./env/bin/uvicorn bg3sim.api.app:app --reload --reload-dir src --host 0.0.0.0 --port 8000 --app-dir src
 ```
+
+- `--reload-dir src` keeps the file watcher out of `node_modules` and the
+  venvs; without it, the watcher uses most of a CPU core.
+- AC sweeps (the damage-vs-AC chart) run in a pool of worker processes, by
+  default one per CPU. Set `BG3SIM_WORKERS=1` to sweep in the server process
+  instead.
 
 ### 3. Verify API
 

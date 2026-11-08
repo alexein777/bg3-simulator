@@ -1,3 +1,4 @@
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import replace
 from typing import Any
 
@@ -17,7 +18,7 @@ from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import simulate_turns
 from bg3sim.reporting.aggregate import mean_damage_by_source
 from bg3sim.reporting.metrics import TurnSimulationMetrics
-from tests.support import action_and_bonus_action_plan
+from tests.support import InlineExecutor, action_and_bonus_action_plan
 
 PLAN, BUDGET = action_and_bonus_action_plan()
 SERVICE = SimulationService()
@@ -144,5 +145,29 @@ def test_sweep_ac_wraps_execution_failures(mocker: MockerFixture) -> None:
 
     with pytest.raises(
         UseCaseExecutionError, match='Failed to sweep AC: impossible state'
+    ):
+        SERVICE.sweep_ac(_sweep_request())
+
+
+def test_sweep_ac_simulates_every_ac_on_the_sweep_executor() -> None:
+    executor = InlineExecutor()
+    service = SimulationService(sweep_executor=executor)
+
+    result = service.sweep_ac(_sweep_request())
+
+    assert executor.submitted == 3
+    assert result == SERVICE.sweep_ac(_sweep_request())
+
+
+def test_sweep_ac_reports_a_dead_worker_process_as_an_execution_error(
+    mocker: MockerFixture,
+) -> None:
+    mocker.patch(
+        'bg3sim.application.services.simulation_service.sweep_ac_seeded',
+        side_effect=BrokenProcessPool('a worker process died'),
+    )
+
+    with pytest.raises(
+        UseCaseExecutionError, match='Failed to sweep AC: a worker process died'
     ):
         SERVICE.sweep_ac(_sweep_request())

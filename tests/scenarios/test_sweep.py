@@ -1,11 +1,19 @@
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
+
 import pytest
 
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import simulate_turns
 from bg3sim.reporting.metrics import TurnSimulationMetrics
 from bg3sim.scenarios.exceptions import ScenarioLookupError, ScenarioValidationError
-from bg3sim.scenarios.sweep import SweepRow, sweep_ac, sweep_ac_seeded
-from tests.support import action_and_bonus_action_plan
+from bg3sim.scenarios.sweep import (
+    AcMetricsRow,
+    SweepRow,
+    sweep_ac,
+    sweep_ac_seeded,
+)
+from tests.support import InlineExecutor, action_and_bonus_action_plan
 
 PLAN, BUDGET = action_and_bonus_action_plan()
 
@@ -57,12 +65,18 @@ def test_sweep_ac_draws_every_ac_from_one_rng_stream() -> None:
     assert [row.result for row in rows] == [expected_12, expected_14]
 
 
-def test_sweep_ac_seeded_gives_each_ac_a_fresh_stream_from_the_seed() -> None:
-    rows = sweep_ac_seeded(5, PLAN, [12, 14], n_turns=20, budget_spec=BUDGET)
+def _metrics_at(ac: int, seed: int, n_turns: int) -> TurnSimulationMetrics:
+    return TurnSimulationMetrics.from_result(
+        simulate_turns(RNG(seed=seed), PLAN, ac, n_turns=n_turns, budget_spec=BUDGET)
+    )
 
-    assert [row.result for row in rows] == [
-        simulate_turns(RNG(seed=5), PLAN, ac, n_turns=20, budget_spec=BUDGET)
-        for ac in (12, 14)
+
+def test_sweep_ac_seeded_gives_each_ac_a_fresh_stream_from_the_seed() -> None:
+    rows = sweep_ac_seeded(5, PLAN, [14, 12], n_turns=20, budget_spec=BUDGET)
+
+    assert rows == [
+        AcMetricsRow(ac=14, metrics=_metrics_at(14, seed=5, n_turns=20)),
+        AcMetricsRow(ac=12, metrics=_metrics_at(12, seed=5, n_turns=20)),
     ]
 
 
@@ -70,13 +84,33 @@ def test_sweep_ac_seeded_rows_do_not_depend_on_the_other_acs() -> None:
     alone = sweep_ac_seeded(5, PLAN, [14], n_turns=20, budget_spec=BUDGET)
     together = sweep_ac_seeded(5, PLAN, [10, 12, 14], n_turns=20, budget_spec=BUDGET)
 
-    assert together[2].result == alone[0].result
+    assert together[2] == alone[0]
 
 
 def test_sweep_ac_seeded_without_a_seed_still_simulates_every_ac() -> None:
     rows = sweep_ac_seeded(None, PLAN, [12, 14], n_turns=10, budget_spec=BUDGET)
 
-    assert [(row.ac, len(row.result.turns)) for row in rows] == [(12, 10), (14, 10)]
+    assert [row.ac for row in rows] == [12, 14]
+
+
+def test_sweep_ac_seeded_runs_every_ac_through_the_executor() -> None:
+    executor = InlineExecutor()
+
+    rows = sweep_ac_seeded(5, PLAN, [12, 14], 20, BUDGET, executor=executor)
+
+    assert executor.submitted == 2
+    assert rows == sweep_ac_seeded(5, PLAN, [12, 14], n_turns=20, budget_spec=BUDGET)
+
+
+def test_sweep_ac_seeded_in_worker_processes_matches_the_serial_sweep() -> None:
+    # A real pool: jobs and metrics must survive pickling, and workers must
+    # rebuild the same RNG streams.
+    with ProcessPoolExecutor(max_workers=2, mp_context=get_context('spawn')) as pool:
+        rows = sweep_ac_seeded(7, PLAN, [16, 10, 13], 50, BUDGET, executor=pool)
+
+    assert rows == sweep_ac_seeded(
+        7, PLAN, [16, 10, 13], n_turns=50, budget_spec=BUDGET
+    )
 
 
 def test_sweep_row_lookup() -> None:
