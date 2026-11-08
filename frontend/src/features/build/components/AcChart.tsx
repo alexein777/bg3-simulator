@@ -47,6 +47,10 @@ function percent(value: number): string {
     return `${Math.round(value * 100)}%`;
 }
 
+function turns(count: number): string {
+    return count.toLocaleString('en-US');
+}
+
 function tickLabel(value: number): string {
     return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
@@ -239,9 +243,11 @@ function ReadyChart({ points, turnsPerAc, targetAc, previous }: ReadyChartProps)
                 </span>
             </div>
             <p className="hint">
-                Tap or drag across the chart to read any AC. AC {targetAc} is this run
-                {target ? ` (${target.sampleSize.toLocaleString('en-US')} turns)` : ''}; the
-                other ACs use {turnsPerAc.toLocaleString('en-US')} turns each.
+                Tap or drag across the chart to read any AC.{' '}
+                {target?.sampleSize === turnsPerAc
+                    ? `Every AC uses ${turns(turnsPerAc)} turns.`
+                    : `AC ${targetAc} is this run${target ? ` (${turns(target.sampleSize)} turns)` : ''}; ` +
+                      `the other ACs use ${turns(turnsPerAc)} turns each.`}
             </p>
 
             <details className="chart-table">

@@ -37,8 +37,17 @@ describe('AcChart', () => {
         expect(within(readout()).getByText('8% whiffed turns')).toBeInTheDocument();
         expect(chart()).toHaveAttribute('aria-valuenow', '12');
         expect(chart()).toHaveAttribute('aria-valuetext', 'AC 12: 18.25 damage per turn');
+        expect(screen.getByText(/Every AC uses 1,000 turns\./)).toBeInTheDocument();
+    });
+
+    test('says when the target AC has more turns than the others', () => {
+        const precise = POINTS.map((p) => (p.ac === 12 ? { ...p, sampleSize: 100_000 } : p));
+        render(
+            <AcChart chart={{ ...ready, points: precise }} targetAc={12} previous={null} />,
+        );
+
         expect(
-            screen.getByText(/AC 12 is this run \(1,000 turns\); the other ACs use 1,000 turns each/),
+            screen.getByText(/AC 12 is this run \(100,000 turns\); the other ACs use 1,000 turns each\./),
         ).toBeInTheDocument();
     });
 

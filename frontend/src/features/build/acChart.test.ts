@@ -50,10 +50,10 @@ describe('chartAcs', () => {
     });
 });
 
-test('chartTurnsPerAc uses a tenth of the run, from 500 to 5,000', () => {
-    expect(chartTurnsPerAc(1_000)).toBe(500);
-    expect(chartTurnsPerAc(10_000)).toBe(1_000);
-    expect(chartTurnsPerAc(100_000)).toBe(5_000);
+test("chartTurnsPerAc uses the run's turns, up to 10,000", () => {
+    expect(chartTurnsPerAc(1_000)).toBe(1_000);
+    expect(chartTurnsPerAc(10_000)).toBe(10_000);
+    expect(chartTurnsPerAc(100_000)).toBe(10_000);
 });
 
 test('sweepRequestFor sends the run plan for every charted AC but the target', () => {
@@ -61,7 +61,7 @@ test('sweepRequestFor sends the run plan for every charted AC but the target', (
     const sweep = sweepRequestFor(run);
 
     expect(sweep).toEqual({
-        iterations: 1_000,
+        iterations: 10_000,
         seed: 42,
         ac_values: [10, 12, 14, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36],
         plan: run.plan,

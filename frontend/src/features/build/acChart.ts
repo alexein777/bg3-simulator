@@ -1,7 +1,8 @@
 // Damage vs AC: which ACs to chart, the sweep request, and the chart geometry.
 // The target AC's point is the headline run itself. The other ACs come from
-// one /sweep/ac request with fewer turns each; the backend gives every AC its
-// own RNG from the same seed, so each point is reproducible on its own.
+// one /sweep/ac request with the run's turns, up to 10,000 each; the backend
+// gives every AC its own RNG from the same seed, so each point is
+// reproducible on its own and equals a run at that AC.
 import type {
     AcSweepRequest,
     AcSweepRow,
@@ -12,8 +13,9 @@ import { MAX_TARGET_AC } from './rules';
 
 export const CHART_MIN_AC = 10;
 export const CHART_AC_STEP = 2;
-const MIN_CHART_TURNS = 500;
-const MAX_CHART_TURNS = 5_000;
+// Product owner, D9 (2026-11-08): at 10,000 turns a point's 95% margin is
+// about ±0.1-0.2 damage per turn, so a Precise run charts at 10,000 per AC.
+const MAX_CHART_TURNS = 10_000;
 
 /** Even ACs from 10 to 36 plus the target AC, so a low target extends the range. */
 export function chartAcs(targetAc: number): number[] {
@@ -24,9 +26,9 @@ export function chartAcs(targetAc: number): number[] {
     return [...acs].sort((a, b) => a - b);
 }
 
-/** Turns per charted AC: a tenth of the run, from 500 to 5,000. */
+/** Turns per charted AC: the run's own, up to 10,000. */
 export function chartTurnsPerAc(iterations: number): number {
-    return Math.min(MAX_CHART_TURNS, Math.max(MIN_CHART_TURNS, Math.round(iterations / 10)));
+    return Math.min(MAX_CHART_TURNS, iterations);
 }
 
 /** Sweep every charted AC except the target, which the run itself covers. */

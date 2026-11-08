@@ -162,7 +162,7 @@ describe('BuildSimulator', () => {
         const chart = await screen.findByRole('slider', { name: 'Damage vs AC' });
         expect(sentSweeps(fetchMock)).toEqual([
             {
-                iterations: 1_000,
+                iterations: 10_000,
                 seed: 42,
                 ac_values: [10, 12, 14, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36],
                 plan: fixture.plan,
