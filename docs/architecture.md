@@ -40,10 +40,10 @@ implementation.
 | `domain/` | Immutable value objects, validated at construction (raise `InvalidInputError`), plus checking a plan against its budget | `Die`, `DicePool`, `PoolRoll`, `SourceRef`, `AttackBonus(Component)`, `AttackProfile`, `DamageComponent`, `DamageProfile`, `D20TestSpec`, `TurnStep`, `TurnPlan`, `TurnBudgetSpec`, `TurnResult`, the predicates (`HadHit`, `HadCrit`, `LastAttackWasCrit`, `And`, `Or`, `Not`), `validate_turn_plan`, `RandomSource` |
 | `engine/` | Rule resolution. Every random draw goes through a `RandomSource` | `RNG`, `roll_d20_test`, `roll_pool`, `classify_attack_roll` (pure), `resolve_attack_roll`, `roll_damage`, `resolve_attack`, `ActionBudget`, `resolve_turn`, `simulate_turns` → `TurnsSimResult`, dice modifiers (`RerollOnceIfIn`, `RollEachDieTwiceKeepHigher`) |
 | `reporting/` | Statistics over a run, plus matplotlib helpers for notebooks | `TurnSimulationMetrics.from_result()` (frozen, computed eagerly in one pass), `percentile`, `ecdf`, `running_mean`, per-source and per-type aggregates, `PlotFigure` with `plot_*` primitives |
-| `scenarios/` | Reusable setups and parameter sweeps | `sweep_ac` → `list[SweepRow]`, `presets.default_turn_plan()` |
+| `scenarios/` | Reusable setups and parameter sweeps | `sweep_ac` (one shared RNG stream; the notebook uses it) and `sweep_ac_seeded` (a fresh `RNG(seed)` per AC; the API uses it), both → `list[SweepRow]`; `presets.default_turn_plan()` |
 | `application/` | Use cases. Validates requests up front, builds the seeded RNG, wraps execution failures | `SimulationService.simulate_turns` and `.sweep_ac`, request and result DTOs |
-| `api/` | Transport. Pydantic schemas (using the domain enums), schema-to-domain mappers, table-driven exception-to-HTTP mapping | `create_app`, `mappers.py` (incl. named `dice_modifiers` → BG3-ordered modifiers), `exceptions.ERROR_RESPONSES`, `GET /health`, `POST /api/v1/simulations/turns` (accepts `once_per_turn_damage`; returns `damage_by_source`), `POST /api/v1/simulations/sweep/ac` (sweep uses the default plan) |
-| `frontend/` | Vite + React 18 + TypeScript, on one page. A **build editor**: the user describes a BG3 character, and the frontend compiles it into a turn plan | `api/` (`client.ts`, `types.ts` mirroring the API schemas by hand); `features/build/` pure TS model: `rules.ts`, `weapons.ts` (catalog), `model.ts` (types and pure transitions), `compile.ts` (build → request, plus the summary line), `validate.ts` (blocking issues), `presets.ts`; `features/build/components/` panels (`CharacterPanel`, `EquipmentPanel`, `TurnPanel` + `AttackCard`, `TargetPanel`, `RunPanel`, `ResultsPanel`, `ApiStatus`) under `BuildSimulator` (state and run); `components/ui/` primitives (`NumberStepper`, `SegmentedControl`, `SelectField`, `ToggleField`, `Panel`) |
+| `api/` | Transport. Pydantic schemas (using the domain enums), schema-to-domain mappers, table-driven exception-to-HTTP mapping | `create_app`, `mappers.py` (incl. named `dice_modifiers` → BG3-ordered modifiers), `exceptions.ERROR_RESPONSES`, `GET /health`, `POST /api/v1/simulations/turns` (accepts `once_per_turn_damage`; returns `damage_by_source`), `POST /api/v1/simulations/sweep/ac` (accepts `plan`/`budget_spec` like `/turns`, otherwise the default plan; `ac_values` from 1 to 40, at most 40 of them; a row equals `/turns` at that AC with the same seed and iterations) |
+| `frontend/` | Vite + React 18 + TypeScript, on one page. A **build editor**: the user describes a BG3 character, and the frontend compiles it into a turn plan | `api/` (`client.ts`, `types.ts` mirroring the API schemas by hand); `features/build/` pure TS model: `rules.ts`, `weapons.ts` (catalog), `model.ts` (types and pure transitions), `compile.ts` (build → request, plus the summary line), `validate.ts` (blocking issues), `presets.ts`, `acChart.ts` (which ACs to chart, the sweep request, chart geometry); `features/build/components/` panels (`CharacterPanel`, `EquipmentPanel`, `TurnPanel` + `AttackCard`, `TargetPanel`, `RunPanel`, `ResultsPanel` + `AcChart`, `ApiStatus`) under `BuildSimulator` (state; a run is `/turns`, then a `/sweep/ac` for the chart); `components/ui/` primitives (`NumberStepper`, `SegmentedControl`, `SelectField`, `ToggleField`, `Panel`) |
 
 ### Value-object conventions
 
@@ -95,8 +95,11 @@ version, seed, and request give identical output.
 that alters draw order fails it on purpose. When that happens, update the pins
 in the same commit and say why.
 
-`sweep_ac` reuses **one RNG stream across all ACs**, in the given order. The
-result for AC 16 therefore depends on which ACs come before it (decision D4).
+`scenarios.sweep_ac` reuses **one RNG stream across all ACs**, in the given
+order, so its result for AC 16 depends on which ACs come before it. The notebook
+relies on this, and the seeded regression test pins it. The API's sweep uses
+`sweep_ac_seeded` instead (decision D4): every AC starts a fresh `RNG(seed)`, so
+a row doesn't depend on the other ACs and equals a `/turns` run at that AC.
 
 ## Errors and HTTP mapping
 
@@ -122,12 +125,12 @@ become `UseCaseExecutionError`.
 | `UseCaseValidationError` (bad parameters, plan over budget) | 422 | `use_case_validation_error` |
 | `UseCaseExecutionError` | 500 | `use_case_execution_error` |
 
-## Commands (verified 2026-11-07)
+## Commands (verified 2026-11-08)
 
 Backend (venv at `./env`, Python 3.12.3). Every check below passes clean:
 
 ```bash
-./env/bin/pytest                                          # 275 tests
+./env/bin/pytest                                          # 285 tests
 ./env/bin/pytest --cov=bg3sim --cov-report=term-missing   # 100% branch coverage; gate is 95%
 ./env/bin/ruff check .                                    # lint (notebooks/ excluded)
 ./env/bin/ruff format --check .                           # format (single quotes)
@@ -141,7 +144,7 @@ build info goes to `node_modules/.tmp`:
 ```bash
 cd frontend
 npm run typecheck   # tsc -b over tsconfig.app.json (src) and tsconfig.node.json (vite config)
-npm run test        # vitest: 93 tests
+npm run test        # vitest: 126 tests
 npm run build       # typecheck + vite build to dist/ (gitignored)
 ```
 
@@ -170,7 +173,8 @@ npm run build       # typecheck + vite build to dist/ (gitignored)
   - `compile.test.ts` checks that compile produces exactly this request.
   - `tests/api/test_frontend_contract.py` posts it to the real API and pins
     the seeded totals. Without Sneak Attack, it rolls exactly like the old
-    hand-built quickstart.
+    hand-built quickstart. Swept through `/sweep/ac`, its AC 16 row matches
+    the single run exactly, which is the damage-vs-AC chart's contract.
 
 ## Performance (measured 2026-11-07, default single-attack plan)
 
@@ -182,6 +186,12 @@ npm run build       # typecheck + vite build to dist/ (gitignored)
 The second column was measured while the WSL host was heavily loaded, so only
 the relative comparison means anything. Metrics got faster because per-turn
 damage is now computed once instead of once per statistic.
+
+The damage-vs-AC chart (2026-11-08, over HTTP to the dev server) sweeps the
+Thief Rogue's 3-attack plan at 13 ACs × 1,000 turns in about 2.7 s. A single
+run of 10,000 turns takes about 1.5 s, so a 3-attack turn costs about 150 µs.
+The time is spread across object creation and dice rolling, with no single
+hotspot. Speeding it up is a backlog item.
 
 Every `TurnResult` is kept in memory. The API allows up to 2,000,000
 iterations, which extrapolates to tens of seconds and more than 1 GB for

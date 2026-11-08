@@ -69,17 +69,20 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
 
 1. Pick an example at the top (**Thief Rogue 4** or **Champion Fighter 4**),
    or edit the current build.
-2. **Character:** level (sets proficiency), Strength and Dexterity, class
-   features (Sneak Attack dice, Extra Attack, crit range, fighting style) and
-   feats.
+2. **Character:** level (sets proficiency), the six ability scores (weapon
+   attacks use Strength or Dexterity), class features (Sneak Attack dice,
+   Extra Attack, crit range, fighting style) and feats.
 3. **Equipment:** weapons for the main hand and off hand, their enchantment,
    and any extra damage on hit.
 4. **Your turn:** add main-hand attacks (Action) and off-hand attacks (Bonus
    action), or press **Fill turn**. Set advantage on each attack. Each card
    shows what the engine will roll, e.g. `+7 to hit · 1d4 + 5 piercing`.
-5. **Target:** set the AC, then press **Run simulation**. Results show the
-   average damage per turn, the change since the previous run, and where the
-   damage comes from.
+5. **Target:** set the AC (1–36, slider or stepper), then press **Run
+   simulation**. Results show:
+   - the average damage per turn, and the change since the previous run;
+   - a **damage vs AC** chart, with the previous run as a dashed line. Tap,
+     drag or use the arrow keys to read any AC;
+   - where the damage comes from.
 
 The game rules the UI applies are listed in `docs/mechanics.md` ("UI build
 rules").

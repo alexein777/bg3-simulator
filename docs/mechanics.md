@@ -75,27 +75,30 @@ The UI compiles a character into a turn plan. Sources were accessed
 
 | Rule | UI behavior | Class |
 |---|---|---|
-| Ability modifier = floor((score − 10) / 2). Scores range 8–30 | `rules.ts` | Tabletop formula; BG3 shows the same modifiers. The minimum of 8 is a project rule: it keeps weapon damage ≥ 0 because the engine doesn't clamp negative damage |
+| Six ability scores (STR, DEX, CON, INT, WIS, CHA), each 8–30. Modifier = floor((score − 10) / 2). Weapon attacks use only STR or DEX; the other four are stored for later features (spells, saves) and don't change damage | `rules.ts`, `validate.ts` | Tabletop formula; BG3 shows the same modifiers. The minimum of 8 is a project rule, confirmed by the product owner on 2026-11-08. It also keeps weapon damage ≥ 0, because the engine doesn't clamp negative damage |
 | Proficiency bonus by **total** character level: +2 (1–4), +3 (5–8), +4 (9–12) | `proficiencyBonus` | BG3-confirmed ([Proficiency bonus]); +4 at 10–12 is implied |
-| Proficient with every weapon | No toggle | Project rule (shown in the UI) |
+| Proficient with every weapon | No toggle | Project rule, confirmed by the product owner on 2026-11-08 |
 | Weapon stats: dice, damage type, finesse, light, two-handed, versatile die | `weapons.ts` catalog (31 base weapons) | BG3-confirmed ([Weapons]) |
 | Attack ability: ranged uses DEX, finesse the higher of STR and DEX, others STR. Damage uses the same modifier | `attackAbility` | BG3-confirmed ([Attack roll], [Weapons]) |
 | Enchantment +N adds to attack and damage rolls | `Weapon enchantment` components | BG3-confirmed ([Enchantment]) |
 | Versatile weapons use their two-handed die when the off hand is empty (no weapon, no shield) | `twoHandedGrip` | BG3-confirmed for GWF ("when off-hand is empty", [GWF]). The general rule is inferred |
-| Off-hand attack: costs a bonus action, and adds no ability modifier unless the Two-Weapon Fighting style is taken | `compileAttack` | BG3-confirmed ([Dual wielding], [Fighting Style]). Negative modifiers are **unknown** in BG3; the UI drops them too |
+| Off-hand attack: costs a bonus action. Its **attack roll** is a normal one: ability modifier, full proficiency bonus and enchantment. Its **damage** adds no ability modifier unless the Two-Weapon Fighting style is taken, and a negative modifier is dropped too | `compileAttack`; pinned by `compile.test.ts` | Damage: BG3-confirmed ([Off-hand attack] note: "only the weapon die is applied to off-hand attack damage"; [Dual wielding], [Fighting Style]). Attack roll: community-documented. A bg3.wiki [talk page][Off-hand talk] report (Aug 2026) says the combat log adds the ability modifier to off-hand attack rolls. An older, ambiguous note there that mentioned only the weapon die and proficiency was then clarified to mean damage. Dropping a negative modifier is a project rule, confirmed by the product owner on 2026-11-08; tabletop 5e would apply it |
 | Dual-wielding needs Light weapons in both hands, unless the Dual Wielder feat is taken. Two-handed weapons can't be dual-wielded | `validate.ts` | BG3-confirmed ([Dual wielding]) |
 | The 5e rule that the off-hand attack must follow an Attack action | Not enforced | Unknown in BG3 |
 | Archery: +2 to hit with ranged weapons | | BG3-confirmed ([Fighting Style]) |
 | Duelling: +2 damage with a melee weapon that isn't Two-Handed, with no weapon in the other hand (a shield is fine), main-hand attacks only | | BG3-confirmed ([Duelling]). Since patch 8, versatile weapons qualify. Whether they also keep the two-handed die is **unknown**; the UI allows both |
 | Great Weapon Fighting: rerolls 1s and 2s once, on every damage die of attacks with a Two-Handed melee weapon or a versatile weapon held in both hands. It also covers extra damage dice | `great_weapon_fighting` modifier | BG3-confirmed ([GWF]). For Sneak Attack dice it's unknown, but moot: no finesse weapon is Two-Handed or Versatile |
 | Savage Attacker: every damage die of **melee** weapon attacks, including extra damage and Sneak Attack dice, after GWF | `savage_attacker` modifier | BG3-confirmed for weapon and Sneak Attack dice ([Savage Attacker], patch 7). The wiki implies extra weapon damage is covered |
-| Great Weapon Master "All In": −5 to hit, +10 damage with a Two-Handed weapon, or a versatile one in both hands. Sharpshooter "All In": the same with ranged weapons. Both are on whenever the feat is ticked | Flat components | BG3-confirmed ([Great Weapon Master], [Sharpshooter]). Always using All In is a project rule |
+| Great Weapon Master "All In": −5 to hit, +10 damage with a Two-Handed weapon, or a versatile one in both hands. Sharpshooter "All In": the same with ranged weapons. Both are on whenever the feat is ticked | Flat components | BG3-confirmed ([Great Weapon Master], [Sharpshooter]). Always using All In is a project rule, confirmed by the product owner on 2026-11-08 |
 | Bless: +1d4 to attack rolls | `Bless` dice component | BG3-confirmed ([Bless]) |
 | Fast Hands: an extra bonus action. Action Surge: an extra action | Budget | BG3-confirmed ([Fast Hands]) |
 | Crit range: 20, 19–20 (Improved Critical Hit, Champion 3) or 18–20 (two effects stacking) | `crit_min` | BG3-confirmed ([Improved Critical Hit]: −1 per effect, stacks) |
-| Sneak Attack: Nd6 by rogue level (1d6 at 1–2, up to 6d6 at 11–12). Needs a finesse or ranged weapon, no disadvantage, and either advantage or an ally next to the target. The damage type is the **main-hand** weapon's, even on off-hand attacks | `sneakAttackStatus`; the rider is attached to every eligible attack and spent on the first hit (D6) | BG3-confirmed ([Sneak Attack], [Rogue]). "Ally next to the target" is a scenario toggle, on by default |
+| Sneak Attack: Nd6 by rogue level (1d6 at 1–2, up to 6d6 at 11–12). Needs a finesse or ranged weapon, no disadvantage, and either advantage or an ally next to the target. The damage type is the **main-hand** weapon's, even on off-hand attacks | `sneakAttackStatus`; the rider is attached to every eligible attack and spent on the first hit (D6) | BG3-confirmed ([Sneak Attack], [Rogue]). "Ally next to the target" is a scenario toggle, on by default (project rule, confirmed by the product owner on 2026-11-08) |
+| Target AC from 1 to 36 | `MIN_TARGET_AC`, `MAX_TARGET_AC` in `rules.ts` | Project rule (the product owner's BG3 maximum, 2026-11-08). We couldn't confirm 36 as a hard cap in BG3 sources. The API accepts AC 1–40 |
 
 [Sneak Attack]: https://bg3.wiki/wiki/Sneak_Attack_(Melee)
+[Off-hand attack]: https://bg3.wiki/wiki/Off-Hand_Attack_(Melee)
+[Off-hand talk]: https://bg3.wiki/wiki/Talk:Off-Hand_Attack_(Melee)
 [Proficiency bonus]: https://bg3.wiki/wiki/Proficiency_bonus
 [Weapons]: https://bg3.wiki/wiki/Weapons
 [Enchantment]: https://bg3.wiki/wiki/Enchantment

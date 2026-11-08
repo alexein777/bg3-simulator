@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated 2026-11-08, after the U1 UX redesign. Read alongside
+Last updated 2026-11-08, after S6 (damage vs AC) and the D7 review. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -38,6 +38,12 @@ the product owner's approval.
     - The API accepts Sneak Attack riders and named damage-dice modifiers (GWF, Savage Attacker), and returns per-source damage.
     - Results show a headline DPR, the change since the previous run, and a breakdown.
     - A shared JSON fixture pins the frontend–backend contract.
+12. **S6 damage vs AC, and the D7 review (2026-11-08, `master`).**
+    - `/sweep/ac` takes custom plans, with one `RNG(seed)` per AC (D4).
+    - Every run charts damage per turn from AC 10 to 36, with the previous run
+      overlaid.
+    - The build has all six ability scores, and the target AC goes up to 36.
+    - The off-hand rules are pinned by tests.
 
 ## Uncommitted work (product owner's)
 
@@ -49,11 +55,11 @@ the product owner's approval.
 
 | # | Severity | Issue | Where | Slice |
 |---|---|---|---|---|
-| 6 | Minor | An AC sweep uses one RNG stream, so a per-AC result depends on which other ACs are in the request. | `scenarios/sweep.py` | S6 |
 | 11 | Minor | The API allows 2M iterations, about 30 s and more than 1 GB. | `api/schemas/simulation.py` | backlog |
 | 13 | Minor | `numpy`, `pandas`, `scipy`, and `typer` are declared dependencies but `src` never imports them. Removing them needs approval. | `pyproject.toml` | backlog |
 | 15 | Minor | The engine doesn't clamp negative damage: a component's flat bonus can push it below 0. The UI avoids this with a minimum ability score of 8. | `engine/damage.py` | backlog |
 | 16 | Minor | UI state is lost on page reload, and there are no saved builds. | `frontend` | U2 |
+| 17 | Minor | The engine takes about 150 µs per 3-attack turn, so the chart's sweep takes about 3 s at Standard precision. The cost is spread out, with no single hotspot (profiled 2026-11-08). | `engine/` | backlog |
 
 Fixed in R0, each with a regression test:
 
@@ -68,13 +74,14 @@ Fixed in R0, each with a regression test:
 - damage-type plot labels;
 - a test that never ran because of a `tet_` typo.
 
+Fixed in S6: #6, for the API. Each AC now has its own `RNG(seed)` (`sweep_ac_seeded`). The notebook's `sweep_ac` keeps its shared stream on purpose.
+
 Fixed in S3: #4, Halfling Luck rerolled only the first d20. It now matches BG3 patch 6+, checked against the bg3.wiki probability table.
 
 Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` never ran in the editor. Black's `--skip-string-normalization` meant quotes were kept, not flipped. The Black extension was removed, and the Ruff extension is now the formatter: in user settings, and pinned for this repo by `.vscode/settings.json`.
 
 ## Ordered slices
 
-- **S6: Damage vs AC.** `/sweep/ac` accepts `plan`/`budget_spec` (reusing `api/mappers.py`), and the Results panel gets a damage-vs-AC chart for the current build. Fix #6. *Decision D4.*
 - **S7: Build comparison in the UI.** Pin the current build as "A", edit a "B", and compare them against the same ACs (the notebook's core workflow).
 - **U2: Saved builds.** Keep the current build across reloads (localStorage, versioned and validated), and save, load and delete named builds. Fixes #16.
 
@@ -88,7 +95,7 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 - crit-immune targets
 - an iteration cap and streaming metrics (#11)
 - a CLI
-- per-source damage breakdown in the API and UI
+- engine speed (#17), for faster charts and Precise runs
 - pruning unused dependencies (#13)
 
 ## Decisions and assumptions
@@ -102,9 +109,9 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 **Open decisions for the product owner**
 
 - **D3:** Replace the deliberate "first die only" Halfling Luck rule (`bb36495`) with the BG3 patch 6+ behavior? **Approved and done 2026-11-07** (S3).
-- **D4 (at S6):** Give each AC its own RNG, derived from the request seed? This changes existing seeded sweep numbers. Proposed: yes.
+- **D4:** Give each AC its own RNG, derived from the request seed? **Done 2026-11-08 (S6), for the API only.** Each AC starts a fresh `RNG(seed)`, so a chart point equals a `/turns` run at that AC. The change applies only to seeded `/sweep/ac` numbers. The notebook's `sweep_ac` is unchanged.
 - **D6:** Sneak Attack policy: greedy, applied to the first eligible hit on the rogue's own turn, with no "hold for crit". **Approved and implemented 2026-11-07** (S4).
-- **D7 (U1, for review):** project choices in the UI build rules (`docs/mechanics.md`):
+- **D7:** project choices in the UI build rules (`docs/mechanics.md`). **Confirmed by the product owner on 2026-11-08**, with three additions: track all six ability scores, an off-hand attack drops a negative modifier (kept), and the target AC goes up to 36. The choices:
   - proficient with every weapon;
   - GWM and Sharpshooter "All In" always on when ticked;
   - "an ally is next to the target" on by default;
