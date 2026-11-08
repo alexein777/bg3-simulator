@@ -1,6 +1,7 @@
 # Roadmap
 
-Last updated 2026-11-08: P1, P2, S7 and U2 done, P3 deferred. Read alongside
+Last updated 2026-11-08: P1, P2, S7 and U2 done, P3 deferred; D12 explained,
+E1 (run export) planned. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -109,8 +110,12 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
-None. The next slice is to be chosen with the product owner from the backlog,
-or D12.
+1. **D12 decision** (explained 2026-11-08, see below). Build whatever the
+   product owner picks, if anything.
+2. **E1: download a run to the device.** Asked for by the product owner on
+   2026-11-08, ahead of resistances. The format is open: a self-contained
+   HTML report (recommended), a PDF, or a ZIP of report, CSV and JSON.
+3. Target resistance, vulnerability and immunity (from the backlog).
 
 **Backlog (unordered):**
 
@@ -173,9 +178,29 @@ or D12.
   p90, p95, and so on. The big DPT number stays the headline, and DPT is the
   default. A first version made the stat cards clickable; the product owner
   clarified tabs.
-- **D12 (postponed 2026-11-08):** a "could be noise" flag on differences. The
-  product owner accepts it only if "noise" means a difference in sample size,
-  which it doesn't. Postponed; it needs a fuller explanation first.
+- **D12 (explained 2026-11-08, decision pending):** a "could be noise" flag on
+  differences. "Noise" is Monte Carlo sampling error, not a sample-size
+  difference. Measured on the Thief Rogue 4 at AC 16 over 200 seeds (true
+  mean 16.17 from 2.2M turns; one turn's damage has a standard deviation of
+  6.95):
+  - one number's 95% margin is 1.96 × sd / √turns: ±0.43 at 1,000 turns,
+    ±0.14 at 10,000 and ±0.04 at 100,000. The formula held: 187 and 189 of
+    200 runs fell inside it, against 190 expected;
+  - a fixed seed makes a run repeatable, but doesn't make it more accurate;
+  - A and B share a seed (D10), and that cancels much of the luck when the
+    builds roll the same dice. For Halfling Luck (true +0.56) at 1,000 turns,
+    a shared seed gave +0.16 to +0.88, never the wrong sign; separate seeds
+    gave −0.67 to +1.51, the wrong sign 9 times in 200. For +1 main-hand
+    damage, a shared seed is almost exact (+0.56 to +0.65). For a greatsword
+    fighter against the rogue, it barely helps (spread 0.34 against 0.37);
+  - a blank seed sends no seed, so A and B are then independent;
+  - median and p90 move in steps: median 16, 16.5 or 17 and p90 24 or 25,
+    even at 10,000 turns.
+
+  So a margin on one number is exact from `stddev_damage` and the turns. A
+  margin on a difference isn't, because the shared seed's benefit depends on
+  the pair. The independent-seeds formula overstates it by 2–20× for small
+  tweaks. An honest paired margin needs chunked seeds, which is D8.
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
 
 **Working agreement (D2, decided 2026-11-07):**
