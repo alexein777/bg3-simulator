@@ -45,7 +45,7 @@
                             {
                                 "source": {
                                     "kind": "weapon",
-                                    "name": "Dagger"
+                                    "name": "Dagger (main hand)"
                                 },
                                 "flat_bonus": 0,
                                 "pool_label": "1d4",
@@ -134,7 +134,7 @@
                             {
                                 "source": {
                                     "kind": "weapon",
-                                    "name": "Dagger (off-hand)"
+                                    "name": "Dagger (off hand)"
                                 },
                                 "flat_bonus": 0,
                                 "pool_label": "1d4",
@@ -213,7 +213,7 @@
                             {
                                 "source": {
                                     "kind": "weapon",
-                                    "name": "Dagger (off-hand)"
+                                    "name": "Dagger (off hand)"
                                 },
                                 "flat_bonus": 0,
                                 "pool_label": "1d4",

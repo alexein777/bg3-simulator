@@ -56,8 +56,8 @@ def test_rogue_example_reports_sneak_attack_in_the_breakdown() -> None:
 
     assert body['metrics']['total_damage'] == EXPECTED_SNEAK_ATTACK_TOTAL
     assert {row['name'] for row in body['damage_by_source']} == {
-        'Dagger',
-        'Dagger (off-hand)',
+        'Dagger (main hand)',
+        'Dagger (off hand)',
         'Dexterity',
         'Weapon enchantment',
         'Sneak Attack',

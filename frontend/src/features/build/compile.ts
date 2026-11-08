@@ -106,7 +106,8 @@ export function sneakAttackStatus(
     return 'eligible';
 }
 
-function weaponLabel(weapon: Weapon, slot: WeaponSlot): string {
+/** e.g. "Dagger +1". */
+export function weaponLabel(weapon: Weapon, slot: WeaponSlot): string {
     return slot.enchantment > 0 ? `${weapon.name} +${slot.enchantment}` : weapon.name;
 }
 
@@ -170,7 +171,7 @@ export function compileAttack(
         {
             source: {
                 kind: 'weapon',
-                name: attack.hand === 'main' ? weapon.name : `${weapon.name} (off-hand)`,
+                name: `${weapon.name} (${attack.hand === 'main' ? 'main hand' : 'off hand'})`,
             },
             pool_label: twoHandedGrip && weapon.versatileDice ? weapon.versatileDice : weapon.dice,
             // A negative modifier can't be its own component (it needs dice).

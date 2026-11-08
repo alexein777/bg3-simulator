@@ -146,7 +146,7 @@ describe('enchantment, grip and the off hand', () => {
         expect(s.name).toBe('1. Off hand: Dagger');
         expect(s.attack.damage.components).toEqual([
             {
-                source: { kind: 'weapon', name: 'Dagger (off-hand)' },
+                source: { kind: 'weapon', name: 'Dagger (off hand)' },
                 flat_bonus: 0,
                 pool_label: '1d4',
                 damage_type: 'piercing',

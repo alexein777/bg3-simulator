@@ -16,5 +16,7 @@ export default defineConfig({
         setupFiles: './src/test/setup.ts',
         globals: true,
         css: true,
+        // Full-page UI tests take a few seconds each on a loaded machine.
+        testTimeout: 20_000,
     },
 });
