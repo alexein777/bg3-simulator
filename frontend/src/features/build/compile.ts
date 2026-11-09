@@ -19,7 +19,9 @@ import type {
     PlannedAttack,
     RunSettings,
     Scenario,
+    SpellCast,
     TargetDefense,
+    WeaponAttack,
     WeaponSlot,
 } from './model';
 import { offHandWeapon, turnResources, weaponSlotFor } from './model';
@@ -30,6 +32,7 @@ import {
     formatModifier,
     proficiencyBonus,
 } from './rules';
+import { cantripById, cantripRolls } from './spells';
 import { isRanged, weaponById, type Weapon } from './weapons';
 
 export type AttackAbility = 'strength' | 'dexterity';
@@ -43,6 +46,7 @@ const SHARPSHOOTER: SourceRefRequest = { kind: 'feat', name: 'Sharpshooter' };
 const BLESS: SourceRefRequest = { kind: 'spell', name: 'Bless' };
 // One source for every attack, so all attacks share one use per turn.
 export const SNEAK_ATTACK: SourceRefRequest = { kind: 'class_feature', name: 'Sneak Attack' };
+const AGONISING_BLAST: SourceRefRequest = { kind: 'class_feature', name: 'Agonising Blast' };
 
 /** BG3: ranged weapons use DEX, finesse the higher of STR and DEX, others STR. */
 export function attackAbility(character: Character, weapon: Weapon): AttackAbility {
@@ -57,7 +61,7 @@ export function attackAbility(character: Character, weapon: Weapon): AttackAbili
 }
 
 /**
- * Which ability the equipped weapons attack with, e.g. "Your attacks use
+ * Which ability the equipped weapons attack with, e.g. "Your weapon attacks use
  * Dexterity." or "Rapier attacks use Strength; Shortbow attacks use Dexterity."
  */
 export function attackAbilityNote(build: Build): string {
@@ -69,7 +73,7 @@ export function attackAbilityNote(build: Build): string {
             ability: ABILITY_NAMES[attackAbility(build.character, weapon)],
         }));
     if (uses.every((use) => use.ability === uses[0].ability)) {
-        return `Your attacks use ${uses[0].ability}.`;
+        return `Your weapon attacks use ${uses[0].ability}.`;
     }
     return `${uses.map((use) => `${use.weapon} attacks use ${use.ability}`).join('; ')}.`;
 }
@@ -85,8 +89,11 @@ export type AttackContext = {
     abilityModifier: number;
 };
 
-/** Null when the attack's hand holds no weapon. */
+/** Null for a spell, and when the attack's hand holds no weapon. */
 export function attackContext(build: Build, attack: PlannedAttack): AttackContext | null {
+    if (attack.kind !== 'weapon') {
+        return null;
+    }
     const slot = weaponSlotFor(build, attack.hand);
     if (slot === null) {
         return null;
@@ -157,10 +164,113 @@ export function weaponLabel(weapon: Weapon, slot: WeaponSlot): string {
     return slot.enchantment > 0 ? `${weapon.name} +${slot.enchantment}` : weapon.name;
 }
 
+/** A planned attack's card title: "Main hand: Dagger +1", "Off hand", or "Eldritch Blast". */
+export function plannedAttackTitle(build: Build, attack: PlannedAttack): string {
+    if (attack.kind === 'spell') {
+        return cantripById(attack.spellId).name;
+    }
+    const hand = attack.hand === 'main' ? 'Main hand' : 'Off hand';
+    const context = attackContext(build, attack);
+    return context ? `${hand}: ${weaponLabel(context.weapon, context.slot)}` : hand;
+}
+
+/** "2 beams" for Eldritch Blast, "3 attack rolls" otherwise; null for a single roll. */
+export function attackRollsLabel(attack: PlannedAttack, attackRolls: number): string | null {
+    if (attackRolls <= 1) {
+        return null;
+    }
+    const beams = attack.kind === 'spell' && cantripById(attack.spellId).scaling === 'beams';
+    return `${attackRolls} ${beams ? 'beams' : 'attack rolls'}, each rolls to hit`;
+}
+
+/** One planned attack or spell as an engine turn step. */
 export function compileAttack(
     build: Build,
     scenario: Scenario,
     attack: PlannedAttack,
+    index: number,
+): TurnStepRequest {
+    return attack.kind === 'weapon'
+        ? compileWeaponAttack(build, scenario, attack, index)
+        : compileSpell(build, attack, index);
+}
+
+/** The spell attack roll's parts: d20 + spellcasting modifier + proficiency. */
+export function spellAttack(character: Character): { modifier: number; bonus: number } {
+    const modifier = abilityModifier(character.abilities[character.spellcastingAbility]);
+    return { modifier, bonus: modifier + proficiencyBonus(character.level) };
+}
+
+/** Lowest natural roll that crits a spell: Spell Sniper lowers it by one more. */
+export function spellCritThreshold(character: Character): number {
+    return character.critThreshold - (character.feats.spellSniper ? 1 : 0);
+}
+
+/**
+ * A cantrip cast: it takes a whole action, i.e. attacks-per-action of the
+ * compiled budget's attack-sized actions (exact, see turnResources). Weapon
+ * features (Sneak Attack, fighting styles, GWM, Savage Attacker, enchantment)
+ * don't apply to spells.
+ */
+function compileSpell(build: Build, cast: SpellCast, index: number): TurnStepRequest {
+    const { character } = build;
+    const cantrip = cantripById(cast.spellId);
+    const { dice, attackRolls } = cantripRolls(cantrip, character.level);
+    const { modifier } = spellAttack(character);
+
+    const attackBonus: AttackBonusComponentRequest[] = [];
+    if (modifier !== 0) {
+        attackBonus.push({
+            source: { kind: 'attribute', name: ABILITY_NAMES[character.spellcastingAbility] },
+            flat: modifier,
+            pool_label: null,
+        });
+    }
+    attackBonus.push({ source: PROFICIENCY, flat: proficiencyBonus(character.level), pool_label: null });
+    if (build.turn.blessed) {
+        attackBonus.push({ source: BLESS, flat: 0, pool_label: '1d4' });
+    }
+
+    const damage: DamageComponentRequest[] = [
+        {
+            source: { kind: 'spell', name: cantrip.name },
+            flat_bonus: 0,
+            pool_label: dice,
+            damage_type: cantrip.damageType,
+            dice_modifiers: [],
+        },
+    ];
+    const charisma = abilityModifier(character.abilities.charisma);
+    if (cantrip.id === 'eldritch_blast' && character.agonisingBlast && charisma > 0) {
+        damage.push({
+            source: AGONISING_BLAST,
+            flat_bonus: charisma,
+            pool_label: null,
+            damage_type: cantrip.damageType,
+            dice_modifiers: [],
+        });
+    }
+
+    const name = `${index + 1}. ${cantrip.name}`;
+    return {
+        name,
+        cost: { kind: 'action', amount: character.attacksPerAction },
+        attack: {
+            name,
+            attack_bonus: { components: attackBonus },
+            damage: { components: damage },
+            spec: { mode: cast.rollMode, halfling_luck: character.halflingLuck },
+            crit_min: spellCritThreshold(character),
+            once_per_turn_damage: [],
+        },
+        ...(attackRolls > 1 ? { attack_count: attackRolls } : {}),
+    };
+}
+
+function compileWeaponAttack(
+    build: Build,
+    scenario: Scenario,
+    attack: WeaponAttack,
     index: number,
 ): TurnStepRequest {
     const context = attackContext(build, attack);
@@ -293,8 +403,8 @@ export function compileAttack(
 
 /**
  * Extra Attack is compiled as extra actions: each main-hand attack costs one
- * action, and the budget has actions x attacks-per-action of them. This is
- * exact here because every action in a compiled plan is an attack.
+ * action, a spell costs attacks-per-action of them, and the budget has
+ * actions x attacks-per-action. This is exact (see turnResources).
  */
 export function compileBuild(
     build: Build,
@@ -394,6 +504,8 @@ export type AttackSummary = {
     /** e.g. "2d6", or null when this attack can't Sneak Attack. */
     sneakAttack: string | null;
     diceModifiers: DamageDiceModifier[];
+    /** Attack rolls for the one cost, e.g. 2 for two Eldritch Blast beams. */
+    attackRolls: number;
 };
 
 /** Describe what the engine will roll, read back from the compiled step. */
@@ -422,5 +534,6 @@ export function summarizeStep(step: TurnStepRequest): AttackSummary {
         critRange: attack.crit_min < 20 ? `${attack.crit_min}–20` : null,
         sneakAttack: rider ? rider.pool_label : null,
         diceModifiers: weaponDamage.dice_modifiers,
+        attackRolls: step.attack_count ?? 1,
     };
 }

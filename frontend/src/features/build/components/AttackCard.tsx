@@ -1,16 +1,19 @@
 import type { RollMode } from '../../../api/types';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
+import { SelectField } from '../../../components/ui/SelectField';
 import {
     attackContext,
+    attackRollsLabel,
     compileAttack,
     firstSneakAttackId,
+    plannedAttackTitle,
     sneakAttackStatus,
     summarizeStep,
-    weaponLabel,
     type SneakAttackStatus,
 } from '../compile';
 import type { Build, PlannedAttack, Scenario } from '../model';
-import { moveAttack, removeAttack, setRollMode } from '../model';
+import { moveAttack, removeAttack, setRollMode, setSpell } from '../model';
+import { CANTRIPS, cantripById, type CantripId } from '../spells';
 import type { BuildIssue } from '../validate';
 import type { BuildUpdater } from './types';
 
@@ -31,6 +34,11 @@ export const DICE_MODIFIER_LABELS = {
     savage_attacker: 'Savage Attacker',
 } as const;
 
+const CANTRIP_OPTIONS = CANTRIPS.map((cantrip) => ({
+    value: cantrip.id,
+    label: `${cantrip.name} (${cantrip.damageType}, ${cantrip.range})`,
+}));
+
 type AttackCardProps = {
     build: Build;
     scenario: Scenario;
@@ -43,14 +51,15 @@ type AttackCardProps = {
 export function AttackCard({ build, scenario, attack, index, issues, update }: AttackCardProps) {
     const { attacks } = build.turn;
     const context = attackContext(build, attack);
-    const summary = context ? summarizeStep(compileAttack(build, scenario, attack, index)) : null;
+    const cantrip = attack.kind === 'spell' ? cantripById(attack.spellId) : null;
+    const summary =
+        context || cantrip ? summarizeStep(compileAttack(build, scenario, attack, index)) : null;
     const sneakAttackFirst = firstSneakAttackId(build, scenario) === attack.id;
     const sneakNote = context
         ? NO_SNEAK_ATTACK[sneakAttackStatus(build, scenario, attack, context.weapon)]
         : undefined;
-    const isMain = attack.hand === 'main';
-    const hand = isMain ? 'Main hand' : 'Off hand';
-    const title = context ? `${hand}: ${weaponLabel(context.weapon, context.slot)}` : hand;
+    const isAction = attack.kind === 'spell' || attack.hand === 'main';
+    const rolls = summary ? attackRollsLabel(attack, summary.attackRolls) : null;
 
     return (
         <li
@@ -62,9 +71,9 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                     {index + 1}
                 </span>
                 <div className="attack-title">
-                    <strong>{title}</strong>
-                    <span className={isMain ? 'cost cost-action' : 'cost cost-bonus'}>
-                        {isMain ? 'Action' : 'Bonus action'}
+                    <strong>{plannedAttackTitle(build, attack)}</strong>
+                    <span className={isAction ? 'cost cost-action' : 'cost cost-bonus'}>
+                        {isAction ? 'Action' : 'Bonus action'}
                     </span>
                 </div>
                 <div className="attack-card-buttons">
@@ -97,6 +106,15 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                 </div>
             </div>
 
+            {attack.kind === 'spell' ? (
+                <SelectField
+                    id={`spell-${attack.id}`}
+                    label="Cantrip"
+                    value={attack.spellId}
+                    options={CANTRIP_OPTIONS}
+                    onChange={(spellId) => update((b) => setSpell(b, attack.id, spellId as CantripId))}
+                />
+            ) : null}
             <SegmentedControl
                 name={`roll-mode-${attack.id}`}
                 label={`Roll for attack ${index + 1}`}
@@ -116,6 +134,12 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                         <span>{summary.damage}</span>
                     </p>
                     <ul className="chips" aria-label="Also applies">
+                        {rolls ? <li className="chip chip-gold">{rolls}</li> : null}
+                        {cantrip ? (
+                            <li className="chip">
+                                {cantrip.delivery === 'melee' ? 'Melee' : 'Ranged'} spell attack
+                            </li>
+                        ) : null}
                         {summary.sneakAttack ? (
                             <li className="chip chip-gold">
                                 Sneak Attack {summary.sneakAttack}{' '}
@@ -134,6 +158,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                 </>
             ) : null}
             {sneakNote ? <p className="hint">{sneakNote}</p> : null}
+            {cantrip?.note ? <p className="hint">{cantrip.note}</p> : null}
             {issues.map((issue) => (
                 <p className="issue" key={issue.message}>
                     {issue.message}

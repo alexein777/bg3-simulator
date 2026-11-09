@@ -4,7 +4,9 @@ import {
     DEFAULT_RUN_SETTINGS,
     DEFAULT_SCENARIO,
     addAttack,
+    addSpell,
     setOffHand,
+    updateTurn,
     updateAbilities,
     updateCharacter,
     updateFeats,
@@ -106,6 +108,25 @@ describe('turn', () => {
             'You planned 2 main-hand attacks, but your actions allow 1.',
             'You planned 3 off-hand attacks, but you have 1 bonus action(s).',
         ]);
+    });
+});
+
+describe('spells in the turn', () => {
+    test('a cast with no action left is flagged with what the turn needs', () => {
+        const fighter = updateCharacter(CHAMPION_FIGHTER.build, { attacksPerAction: 2 });
+        // One Attack action already started, a cantrip and another cantrip: 3 actions.
+        const build = addSpell(addSpell(updateTurn(fighter, { actionSurge: true })));
+
+        expect(messages(issues(build))).toEqual([
+            'Your turn needs 3 actions (1 main-hand attack and 2 spells), but you have 2.',
+        ]);
+        expect(issues(addSpell(updateTurn(fighter, { actionSurge: true })))).toEqual([]);
+    });
+
+    test('a turn of spells alone is valid, even without an off-hand weapon', () => {
+        const warlock = PRESETS.find((preset) => preset.id === 'agonising-warlock-5');
+
+        expect(warlock && issues(warlock.build)).toEqual([]);
     });
 });
 

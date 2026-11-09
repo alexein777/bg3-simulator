@@ -15,7 +15,15 @@ import {
     type ChartSize,
     type ChartStat,
 } from '../acChart';
-import { attackContext, attackAbilityNote, describeDefenses, summarizeStep, weaponLabel } from '../compile';
+import {
+    attackAbilityNote,
+    attackRollsLabel,
+    describeDefenses,
+    plannedAttackTitle,
+    spellAttack,
+    summarizeStep,
+    weaponLabel,
+} from '../compile';
 import { offHandWeapon, type Build, type WeaponSlot } from '../model';
 import {
     REPORT_DATA_ID,
@@ -377,7 +385,10 @@ function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
     const features = [
         character.fastHands ? 'Fast Hands (an extra bonus action)' : null,
         character.halflingLuck ? 'Halfling Luck (natural 1s are rerolled)' : null,
+        character.agonisingBlast ? 'Agonising Blast (Charisma on each Eldritch Blast beam)' : null,
     ].filter((feature): feature is string => feature !== null);
+    const casts = build.turn.attacks.some((attack) => attack.kind === 'spell');
+    const spell = spellAttack(character);
     const feats = FEAT_TOGGLES.filter(({ feat }) => character.feats[feat]).map(({ label }) => label);
 
     return (
@@ -413,6 +424,15 @@ function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
                 <dd>{crit ?? `${character.critThreshold}–20`}</dd>
                 <dt>Fighting style</dt>
                 <dd>{FIGHTING_STYLE_LABELS[character.fightingStyle]}</dd>
+                {casts ? (
+                    <>
+                        <dt>Spellcasting ability</dt>
+                        <dd>
+                            {`${ABILITY_NAMES[character.spellcastingAbility]}: spell attacks ` +
+                                `${formatModifier(spell.bonus)} to hit`}
+                        </dd>
+                    </>
+                ) : null}
                 <dt>Other features</dt>
                 <dd>{listOrNone(features)}</dd>
                 <dt>Feats</dt>
@@ -465,19 +485,16 @@ function TurnAttacks({ record }: { record: RunRecord }) {
             <ol className="attack-list">
                 {steps.map((step, index) => {
                     const attack = build.turn.attacks[index];
-                    const context = attackContext(build, attack);
                     const summary = summarizeStep(step);
                     const isMain = step.cost.kind === 'action';
-                    const hand = attack.hand === 'main' ? 'Main hand' : 'Off hand';
                     const mode = step.attack.spec.mode;
+                    const rolls = attackRollsLabel(attack, summary.attackRolls);
                     return (
                         <li className="attack-card" key={attack.id}>
                             <div className="attack-card-header">
                                 <span className="attack-index">{index + 1}</span>
                                 <div className="attack-title">
-                                    <strong>
-                                        {context ? `${hand}: ${weaponLabel(context.weapon, context.slot)}` : hand}
-                                    </strong>
+                                    <strong>{plannedAttackTitle(build, attack)}</strong>
                                     <span className={isMain ? 'cost cost-action' : 'cost cost-bonus'}>
                                         {isMain ? 'Action' : 'Bonus action'}
                                     </span>
@@ -487,6 +504,7 @@ function TurnAttacks({ record }: { record: RunRecord }) {
                                 <strong>{summary.toHit}</strong> to hit · {summary.damage}
                             </p>
                             <ul className="chips">
+                                {rolls ? <li className="chip chip-gold">{rolls}</li> : null}
                                 {mode !== 'normal' ? <li className="chip">{ROLL_MODE_LABELS[mode]}</li> : null}
                                 {summary.sneakAttack ? (
                                     <li className="chip chip-gold">

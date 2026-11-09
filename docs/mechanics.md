@@ -79,6 +79,38 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 [Scorching Ray]: https://bg3.wiki/wiki/Scorching_Ray
 [Damage types]: https://bg3.wiki/wiki/Damage_types
 [Damage mechanics]: https://bg3.wiki/wiki/Damage_mechanics
+
+## Spells (S9a: cantrips with attack rolls; `frontend/src/features/build/spells.ts`, `compile.ts`)
+
+Sources accessed 2026-11-09. The engine has no spell concept: a cast compiles to
+an ordinary attack step, and Eldritch Blast's beams use `attack_count` (S8).
+
+| Mechanic | UI and engine behavior | Class | Status |
+|---|---|---|---|
+| Spell attack roll = d20 + spellcasting modifier + proficiency | `compileSpell`, `spellAttack` | BG3-confirmed ([Spellcasting ability]) | Matches |
+| One spellcasting ability per character (INT, WIS or CHA), Intelligence by default | `Character.spellcastingAbility` | BG3 ties the ability to the class, and uses Intelligence for custom characters without one ([Saving throw]). One choice per character is a project rule; it covers multiclass characters casting from one class | Project rule |
+| Cantrips: Fire Bolt 1d10 fire, Ray of Frost 1d8 cold, Bone Chill 1d8 necrotic (ranged, 18 m); Shocking Grasp 1d8 lightning (melee, 1.5 m); Thorn Whip 1d6 piercing (melee spell attack, 9 m); Eldritch Blast 1d10 force per beam (18 m). Each costs an action | `CANTRIPS`, pinned by `spells.test.ts` | BG3-confirmed ([Fire Bolt], [Ray of Frost], [Bone Chill], [Shocking Grasp], [Thorn Whip], [Eldritch Blast]) | Matches |
+| Cantrips gain a die at **character** level 5 and 10. Eldritch Blast gains a beam instead (2 at 5, 3 at 10), each with its own attack roll | `cantripTier`, `cantripRolls` | BG3-confirmed ([Fire Bolt]: character level, not class level; [Eldritch Blast]) | Matches |
+| Agonising Blast: Eldritch Blast adds the Charisma modifier, unless negative, to each beam | A flat component on the Eldritch Blast step, so every beam gets it | BG3-confirmed ([Agonising Blast]) | Matches |
+| Crits double spell damage dice, as for weapons | The engine's crit rule | BG3-confirmed ([Critical hit]) | Matches |
+| Improved Critical Hit (Champion) lowers spell attacks' crit threshold too | `crit_min` starts from `critThreshold` | BG3-inferred: the wiki says "while attacking", with no weapon-only limit. **Product owner decision, 2026-11-09** | Applied |
+| Spell Sniper: spell attacks crit one lower, and it stacks | `spellCritThreshold` | BG3-confirmed ([Spell Sniper]) | Matches |
+| Bless, advantage and disadvantage, and Halfling Luck apply to spell attack rolls | Same components and spec as weapons | BG3-confirmed for Bless ("attack rolls", [Bless]); Halfling Luck rerolls any attack roll's natural 1 | Matches |
+| Weapon-only features don't apply to spells: Sneak Attack, GWF, Savage Attacker, GWM and Sharpshooter All In, Archery, Duelling, enchantment, extra weapon damage | `compileSpell` adds none of them; tested | BG3-confirmed: each feature's text is about weapon attacks | Matches |
+| A cast takes a whole action. Extra Attack only extends the Attack action, for weapon and unarmed attacks | A cast costs attacks-per-action units in the compiled budget. That is exact: `m + a·c ≤ a·A ⟺ ⌈m/a⌉ + c ≤ A` | BG3-confirmed ([Extra Attack]) | Exact |
+| Spell slots | Not spent (cantrips need none; for leveled spells see S9b) | Project rule D15 | n/a |
+| Not modeled: Produce Flame (the wiki doesn't say whether its throw is an attack roll); Shocking Grasp's advantage against metal armour (the card says so, and the user sets Advantage); Ray of Frost's double damage on a Wet target | | | Not modeled |
+
+[Spellcasting ability]: https://bg3.wiki/wiki/Spellcasting_ability
+[Saving throw]: https://bg3.wiki/wiki/Saving_throw
+[Fire Bolt]: https://bg3.wiki/wiki/Fire_Bolt
+[Ray of Frost]: https://bg3.wiki/wiki/Ray_of_Frost
+[Bone Chill]: https://bg3.wiki/wiki/Bone_Chill
+[Shocking Grasp]: https://bg3.wiki/wiki/Shocking_Grasp
+[Thorn Whip]: https://bg3.wiki/wiki/Thorn_Whip
+[Agonising Blast]: https://bg3.wiki/wiki/Agonising_Blast
+[Spell Sniper]: https://bg3.wiki/wiki/Spell_Sniper
+
 ## UI build rules (`frontend/src/features/build/compile.ts`)
 
 The UI compiles a character into a turn plan. Sources were accessed

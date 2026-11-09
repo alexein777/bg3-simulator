@@ -4,7 +4,9 @@ import type { Build, Scenario, TurnResources } from '../model';
 import { firstSneakAttackId } from '../compile';
 import {
     addAttack,
+    addSpell,
     canAddAttack,
+    canAddSpell,
     fillTurn,
     offHandWeapon,
     setAllRollModes,
@@ -45,6 +47,17 @@ function Pips({ label, used, available, shape, detail }: PipsProps) {
     );
 }
 
+/** e.g. "2 attacks per Attack action · 1 Extra Attack left". */
+function actionDetail(resources: TurnResources, attacksPerAction: number): string | undefined {
+    const parts = [
+        attacksPerAction > 1 ? `${attacksPerAction} attacks per Attack action` : null,
+        resources.extraAttacksLeft > 0
+            ? `${resources.extraAttacksLeft} Extra Attack${resources.extraAttacksLeft > 1 ? 's' : ''} left`
+            : null,
+    ].filter((part): part is string => part !== null);
+    return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
 function ResourceMeter({
     resources,
     attacksPerAction,
@@ -55,11 +68,11 @@ function ResourceMeter({
     return (
         <div className="resource-meter">
             <Pips
-                label="Action attacks"
+                label="Actions"
                 shape="action"
-                used={resources.usedActionAttacks}
-                available={resources.actionAttacks}
-                detail={attacksPerAction > 1 ? `${attacksPerAction} per action` : undefined}
+                used={resources.usedActions}
+                available={resources.actions}
+                detail={actionDetail(resources, attacksPerAction)}
             />
             <Pips
                 label="Bonus actions"
@@ -83,6 +96,7 @@ export function TurnPanel({ build, scenario, issues, update }: TurnPanelProps) {
     const resources = turnResources(build);
     const canMain = canAddAttack(build, 'main');
     const canOff = canAddAttack(build, 'off');
+    const canSpell = canAddSpell(build);
     const offHint =
         offHandWeapon(build) === null
             ? 'Equip an off-hand weapon to make off-hand attacks.'
@@ -93,7 +107,7 @@ export function TurnPanel({ build, scenario, issues, update }: TurnPanelProps) {
     return (
         <Panel
             title="Your turn"
-            subtitle="Attacks happen in this order"
+            subtitle="Attacks and spells happen in this order"
             actions={
                 <button
                     type="button"
@@ -178,8 +192,23 @@ export function TurnPanel({ build, scenario, issues, update }: TurnPanelProps) {
                 >
                     + Off-hand attack <small>Bonus action</small>
                 </button>
+                <button
+                    type="button"
+                    className="add-attack add-action"
+                    disabled={!canSpell}
+                    onClick={() => update(addSpell)}
+                >
+                    + Cantrip <small>Action</small>
+                </button>
             </div>
-            {!canMain ? <p className="hint">All action attacks are planned.</p> : null}
+            {!canMain ? (
+                <p className="hint">All actions are planned.</p>
+            ) : !canSpell ? (
+                <p className="hint">
+                    A cantrip needs a whole action. What's left is {resources.extraAttacksLeft} Extra
+                    Attack{resources.extraAttacksLeft > 1 ? 's' : ''} in the Attack action you started.
+                </p>
+            ) : null}
             {offHint ? <p className="hint">{offHint}</p> : null}
         </Panel>
     );

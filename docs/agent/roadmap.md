@@ -1,7 +1,8 @@
 # Roadmap
 
 Last updated 2026-11-09: P1, P2, S7, U2, D12 (margin), E1 (report), R1
-(target resistances) and S8 (several attack rolls) done, P3 deferred. Read alongside
+(target resistances), S8 (several attack rolls) and S9a (cantrips) done, P3
+deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -86,6 +87,14 @@ the product owner's approval.
     `TurnStep.attack_count`, and `attack_count` per step in the API: one cost,
     then that many attack rolls (Eldritch Blast beams, Scorching Ray rays).
     Seeded results are unchanged, and the UI doesn't use it until S9.
+21. **S9a cantrips (2026-11-09, `master`).** Attack-roll cantrips in the turn:
+    Fire Bolt, Ray of Frost, Bone Chill, Shocking Grasp, Thorn Whip, and
+    Eldritch Blast with its beams.
+    - A spellcasting ability, Agonising Blast and Spell Sniper.
+    - Improved Critical Hit applies to spells (D15).
+    - An "Actions" meter.
+    - The Agonising Warlock 5 example, with a shared fixture pinned by the
+      API.
 
 ## Uncommitted work (product owner's)
 
@@ -130,7 +139,8 @@ Spells, planned 2026-11-09 at the product owner's request ("enable spell
 related attacks, not only attacks with weapons"). D15 is answered. One slice at
 a time, each tested thoroughly ("do not one-shot everything").
 
-1. **S9: spell attack rolls in the build.**
+1. **S9b: leveled attack spells with a slot level.** This is the rest of S9.
+   S9a (cantrips) is done; see the milestones. The original S9 plan:
    - The character gets a spellcasting ability (INT, WIS or CHA).
    - Spell attack = d20 + modifier + proficiency, plus Bless and advantage.
    - A data-driven spell catalog. Cantrips first: Fire Bolt, Ray of Frost,
@@ -149,8 +159,8 @@ a time, each tested thoroughly ("do not one-shot everything").
      `attack_count`.
    - `summarizeStep`, the attack cards and the report must show
      `attack_count` (e.g. "3 beams").
-   - Still open: does Champion's Improved Critical Hit apply to spell attacks?
-     The product owner answered for Spell Sniper (yes) on 2026-11-09.
+   - Improved Critical Hit applies to spells (product owner, 2026-11-09).
+     Done in S9a.
 2. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
    1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex).
 3. **S11: saving-throw spells.**
@@ -273,13 +283,13 @@ a time, each tested thoroughly ("do not one-shot everything").
   - the UI offers Resistant, Vulnerable and Immune. The product owner
     confirmed keeping Immune on 2026-11-09, after first asking for only the
     other two.
-- **D15 (answered 2026-11-09, except question 3 for S9): spells.** The
+- **D15 (answered 2026-11-09): spells.** The
   answers:
   1. yes;
   2. yes: a slot level can be chosen and changes damage, but slots are
      never spent, and tracking them comes later;
-  3. Spell Sniper lowers spells' crit threshold. Improved Critical Hit on
-     spells is still open;
+  3. Spell Sniper lowers spells' crit threshold, and Improved Critical Hit
+     applies to spells too (answered later the same day);
   4. yes.
 
   The questions were:

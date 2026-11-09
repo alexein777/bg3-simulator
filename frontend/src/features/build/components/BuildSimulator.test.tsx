@@ -8,6 +8,7 @@ import type {
     TurnSimulationResponse,
 } from '../../../api/types';
 import { blobText } from '../../../test/blobText';
+import warlockFixture from '../fixtures/agonising-warlock-5.request.json';
 import fixture from '../fixtures/thief-rogue-4.request.json';
 import { BuildSimulator } from './BuildSimulator';
 
@@ -128,7 +129,7 @@ describe('BuildSimulator', () => {
             ),
         ).toBeInTheDocument();
         expect(within(attackCard(2)).getByText('Bonus action')).toBeInTheDocument();
-        expect(screen.getByLabelText('Action attacks: 1 of 1 used')).toBeInTheDocument();
+        expect(screen.getByLabelText('Actions: 1 of 1 used')).toBeInTheDocument();
         expect(screen.getByLabelText('Bonus actions: 2 of 2 used')).toBeInTheDocument();
     });
 
@@ -261,7 +262,7 @@ describe('BuildSimulator', () => {
         expect(addMain).toBeEnabled();
         await user.click(screen.getByRole('button', { name: 'Fill turn' }));
         expect(attackCards()).toHaveLength(4);
-        expect(screen.getByLabelText('Action attacks: 2 of 2 used')).toBeInTheDocument();
+        expect(screen.getByLabelText('Actions: 2 of 2 used')).toBeInTheDocument();
     });
 
     test('a two-handed weapon empties the off hand and blocks off-hand attacks', async () => {
@@ -306,6 +307,113 @@ describe('BuildSimulator', () => {
         expect(screen.getByLabelText('Name')).toHaveValue('Champion Fighter 4');
     });
 
+    describe('cantrips', () => {
+        test('the Agonising Warlock example casts two beams of Eldritch Blast', async () => {
+            const fetchMock = stubApi({ ok: true, body: response(11.87) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+
+            expect(attackCards()).toHaveLength(1);
+            const card = attackCard(1);
+            expect(within(card).getByText('Eldritch Blast')).toBeInTheDocument();
+            expect(within(card).getByText('+7')).toBeInTheDocument();
+            expect(within(card).getByText('1d10 + 4 force')).toBeInTheDocument();
+            expect(within(card).getByText('2 beams, each rolls to hit')).toBeInTheDocument();
+            expect(within(card).getByText('Ranged spell attack')).toBeInTheDocument();
+            expect(within(card).getByLabelText('Cantrip')).toHaveValue('eldritch_blast');
+            expect(screen.getByLabelText('Actions: 1 of 1 used')).toBeInTheDocument();
+            expect(
+                screen.getByText('Spell attacks: +7 to hit (Charisma +4, proficiency +3).'),
+            ).toBeInTheDocument();
+            expect(screen.getByLabelText(/Agonising Blast/)).toBeChecked();
+
+            await user.click(runButton());
+
+            await waitFor(() => {
+                expect(sentRequests(fetchMock)).toEqual([warlockFixture]);
+            });
+        });
+
+        test('a cantrip takes a whole action next to weapon attacks', async () => {
+            stubApi();
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            const addCantrip = screen.getByRole('button', { name: /Cantrip/ });
+            expect(addCantrip).toBeDisabled();
+
+            await user.click(screen.getByLabelText(/Action Surge/));
+            await user.click(addCantrip);
+
+            expect(attackCards()).toHaveLength(4);
+            const cast = attackCard(4);
+            expect(within(cast).getByText('Fire Bolt')).toBeInTheDocument();
+            expect(within(cast).getByText('Action')).toBeInTheDocument();
+            // INT 10 adds nothing: proficiency only.
+            expect(within(cast).getByText('+2')).toBeInTheDocument();
+            expect(within(cast).getByText('1d10 fire')).toBeInTheDocument();
+            expect(within(cast).queryByText(/Sneak Attack/)).toBeNull();
+            expect(screen.getByLabelText('Actions: 2 of 2 used')).toBeInTheDocument();
+            expect(addCantrip).toBeDisabled();
+            expect(screen.getByText('All actions are planned.')).toBeInTheDocument();
+
+            await user.click(screen.getByRole('button', { name: 'Remove attack 4' }));
+            expect(addCantrip).toBeEnabled();
+        });
+
+        test("a started Attack action's Extra Attack can't hold a cantrip", async () => {
+            stubApi();
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Champion Fighter 4' }));
+
+            await user.selectOptions(screen.getByLabelText('Attacks per Attack action'), '2');
+
+            expect(screen.getByRole('button', { name: /Cantrip/ })).toBeDisabled();
+            expect(screen.getByRole('button', { name: /Main-hand attack/ })).toBeEnabled();
+            expect(
+                screen.getByText(
+                    "A cantrip needs a whole action. What's left is 1 Extra Attack in the Attack action you started.",
+                ),
+            ).toBeInTheDocument();
+            expect(
+                screen.getByLabelText('Actions: 1 of 1 used'),
+            ).toHaveTextContent('2 attacks per Attack action · 1 Extra Attack left');
+        });
+
+        test('changing the cantrip and the spellcasting ability changes what is sent', async () => {
+            const fetchMock = stubApi({ ok: true, body: response(20) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByLabelText(/Action Surge/));
+            await user.click(screen.getByRole('button', { name: /Cantrip/ }));
+            const cast = attackCard(4);
+
+            await user.selectOptions(within(cast).getByLabelText('Cantrip'), 'shocking_grasp');
+            await user.selectOptions(screen.getByLabelText('Spellcasting ability'), 'wisdom');
+
+            expect(within(cast).getByText('Shocking Grasp')).toBeInTheDocument();
+            expect(within(cast).getByText('Melee spell attack')).toBeInTheDocument();
+            expect(within(cast).getByText(/advantage against a target in metal armour/i)).toBeInTheDocument();
+            expect(within(cast).getByText('+3')).toBeInTheDocument(); // WIS 12: +1
+            await runAndSettle(user);
+
+            const [sent] = sentRequests(fetchMock);
+            expect(sent.budget_spec).toEqual({ actions: 2, bonus_actions: 2 });
+            expect(sent.plan.steps.map((step) => step.name)).toEqual([
+                '1. Main hand: Dagger +1',
+                '2. Off hand: Dagger +1',
+                '3. Off hand: Dagger +1',
+                '4. Shocking Grasp',
+            ]);
+            expect(sent.plan.steps[3].attack.damage.components[0]).toMatchObject({
+                pool_label: '1d8',
+                damage_type: 'lightning',
+            });
+        });
+    });
+
     test('character changes update the attack summaries', async () => {
         stubApi();
         const user = userEvent.setup();
@@ -337,7 +445,7 @@ describe('BuildSimulator', () => {
         ]) {
             expect(within(character).getByLabelText(ability)).toHaveValue(Number(score));
         }
-        expect(within(character).getByText(/Your attacks use Dexterity\./)).toBeInTheDocument();
+        expect(within(character).getByText(/Your weapon attacks use Dexterity\./)).toBeInTheDocument();
 
         await user.click(screen.getByRole('button', { name: 'Increase Wisdom' }));
         expect(within(character).getByLabelText('Wisdom')).toHaveValue(13);

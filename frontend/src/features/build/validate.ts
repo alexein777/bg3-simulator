@@ -20,6 +20,11 @@ export type BuildIssue = {
     attackId?: string;
 };
 
+/** "1 spell", "2 spells". */
+function count(n: number, noun: string): string {
+    return `${n} ${noun}${n === 1 ? '' : 's'}`;
+}
+
 function inRange(value: number, min: number, max: number): boolean {
     return Number.isInteger(value) && value >= min && value <= max;
 }
@@ -70,7 +75,7 @@ function turnIssues(build: Build): BuildIssue[] {
 
     const issues: BuildIssue[] = [];
     if (offHandWeapon(build) === null) {
-        for (const attack of attacks.filter((a) => a.hand === 'off')) {
+        for (const attack of attacks.filter((a) => a.kind === 'weapon' && a.hand === 'off')) {
             issues.push({
                 message: 'Off-hand attacks need a weapon in your off hand.',
                 attackId: attack.id,
@@ -81,7 +86,12 @@ function turnIssues(build: Build): BuildIssue[] {
     const resources = turnResources(build);
     if (resources.usedActionAttacks > resources.actionAttacks) {
         issues.push({
-            message: `You planned ${resources.usedActionAttacks} main-hand attacks, but your actions allow ${resources.actionAttacks}.`,
+            message:
+                resources.spells === 0
+                    ? `You planned ${resources.usedActionAttacks} main-hand attacks, but your actions allow ${resources.actionAttacks}.`
+                    : `Your turn needs ${count(resources.usedActions, 'action')} ` +
+                      `(${count(resources.mainHandAttacks, 'main-hand attack')} and ` +
+                      `${count(resources.spells, 'spell')}), but you have ${resources.actions}.`,
         });
     }
     if (resources.usedBonusActions > resources.bonusActions) {

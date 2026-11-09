@@ -4,7 +4,9 @@ import {
     DEFAULT_SCENARIO,
     addAttack,
     addDefense,
+    addSpell,
     canAddAttack,
+    canAddSpell,
     equipMainHand,
     equipOffHand,
     fillTurn,
@@ -15,6 +17,7 @@ import {
     setAllRollModes,
     setOffHand,
     setRollMode,
+    setSpell,
     turnResources,
     updateAbilities,
     updateCharacter,
@@ -37,14 +40,19 @@ function withoutAttacks(build: Build): Build {
 }
 
 function hands(build: Build): string[] {
-    return build.turn.attacks.map((a) => a.hand);
+    return build.turn.attacks.map((a) => (a.kind === 'weapon' ? a.hand : a.spellId));
 }
 
 describe('turnResources', () => {
     test('counts one action and one bonus action by default', () => {
         expect(turnResources(FIGHTER)).toEqual({
+            actions: 1,
+            usedActions: 1,
+            extraAttacksLeft: 0,
             actionAttacks: 1,
             usedActionAttacks: 1,
+            mainHandAttacks: 1,
+            spells: 0,
             bonusActions: 1,
             usedBonusActions: 0,
         });
@@ -55,8 +63,13 @@ describe('turnResources', () => {
             actionSurge: true,
         });
         expect(turnResources(build)).toEqual({
+            actions: 2,
+            usedActions: 1,
+            extraAttacksLeft: 1,
             actionAttacks: 4,
             usedActionAttacks: 1,
+            mainHandAttacks: 1,
+            spells: 0,
             bonusActions: 2,
             usedBonusActions: 2,
         });
@@ -86,11 +99,12 @@ describe('attack list transitions', () => {
         expect(added.turn.attacks.map((a) => a.id)).toEqual(['attack-2', 'attack-3', 'attack-4']);
         expect(added.turn.attacks[2]).toEqual({
             id: 'attack-4',
+            kind: 'weapon',
             hand: 'main',
             rollMode: 'advantage',
         });
         expect(addAttack(withoutAttacks(ROGUE), 'main').turn.attacks).toEqual([
-            { id: 'attack-1', hand: 'main', rollMode: 'normal' },
+            { id: 'attack-1', kind: 'weapon', hand: 'main', rollMode: 'normal' },
         ]);
     });
 
@@ -245,5 +259,81 @@ describe('target defenses', () => {
         expect(removeDefense(resisting('slashing', 'fire', 'cold'), 1).defenses).toEqual(
             resisting('slashing', 'cold').defenses,
         );
+    });
+});
+
+describe('spells in the turn', () => {
+    const caster = (attacksPerAction = 1, actionSurge = false) =>
+        updateTurn(updateCharacter(withoutAttacks(FIGHTER), { attacksPerAction }), { actionSurge });
+
+    test('addSpell appends the default cantrip, then repeats the last spell and roll mode', () => {
+        const first = addSpell(caster());
+        expect(first.turn.attacks).toEqual([
+            { id: 'attack-1', kind: 'spell', spellId: 'fire_bolt', rollMode: 'normal' },
+        ]);
+
+        const blast = setRollMode(setSpell(first, 'attack-1', 'eldritch_blast'), 'attack-1', 'advantage');
+        const second = addSpell(updateTurn(blast, { actionSurge: true }));
+        expect(second.turn.attacks[1]).toEqual({
+            id: 'attack-2',
+            kind: 'spell',
+            spellId: 'eldritch_blast',
+            rollMode: 'advantage',
+        });
+    });
+
+    test('setSpell changes only that cast, ignores weapon attacks and rejects unknown spells', () => {
+        const build = addSpell(addAttack(caster(1, true), 'main'));
+
+        expect(setSpell(build, 'attack-1', 'thorn_whip')).toEqual(build);
+        expect(setSpell(build, 'attack-2', 'thorn_whip').turn.attacks[1]).toMatchObject({
+            spellId: 'thorn_whip',
+        });
+        expect(() => setSpell(build, 'attack-2', 'wish' as never)).toThrow('Unknown cantrip');
+    });
+
+    test('a spell takes a whole action, counted as attacks-per-action weapon attacks', () => {
+        const build = addSpell(addAttack(caster(2, true), 'main'));
+
+        expect(turnResources(build)).toMatchObject({
+            actions: 2,
+            usedActions: 2,
+            extraAttacksLeft: 1,
+            actionAttacks: 4,
+            usedActionAttacks: 3,
+            mainHandAttacks: 1,
+            spells: 1,
+        });
+    });
+
+    test.each([
+        // [attacks per action, Action Surge, plan, can add an attack, can add a spell]
+        [1, false, [], true, true],
+        [1, false, ['spell'], false, false],
+        [2, false, ['main'], true, false],
+        [2, false, ['main', 'main'], false, false],
+        [2, true, ['main'], true, true],
+        [2, true, ['main', 'spell'], true, false],
+        [2, true, ['spell', 'spell'], false, false],
+        [3, true, ['main', 'main', 'main', 'main'], true, false],
+        // Off-hand attacks use bonus actions, never an action.
+        [1, true, ['spell', 'off'], true, true],
+    ] as const)(
+        '%i per action, Action Surge %s, %j: attack %s, spell %s',
+        (perAction, surge, plan, attack, spell) => {
+            let build = caster(perAction, surge);
+            for (const item of plan) {
+                build = item === 'spell' ? addSpell(build) : addAttack(build, item);
+            }
+
+            expect(canAddAttack(build, 'main')).toBe(attack);
+            expect(canAddSpell(build)).toBe(spell);
+        },
+    );
+
+    test('fillTurn adds weapon attacks around spells already planned', () => {
+        const build = addSpell(caster(2, true));
+
+        expect(hands(fillTurn(build))).toEqual(['fire_bolt', 'main', 'main']);
     });
 });

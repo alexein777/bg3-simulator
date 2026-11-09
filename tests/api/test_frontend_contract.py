@@ -1,9 +1,10 @@
 """
-The UI's Thief Rogue example, posted to the real API.
+The UI's examples (Thief Rogue, Agonising Warlock), posted to the real API.
 
-The fixture is shared with ``frontend/src/features/build/compile.test.ts``,
-which checks that the UI compiles the example to exactly this request. Together
-they pin the contract between the frontend's build compiler and the backend.
+The fixtures are shared with ``frontend/src/features/build/compile.test.ts``,
+which checks that the UI compiles each example to exactly that request.
+Together they pin the contract between the frontend's build compiler and the
+backend.
 """
 
 import json
@@ -15,10 +16,9 @@ from fastapi.testclient import TestClient
 
 from bg3sim.api.app import create_app
 
-FIXTURE = (
-    Path(__file__).resolve().parents[2]
-    / 'frontend/src/features/build/fixtures/thief-rogue-4.request.json'
-)
+FIXTURES = Path(__file__).resolve().parents[2] / 'frontend/src/features/build/fixtures'
+FIXTURE = FIXTURES / 'thief-rogue-4.request.json'
+WARLOCK_FIXTURE = FIXTURES / 'agonising-warlock-5.request.json'
 TURNS_URL = '/api/v1/simulations/turns'
 SWEEP_URL = '/api/v1/simulations/sweep/ac'
 
@@ -135,3 +135,24 @@ def test_rogue_example_sweep_matches_the_single_ac_run_at_its_ac() -> None:
     assert resisted.status_code == 200, resisted.text
     resisted_rows = {row['ac']: row['metrics'] for row in resisted.json()['rows']}
     assert resisted_rows[16]['total_damage'] == EXPECTED_RESISTED_TOTAL
+
+
+# Seed 42, 10,000 turns at AC 16: Eldritch Blast, two beams of 1d10 + 4 force,
+# +7 to hit. Analytic check: each beam hits on 9-20 (60%), crits on 20 (5%),
+# so 0.55 x 9.5 + 0.05 x 15 = 5.975 per beam, 11.95 per turn.
+EXPECTED_WARLOCK_TOTAL = 118_723
+
+
+def test_warlock_example_casts_two_beams_with_agonising_blast() -> None:
+    request: dict[str, Any] = json.loads(WARLOCK_FIXTURE.read_text())
+
+    body = _simulate(request)
+
+    metrics = body['metrics']
+    assert metrics['total_damage'] == EXPECTED_WARLOCK_TOTAL
+    assert abs(metrics['mean_damage'] - 11.95) < 0.15  # within the 95% margin
+    assert abs(metrics['hit_rate'] - 0.60) < 0.01
+    assert {row['name'] for row in body['damage_by_source']} == {
+        'Eldritch Blast',
+        'Agonising Blast',
+    }

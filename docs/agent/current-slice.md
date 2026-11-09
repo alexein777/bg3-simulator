@@ -1,115 +1,162 @@
 # Current slice
 
-**S8: one action, several attack rolls**
+**S9a: cantrips with attack rolls**
 
 **Status:** `verified` (2026-11-09). The commit follows this file.
 
-**Goal:** a turn step can make several attack rolls for a single cost, as
-Eldritch Blast's beams and Scorching Ray's rays do in BG3 (each beam or ray
-has its own attack roll, per bg3.wiki). This is the engine and API ground
-for spells (S9).
+S9 is split, so it isn't done in one go: S9a covers cantrips and S9b leveled
+spells with slot levels.
 
-**Product owner decisions (D15, 2026-11-09):**
+**Goal:** a turn can cast attack-roll cantrips alongside weapon attacks, and
+runs, charts, comparisons and reports include them.
 
-- S8 is approved.
-- A spell's slot level can be chosen and changes its damage, but slots are
-  never spent. Tracking slots is for later.
-- Spell Sniper lowers the crit threshold of spells. Whether Champion's
-  Improved Critical Hit also applies to spells is still open, for S9.
-- Attack-roll spells come first, saving-throw spells later.
-- Don't one-shot it: S8 alone, tested thoroughly.
+## Rules (bg3.wiki, accessed 2026-11-09)
+
+- **Spell attack:** d20 + spellcasting modifier + proficiency (Spellcasting
+  ability page). Bless, advantage and Halfling Luck apply.
+- **Cantrips:**
+
+  | Cantrip | Damage | Range | Attack |
+  |---|---|---|---|
+  | Fire Bolt | 1d10 fire | 18 m | |
+  | Ray of Frost | 1d8 cold | 18 m | |
+  | Bone Chill | 1d8 necrotic | 18 m | |
+  | Shocking Grasp | 1d8 lightning | 1.5 m | melee |
+  | Thorn Whip | 1d6 piercing | 9 m | melee |
+  | Eldritch Blast | 1d10 force per beam | 18 m | own attack roll per beam |
+
+  Each costs an action. They gain a die at **character** level 5 and 10;
+  Eldritch Blast gains a beam instead.
+- **Left out:**
+  - Produce Flame: the wiki doesn't say whether its throw is an attack roll;
+  - Shocking Grasp's advantage against metal armour, and Ray of Frost's
+    doubled damage on a Wet target. The card hints at these, and the user
+    sets advantage.
+- **Agonising Blast** (Warlock 2): adds the Charisma modifier, unless
+  negative, to each Eldritch Blast beam.
+- **Crits:**
+  - **Spell Sniper:** spell attacks crit one lower, and it stacks;
+  - **Improved Critical Hit:** applies to spells too. The product owner
+    decided this on 2026-11-09, from the wiki's wording "while attacking".
+- **Weapon-only, so not applied to spells:** Sneak Attack, Great Weapon
+  Fighting, Savage Attacker, GWM/Sharpshooter All In, Archery, Duelling,
+  enchantment, and extra weapon damage.
+- **Project rules:**
+  - one spellcasting ability per character, Intelligence by default. The
+    wiki gives Intelligence as the default for custom non-casters;
+  - slots aren't spent (D15).
 
 ## Design
 
-- `TurnStep.attack_count` (default 1; at least 1; more than 1 needs an
-  `attack`). The cost is paid once, then `attack` is rolled that many times in
-  a row. Each roll is a full attack (d20, damage, defenses) and one entry of
-  `TurnResult.attacks`, so hit rates count each roll.
-- The step's condition is checked once, before the step.
-- Once-per-turn damage goes to the first roll that hits, within the step too.
-- Validation counts the cost once.
-- The API takes an optional `attack_count` per step (1–20, default 1). The
-  frontend type mirrors it. The UI doesn't send it yet, so the fixture and the
-  seeded numbers don't change.
-- **Correction to the S8 plan:** the UI does *not* regroup weapon attacks into
-  one step per Attack action. That would forbid main hand, then off-hand, then
-  the Extra Attack, which the UI allows today. Compiling Extra Attack as
-  `actions × attacks per action`, with one per weapon attack, is exact. It
-  stays exact when a spell costs a whole action (`attacks per action`), as
-  S9 will do. Proof: with `m` weapon attacks and `c` casts,
-  `m + a·c ≤ a·A ⟺ ⌈m/a⌉ + c ≤ A`.
+- **Model:**
+  - `PlannedAttack` becomes a union: a weapon attack
+    `{kind: 'weapon', hand}` or a spell `{kind: 'spell', spellId}`. Saves
+    without `kind` read back as weapon attacks;
+  - new `Character` fields: `spellcastingAbility` and `agonisingBlast`;
+    `Feats` gets `spellSniper`.
+- **Catalog:** `spells.ts`, data-driven and pinned by tests.
+- **Compile:** a cast is one step costing a whole action (`attacks per
+  action` units, exact since S8). Eldritch Blast uses `attack_count = beams`.
+- **Actions meter:** "Actions used/available", with Extra Attacks left.
+  Add buttons: main hand, off hand, cantrip.
+- **Cards:** choose the cantrip on its card. The card shows to-hit, damage,
+  the number of beams, crits and hints.
+- **Character panel:** spellcasting ability (with the spell attack bonus),
+  Agonising Blast, and the Spell Sniper feat.
+- **Report:** spell cards, the spellcasting ability, features and feats.
+- **Preset:** Agonising Warlock 5 (Eldritch Blast, 2 beams).
+- **Contract:** a shared fixture for the Warlock, checked by the compile test
+  and the API test, with a seeded total and an analytic check.
 
 ## Acceptance criteria
 
-1. **Domain:**
-   - `attack_count` defaults to 1;
-   - it rejects values below 1, and a count above 1 without an attack;
-   - existing positional and keyword construction still works.
-2. **Engine:**
-   - a step with `attack_count=N` pays once and rolls N attacks;
-   - it gives exactly the same results as N steps where only the first pays,
-     from the same seed;
-   - each roll applies defenses;
-   - once-per-turn damage is spent by the first hit within the step;
-   - a condition is checked once, before the step;
-   - an unaffordable conditional multi-roll step is skipped whole;
-   - metrics count every roll.
-3. **Validation:** a 3-roll step with one action fits a one-action budget.
-4. **API:**
-   - `attack_count` maps to the domain;
-   - 0, 21 and non-integers give 422;
-   - an end-to-end seeded run with a 3-roll step equals 3 single steps given
-     enough actions;
-   - sweeps accept it.
-5. **No change:** the seeded regression and the contract test pass
-   unchanged; the frontend fixture is unchanged.
-6. **Gates:**
-   - pytest with 100% branch coverage, ruff, mypy;
-   - vitest, `tsc -b` and the build pass after the type mirror.
+1. Catalog values and the scaling tiers are pinned.
+2. Model transitions:
+   - add or change a spell;
+   - room for an attack or a spell with Extra Attack and Action Surge;
+   - resources and validation messages.
+3. Compile:
+   - to-hit parts, dice per tier, beams, the cost in units;
+   - Agonising Blast (Eldritch Blast only, positive modifier only);
+   - Spell Sniper and Improved Critical Hit thresholds;
+   - Bless, Halfling Luck and roll mode;
+   - no weapon-only parts;
+   - a mixed plan's budget.
+4. Storage: old saves (no `kind`, no new fields), spell attacks, an unknown
+   spell rejected.
+5. UI test: add a cantrip, pick Eldritch Blast, set Charisma and Agonising
+   Blast, run. Check the request, the card text, the meter and removal.
+6. API contract: the Warlock fixture posts to the real API and gives the
+   pinned seeded total, close to the analytic expectation.
+7. Report shows spell cards. Gates are green, and a real Chrome run against
+   the live backend.
 
 ## Acceptance evidence (2026-11-09)
 
-1. **Domain** (`test_turns.py`, `test_validation.py`):
-   - the default is 1;
-   - 0 and −1 are rejected, as is a count above 1 without an attack;
-   - positional construction still works;
-   - `required_budget` counts a 3-roll step once.
-2. **Engine** (`test_turn.py`, scripted dice):
-   - pays once, and rolls hit, miss, crit, then the bonus action, in order;
-   - one action can't cover two steps;
-   - Sneak Attack goes to the first hit within the step;
-   - a condition is checked once (skipped whole, or all rolls made);
-   - an unaffordable conditional step is skipped whole.
+1. `spells.test.ts`: the catalog is pinned to bg3.wiki values, the tiers at
+   levels 1, 4, 5, 9, 10 and 12, and dice versus beams.
+2. `model.test.ts`:
+   - `addSpell` and `setSpell`;
+   - `turnResources` with a spell;
+   - 9 cases of room for an attack or a spell (Extra Attack, Action Surge,
+     off hand);
+   - `fillTurn` around spells.
 
-   `tests/scenarios/test_multi_roll_steps.py`:
-   - 500 seeded turns of 3 beams for 1 action are identical to 3
-     single-action steps;
-   - metrics count 1,200 rolls;
-   - each roll applies resistance;
-   - seeded sweeps are equal.
-3. **API** (`test_simulations.py`):
-   - mapping, with a default of 1;
-   - 0, −1, 21, 2.5, "three" and null give 422;
-   - end to end, the JSON of 3 rolls for 1 action equals 3 steps;
-   - a sweep row equals `/turns`.
+   `validate.test.ts`: the "needs 3 actions" message, and a spells-only turn.
+3. `compile.test.ts`:
+   - the Warlock fixture equals the compiled request;
+   - the to-hit parts;
+   - no weapon parts, even with every weapon feat and style on;
+   - the modifier from the chosen ability (0, positive, negative);
+   - dice and beams by level;
+   - Agonising Blast: Eldritch Blast only, positive Charisma only, even when
+     casting with another ability;
+   - crit thresholds: 20, 19, Spell Sniper 19, 18 → 17, and a weapon
+     ignores Spell Sniper;
+   - Bless, Halfling Luck and roll mode;
+   - costs in units (1 and 2), budget 4;
+   - spells never carry Sneak Attack and are skipped for it;
+   - summaries and labels.
+4. `storage.test.ts`:
+   - every preset round-trips;
+   - pre-spell saves (no `kind`, no new fields) read back equal;
+   - 5 rejection cases.
+5. `BuildSimulator.test.tsx`, 4 tests:
+   - the Warlock example's card, meter, hint and Agonising Blast toggle, and
+     the request equals the fixture;
+   - adding a cantrip to the Rogue with Action Surge, then removing it;
+   - the Extra Attack hint;
+   - switching to Shocking Grasp and Wisdom, and the request sent.
 
-   On the live backend, the Rogue's main-hand step with `attack_count: 3`
-   equals 3 steps (total 42,293), and 0 gives 422.
-4. **No change:** `test_seeded_regression.py`, `test_frontend_contract.py`
-   and the fixture are untouched and pass.
-5. **Gates:**
-   - pytest: 378 tests (+23), 100% branch coverage;
-   - ruff check and format; mypy strict, 96 files;
-   - vitest 252/252; `tsc -b`; `vite build`.
+   `renderReport.test.ts`: the spell caster's facts and card.
+6. API contract (`test_frontend_contract.py`):
+   - the Warlock fixture totals 118,723 (11.87 per turn), against an
+     analytic 11.95, within the ±0.15 margin;
+   - hit rate 59.5% against 60%;
+   - the breakdown is Eldritch Blast plus Agonising Blast.
+7. **Gates:**
+   - pytest: 379 tests, 100% coverage; ruff; mypy strict;
+   - vitest: 304/304 in 18 files; `tsc -b`; `vite build` (main bundle
+     212.4 kB, up from 206.0).
+8. **Real Chrome against the live backend:**
+   - the Warlock with the Rogue pinned: 11.87, −4.34 vs A, and the chart and
+     breakdown work;
+   - Fighter 5 with Action Surge, an Attack action and Eldritch Blast: the
+     meter reads "2/2 · 2 attacks per Attack action · 1 Extra Attack left";
+     Eldritch Blast crits on 19–20; the main-hand button stays available;
+     the cantrip hint shows.
+   - Wording fixed after review: "Your weapon attacks use…", and the
+     cantrip hint now names the Extra Attack left.
 
 ## Open points (minor)
 
-- The UI doesn't send `attack_count` yet. `summarizeStep`, the cards and the
-  report will show it in S9.
-- The API caps `attack_count` at 20, a project choice. The most in BG3 at
-  level 12 is Scorching Ray from a 6th-level slot: 7 rays.
+- Items that add to spell attack rolls (e.g. "+1 spell attack") aren't in
+  the build model.
+- Produce Flame, Ray of Frost's Wet doubling, and Shocking Grasp's automatic
+  advantage aren't modeled; the card says so for the last two.
+- The main bundle grew 6.4 kB, from the catalog and the cantrip UI.
 
 ## Immediate next action
 
-S9, spell attack rolls, when the product owner says go. Still open for S9:
-does Improved Critical Hit apply to spells?
+S9b, leveled attack spells with a slot level (Guiding Bolt, Inflict Wounds,
+Chromatic Orb, Scorching Ray), when the product owner says go.

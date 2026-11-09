@@ -73,16 +73,21 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
 
 ### 4. Use it
 
-1. Pick an example at the top (**Thief Rogue 4** or **Champion Fighter 4**),
-   or edit the current build.
+1. Pick an example at the top (**Thief Rogue 4**, **Champion Fighter 4** or
+   **Agonising Warlock 5**), or edit the current build.
 2. **Character:** level (sets proficiency), the six ability scores (weapon
    attacks use Strength or Dexterity), class features (Sneak Attack dice,
-   Extra Attack, crit range, fighting style) and feats.
+   Extra Attack, crit range, fighting style), spellcasting (the ability your
+   spell attacks use, and Agonising Blast) and feats (including Spell
+   Sniper).
 3. **Equipment:** weapons for the main hand and off hand, their enchantment,
    and any extra damage on hit.
-4. **Your turn:** add main-hand attacks (Action) and off-hand attacks (Bonus
-   action), or press **Fill turn**. Set advantage on each attack. Each card
-   shows what the engine will roll, e.g. `+7 to hit · 1d4 + 5 piercing`.
+4. **Your turn:** add main-hand attacks (Action), off-hand attacks (Bonus
+   action) and cantrips (a whole Action each: Fire Bolt, Ray of Frost, Bone
+   Chill, Shocking Grasp, Thorn Whip, Eldritch Blast), or press **Fill turn**.
+   Set advantage on each one. Each card shows what the engine will roll, e.g.
+   `+7 to hit · 1d4 + 5 piercing`, or `+7 to hit · 1d10 + 4 force` with
+   "2 beams". Cantrips grow at character level 5 and 10.
 5. **Target:** set the AC (1–36, slider or stepper), and under
    **Resistances** any damage types the target is resistant to (half,
    rounded down), vulnerable to (double) or immune to. Then press **Run

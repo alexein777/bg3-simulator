@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { DEFAULT_RUN_SETTINGS, DEFAULT_SCENARIO, type Build } from './model';
-import { CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
+import { AGONISING_WARLOCK, CHAMPION_FIGHTER, PRESETS, THIEF_ROGUE } from './presets';
 import {
     STORAGE_KEY,
     STORAGE_VERSION,
@@ -61,8 +61,34 @@ test('nothing saved yet gives the defaults', () => {
 
 describe('parseBuild', () => {
     test('accepts every preset', () => {
-        expect(parseBuild(structuredClone(ROGUE))).toEqual(ROGUE);
-        expect(parseBuild(structuredClone(FIGHTER))).toEqual(FIGHTER);
+        for (const preset of PRESETS) {
+            expect(parseBuild(structuredClone(preset.build))).toEqual(preset.build);
+        }
+    });
+
+    test('keeps spell casts and spellcasting settings', () => {
+        const warlock = AGONISING_WARLOCK.build;
+
+        expect(parseBuild(structuredClone(warlock)).turn.attacks).toEqual([
+            { id: 'attack-1', kind: 'spell', spellId: 'eldritch_blast', rollMode: 'normal' },
+        ]);
+        expect(parseBuild(structuredClone(warlock)).character).toMatchObject({
+            spellcastingAbility: 'charisma',
+            agonisingBlast: true,
+        });
+    });
+
+    test('reads a save from before spells: attacks without a kind are weapon attacks', () => {
+        const older = edited(ROGUE, (b) => {
+            for (const attack of b.turn.attacks) {
+                delete attack.kind;
+            }
+            delete b.character.spellcastingAbility;
+            delete b.character.agonisingBlast;
+            delete b.character.feats.spellSniper;
+        });
+
+        expect(parseBuild(older)).toEqual(ROGUE);
     });
 
     test('fills fields an older save lacks with their defaults', () => {
@@ -96,6 +122,11 @@ describe('parseBuild', () => {
         ['bad extra damage', (b) => (b.mainHand.extraDamage = [{ dice: '9d9', damageType: 'fire' }]), 'build.mainHand.extraDamage[0].dice'],
         ['an unknown off hand', (b) => (b.offHand = { kind: 'torch' }), 'build.offHand.kind'],
         ['an unknown roll mode', (b) => (b.turn.attacks[1].rollMode = 'lucky'), 'build.turn.attacks[1].rollMode'],
+        ['an unknown attack kind', (b) => (b.turn.attacks[0].kind = 'prayer'), 'build.turn.attacks[0].kind should be one of weapon, spell'],
+        ['an unknown spell', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'wish' }), 'build.turn.attacks[0].spellId should be one of fire_bolt'],
+        ['a spell without a spell', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell' }), 'build.turn.attacks[0].spellId'],
+        ['an unknown spellcasting ability', (b) => (b.character.spellcastingAbility = 'strength'), 'build.character.spellcastingAbility should be one of intelligence, wisdom, charisma'],
+        ['a non-boolean Agonising Blast', (b) => (b.character.agonisingBlast = 1), 'build.character.agonisingBlast should be true or false'],
         ['repeated attack ids', (b) => (b.turn.attacks[2].id = 'attack-1'), 'build.turn.attacks should be attacks with unique ids'],
         ['an empty attack id', (b) => (b.turn.attacks[0].id = ''), 'build.turn.attacks[0].id should be non-empty'],
         ['attacks that are not a list', (b) => (b.turn.attacks = {}), 'build.turn.attacks should be a list'],

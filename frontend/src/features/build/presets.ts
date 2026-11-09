@@ -1,5 +1,5 @@
-// Example builds to start from. They mirror the notebook's level 4 profiles
-// (notebooks/rogue_vs_fighter.ipynb).
+// Example builds to start from. The rogue and fighter mirror the notebook's
+// level 4 profiles (notebooks/rogue_vs_fighter.ipynb).
 import type { Build, Character } from './model';
 
 /** A blank character; also the defaults for fields an older saved build lacks. */
@@ -25,7 +25,11 @@ export const BASE_CHARACTER: Character = {
         greatWeaponMaster: false,
         sharpshooter: false,
         dualWielder: false,
+        spellSniper: false,
     },
+    // BG3's default for characters without a spellcasting class.
+    spellcastingAbility: 'intelligence',
+    agonisingBlast: false,
 };
 
 export type Preset = {
@@ -58,9 +62,9 @@ export const THIEF_ROGUE: Preset = {
         offHand: { kind: 'weapon', weapon: { weaponId: 'dagger', enchantment: 1, extraDamage: [] } },
         turn: {
             attacks: [
-                { id: 'attack-1', hand: 'main', rollMode: 'normal' },
-                { id: 'attack-2', hand: 'off', rollMode: 'normal' },
-                { id: 'attack-3', hand: 'off', rollMode: 'normal' },
+                { id: 'attack-1', kind: 'weapon', hand: 'main', rollMode: 'normal' },
+                { id: 'attack-2', kind: 'weapon', hand: 'off', rollMode: 'normal' },
+                { id: 'attack-3', kind: 'weapon', hand: 'off', rollMode: 'normal' },
             ],
             actionSurge: false,
             blessed: false,
@@ -91,11 +95,41 @@ export const CHAMPION_FIGHTER: Preset = {
         mainHand: { weaponId: 'greataxe', enchantment: 1, extraDamage: [] },
         offHand: { kind: 'empty' },
         turn: {
-            attacks: [{ id: 'attack-1', hand: 'main', rollMode: 'normal' }],
+            attacks: [{ id: 'attack-1', kind: 'weapon', hand: 'main', rollMode: 'normal' }],
             actionSurge: false,
             blessed: false,
         },
     },
 };
 
-export const PRESETS: readonly Preset[] = [THIEF_ROGUE, CHAMPION_FIGHTER];
+export const AGONISING_WARLOCK: Preset = {
+    id: 'agonising-warlock-5',
+    label: 'Agonising Warlock 5',
+    description: 'Eldritch Blast with Agonising Blast: two beams of 1d10 + 4 force, +7 to hit.',
+    build: {
+        character: {
+            ...BASE_CHARACTER,
+            name: 'Agonising Warlock 5',
+            level: 5,
+            abilities: {
+                strength: 8,
+                dexterity: 14,
+                constitution: 14,
+                intelligence: 10,
+                wisdom: 12,
+                charisma: 18,
+            },
+            spellcastingAbility: 'charisma',
+            agonisingBlast: true,
+        },
+        mainHand: { weaponId: 'quarterstaff', enchantment: 0, extraDamage: [] },
+        offHand: { kind: 'empty' },
+        turn: {
+            attacks: [{ id: 'attack-1', kind: 'spell', spellId: 'eldritch_blast', rollMode: 'normal' }],
+            actionSurge: false,
+            blessed: false,
+        },
+    },
+};
+
+export const PRESETS: readonly Preset[] = [THIEF_ROGUE, CHAMPION_FIGHTER, AGONISING_WARLOCK];

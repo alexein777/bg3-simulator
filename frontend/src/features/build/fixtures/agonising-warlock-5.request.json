@@ -1,0 +1,79 @@
+{
+    "iterations": 10000,
+    "seed": 42,
+    "target_ac": 16,
+    "plan": {
+        "steps": [
+            {
+                "name": "1. Eldritch Blast",
+                "cost": {
+                    "kind": "action",
+                    "amount": 1
+                },
+                "attack": {
+                    "name": "1. Eldritch Blast",
+                    "attack_bonus": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "attribute",
+                                    "name": "Charisma"
+                                },
+                                "flat": 4,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "proficiency",
+                                    "name": "Proficiency"
+                                },
+                                "flat": 3,
+                                "pool_label": null
+                            }
+                        ]
+                    },
+                    "damage": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "spell",
+                                    "name": "Eldritch Blast"
+                                },
+                                "flat_bonus": 0,
+                                "pool_label": "1d10",
+                                "damage_type": "force",
+                                "dice_modifiers": []
+                            },
+                            {
+                                "source": {
+                                    "kind": "class_feature",
+                                    "name": "Agonising Blast"
+                                },
+                                "flat_bonus": 4,
+                                "pool_label": null,
+                                "damage_type": "force",
+                                "dice_modifiers": []
+                            }
+                        ]
+                    },
+                    "spec": {
+                        "mode": "normal",
+                        "halfling_luck": false
+                    },
+                    "crit_min": 20,
+                    "once_per_turn_damage": []
+                },
+                "attack_count": 2
+            }
+        ]
+    },
+    "budget_spec": {
+        "actions": 1,
+        "bonus_actions": 1
+    },
+    "target_defenses": {
+        "resistances": [],
+        "vulnerabilities": [],
+        "immunities": []
+    }
+}

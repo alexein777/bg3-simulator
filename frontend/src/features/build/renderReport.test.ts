@@ -4,7 +4,7 @@ import type { TurnMetrics, TurnSimulationResponse } from '../../api/types';
 import { chartAcs, type AcChartData } from './acChart';
 import { buildRequest } from './compile';
 import { DEFAULT_RUN_SETTINGS, DEFAULT_SCENARIO, updateCharacter, type Build } from './model';
-import { CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
+import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
 import { renderReport, statTabCss } from './renderReport';
 import { REPORT_DATA_ID, reportData, type ReportInput } from './report';
 import { newRunRecord, type RunRecord } from './runs';
@@ -73,6 +73,20 @@ function text(element: Element | null | undefined): string | undefined {
     return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 const section = (doc: Document, name: string) => doc.querySelector(`section[aria-label="${name}"]`);
+
+test('a spell caster reports its spellcasting and each cast as it ran', () => {
+    const warlock = finishedRun(AGONISING_WARLOCK.build, 11.87);
+
+    const { doc } = render({ run: warlock, baseline: null, generatedAt: AT });
+
+    const build = section(doc, 'Build: Agonising Warlock 5');
+    const facts = text(build?.querySelector('.report-facts'));
+    expect(facts).toContain('Spellcasting ability Charisma: spell attacks +7 to hit');
+    expect(facts).toContain('Agonising Blast (Charisma on each Eldritch Blast beam)');
+    expect(text(build?.querySelector('.attack-card'))).toBe(
+        '1 Eldritch Blast Action +7 to hit · 1d10 + 4 force 2 beams, each rolls to hit',
+    );
+});
 
 test("the conditions name the target's defenses", () => {
     const scenario = {

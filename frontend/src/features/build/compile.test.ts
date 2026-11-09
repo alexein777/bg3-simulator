@@ -4,23 +4,30 @@ import type { DamageComponentRequest, TurnStepRequest } from '../../api/types';
 import {
     attackAbility,
     attackAbilityNote,
+    attackRollsLabel,
     buildRequest,
     compileAttack,
     compileBuild,
     compileDefenses,
     describeDefenses,
     parseSeed,
+    plannedAttackTitle,
     firstSneakAttackId,
     sneakAttackStatus,
+    spellAttack,
     summarizeStep,
 } from './compile';
+import warlockFixture from './fixtures/agonising-warlock-5.request.json';
 import fixture from './fixtures/thief-rogue-4.request.json';
 import {
     DEFAULT_RUN_SETTINGS,
     DEFAULT_SCENARIO,
+    addAttack,
+    addSpell,
     equipMainHand,
     setOffHand,
     setRollMode,
+    setSpell,
     updateAbilities,
     updateCharacter,
     updateFeats,
@@ -31,7 +38,8 @@ import {
     type OffHand,
     type Scenario,
 } from './model';
-import { CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
+import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
+import type { CantripId } from './spells';
 import { weaponById } from './weapons';
 
 const ROGUE = THIEF_ROGUE.build;
@@ -62,7 +70,7 @@ function soldier(
     );
     return {
         ...updateMainHand(equipMainHand(build, weaponId), { enchantment: 0 }),
-        turn: { ...build.turn, attacks: [{ id: 'attack-1', hand, rollMode: 'normal' }] },
+        turn: { ...build.turn, attacks: [{ id: 'attack-1', kind: 'weapon', hand, rollMode: 'normal' }] },
     };
 }
 
@@ -91,6 +99,7 @@ describe('the Thief Rogue example', () => {
             critRange: null,
             sneakAttack: '2d6',
             diceModifiers: [],
+            attackRolls: 1,
         });
         expect(off.damage).toBe('1d4 + 1 piercing');
     });
@@ -136,8 +145,8 @@ describe('attack ability', () => {
     });
 
     test('the attack note names the ability each equipped weapon uses', () => {
-        expect(attackAbilityNote(ROGUE)).toBe('Your attacks use Dexterity.');
-        expect(attackAbilityNote(FIGHTER)).toBe('Your attacks use Strength.');
+        expect(attackAbilityNote(ROGUE)).toBe('Your weapon attacks use Dexterity.');
+        expect(attackAbilityNote(FIGHTER)).toBe('Your weapon attacks use Strength.');
         const mixed = setOffHand(soldier('mace'), {
             kind: 'weapon',
             weapon: { weaponId: 'hand_crossbow', enchantment: 0, extraDamage: [] },
@@ -420,6 +429,190 @@ describe('target defenses', () => {
             'vulnerable to cold',
         );
         expect(describeDefenses(compileDefenses([]))).toBeNull();
+    });
+});
+
+describe('cantrips', () => {
+    const WARLOCK = AGONISING_WARLOCK.build;
+
+    /** A level 4 fighter (INT 16) whose turn is one cast of `spellId`. */
+    function caster(spellId: CantripId, changes: Parameters<typeof updateCharacter>[1] = {}): Build {
+        const base = updateCharacter(updateAbilities(FIGHTER, { intelligence: 16 }), {
+            spellcastingAbility: 'intelligence',
+            ...changes,
+        });
+        const build = addSpell({ ...base, turn: { ...base.turn, attacks: [] } });
+        return setSpell(build, 'attack-1', spellId);
+    }
+
+    test('the Agonising Warlock example compiles to the shared fixture the backend also tests', () => {
+        expect(buildRequest(WARLOCK, DEFAULT_SCENARIO, DEFAULT_RUN_SETTINGS)).toEqual(warlockFixture);
+    });
+
+    test('a spell attack is d20 + spellcasting modifier + proficiency, and nothing from weapons', () => {
+        // The Champion has GWF, Savage Attacker and a +1 greataxe; none apply to spells.
+        const s = step(caster('fire_bolt', { critThreshold: 20 }));
+
+        expect(s.attack.attack_bonus.components).toEqual([
+            { source: { kind: 'attribute', name: 'Intelligence' }, flat: 3, pool_label: null },
+            { source: { kind: 'proficiency', name: 'Proficiency' }, flat: 2, pool_label: null },
+        ]);
+        expect(s.attack.damage.components).toEqual([
+            {
+                source: { kind: 'spell', name: 'Fire Bolt' },
+                flat_bonus: 0,
+                pool_label: '1d10',
+                damage_type: 'fire',
+                dice_modifiers: [],
+            },
+        ]);
+        expect(s.attack.once_per_turn_damage).toEqual([]);
+        expect(s.cost).toEqual({ kind: 'action', amount: 1 });
+        expect(s.attack_count).toBeUndefined();
+        expect(s.name).toBe('1. Fire Bolt');
+    });
+
+    test('feats and styles meant for weapons leave spells alone', () => {
+        const all = caster('thorn_whip', {
+            fightingStyle: 'archery',
+            feats: {
+                savageAttacker: true,
+                greatWeaponMaster: true,
+                sharpshooter: true,
+                dualWielder: true,
+                spellSniper: false,
+            },
+        });
+
+        expect(step(all)).toEqual(step(caster('thorn_whip')));
+    });
+
+    test('the spellcasting ability decides the modifier; zero adds no component', () => {
+        const wisdom = (score: number) =>
+            step(caster('ray_of_frost', { spellcastingAbility: 'wisdom', abilities: { ...FIGHTER.character.abilities, wisdom: score } }));
+
+        expect(bonusTotal(wisdom(18))).toBe(4 + 2);
+        expect(wisdom(10).attack.attack_bonus.components.map((c) => c.source.name)).toEqual(['Proficiency']);
+        expect(bonusTotal(wisdom(8))).toBe(-1 + 2);
+        expect(spellAttack(updateCharacter(FIGHTER, { spellcastingAbility: 'charisma' }).character)).toEqual({
+            modifier: 0,
+            bonus: 2,
+        });
+    });
+
+    test.each([
+        ['fire_bolt', 4, '1d10', undefined],
+        ['fire_bolt', 5, '2d10', undefined],
+        ['shocking_grasp', 10, '3d8', undefined],
+        ['eldritch_blast', 4, '1d10', undefined],
+        ['eldritch_blast', 5, '1d10', 2],
+        ['eldritch_blast', 12, '1d10', 3],
+    ] as const)('%s at character level %i rolls %s, %s attack rolls', (spellId, level, dice, count) => {
+        const s = step(caster(spellId, { level }));
+
+        expect(s.attack.damage.components[0].pool_label).toBe(dice);
+        expect(s.attack_count).toBe(count);
+    });
+
+    test('Agonising Blast adds a positive Charisma modifier to Eldritch Blast only', () => {
+        const charisma = (score: number, spellId: CantripId = 'eldritch_blast') =>
+            step(
+                caster(spellId, {
+                    agonisingBlast: true,
+                    abilities: { ...FIGHTER.character.abilities, intelligence: 16, charisma: score },
+                }),
+            );
+
+        expect(damageNamed(charisma(16), 'Agonising Blast')).toEqual({
+            source: { kind: 'class_feature', name: 'Agonising Blast' },
+            flat_bonus: 3,
+            pool_label: null,
+            damage_type: 'force',
+            dice_modifiers: [],
+        });
+        // It uses Charisma even when spells are cast with Intelligence.
+        expect(bonusTotal(charisma(16))).toBe(3 + 2);
+        expect(damageNamed(charisma(10), 'Agonising Blast')).toBeUndefined();
+        expect(damageNamed(charisma(8), 'Agonising Blast')).toBeUndefined();
+        expect(damageNamed(charisma(16, 'fire_bolt'), 'Agonising Blast')).toBeUndefined();
+        expect(damageNamed(step(caster('eldritch_blast')), 'Agonising Blast')).toBeUndefined();
+    });
+
+    test('Improved Critical Hit applies to spells, and Spell Sniper lowers only spells by one more', () => {
+        const sniper = (critThreshold: number, spellSniper: boolean) =>
+            caster('eldritch_blast', {
+                critThreshold,
+                feats: { ...FIGHTER.character.feats, spellSniper },
+            });
+
+        expect(step(sniper(20, false)).attack.crit_min).toBe(20);
+        expect(step(sniper(19, false)).attack.crit_min).toBe(19);
+        expect(step(sniper(20, true)).attack.crit_min).toBe(19);
+        expect(step(sniper(18, true)).attack.crit_min).toBe(17);
+        // A weapon attack by the same character ignores Spell Sniper.
+        const mixed = addAttack(updateTurn(sniper(19, true), { actionSurge: true }), 'main');
+        expect(step(mixed, DEFAULT_SCENARIO, 1).attack.crit_min).toBe(19);
+    });
+
+    test('Bless, Halfling Luck and the roll mode reach the spell attack', () => {
+        const build = setRollMode(
+            updateTurn(caster('bone_chill', { halflingLuck: true }), { blessed: true }),
+            'attack-1',
+            'advantage',
+        );
+
+        const s = step(build);
+
+        const components = s.attack.attack_bonus.components;
+        expect(components[components.length - 1]).toEqual({
+            source: { kind: 'spell', name: 'Bless' },
+            flat: 0,
+            pool_label: '1d4',
+        });
+        expect(s.attack.spec).toEqual({ mode: 'advantage', halfling_luck: true });
+    });
+
+    test('a spell costs a whole action, in the attack-sized actions of the budget', () => {
+        // Extra Attack and Action Surge: an Attack action (one attack so far) and a cantrip.
+        const fighter = updateTurn(updateCharacter(FIGHTER, { attacksPerAction: 2 }), {
+            actionSurge: true,
+        });
+        const build = addSpell(addAttack({ ...fighter, turn: { ...fighter.turn, attacks: [] } }, 'main'));
+        const compiled = compileBuild(build, DEFAULT_SCENARIO);
+
+        expect(compiled.plan.steps.map((s) => s.cost)).toEqual([
+            { kind: 'action', amount: 1 },
+            { kind: 'action', amount: 2 },
+        ]);
+        expect(compiled.budget_spec).toEqual({ actions: 4, bonus_actions: 1 });
+    });
+
+    test('spells never carry Sneak Attack, and are skipped when finding the first eligible attack', () => {
+        const rogue = addSpell(updateTurn(ROGUE, { actionSurge: true }));
+        const cast = rogue.turn.attacks[3];
+        const reordered = { ...rogue, turn: { ...rogue.turn, attacks: [cast, ...rogue.turn.attacks.slice(0, 3)] } };
+
+        expect(step(reordered).attack.once_per_turn_damage).toEqual([]);
+        expect(firstSneakAttackId(reordered, DEFAULT_SCENARIO)).toBe('attack-1');
+    });
+
+    test('summaries, titles and labels read the spell back', () => {
+        const s = step(WARLOCK);
+        const cast = WARLOCK.turn.attacks[0];
+
+        expect(summarizeStep(s)).toEqual({
+            toHit: '+7',
+            damage: '1d10 + 4 force',
+            critRange: null,
+            sneakAttack: null,
+            diceModifiers: [],
+            attackRolls: 2,
+        });
+        expect(plannedAttackTitle(WARLOCK, cast)).toBe('Eldritch Blast');
+        expect(attackRollsLabel(cast, 2)).toBe('2 beams, each rolls to hit');
+        expect(attackRollsLabel(cast, 1)).toBeNull();
+        expect(plannedAttackTitle(ROGUE, ROGUE.turn.attacks[1])).toBe('Off hand: Dagger +1');
+        expect(attackRollsLabel(ROGUE.turn.attacks[0], 3)).toBe('3 attack rolls, each rolls to hit');
     });
 });
 

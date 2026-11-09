@@ -14,6 +14,7 @@ import {
     DEFENSES,
     FIGHTING_STYLES,
     ITERATION_PRESETS,
+    SPELLCASTING_ABILITIES,
     type AbilityScores,
     type Build,
     type Character,
@@ -45,6 +46,7 @@ import {
     MIN_TARGET_AC,
     TARGET_DAMAGE_TYPES,
 } from './rules';
+import { CANTRIP_IDS } from './spells';
 import { WEAPONS } from './weapons';
 
 export const STORAGE_KEY = 'bg3-simulator';
@@ -169,6 +171,12 @@ function parseCharacter(raw: unknown, path: string): Character {
         fastHands: bool(value('fastHands'), at('fastHands')),
         fightingStyle: oneOf(value('fightingStyle'), at('fightingStyle'), FIGHTING_STYLES),
         feats: parseFeats(value('feats'), at('feats')),
+        spellcastingAbility: oneOf(
+            value('spellcastingAbility'),
+            at('spellcastingAbility'),
+            SPELLCASTING_ABILITIES,
+        ),
+        agonisingBlast: bool(value('agonisingBlast'), at('agonisingBlast')),
     };
 }
 
@@ -205,11 +213,12 @@ function parseAttack(raw: unknown, path: string): PlannedAttack {
     if (id === '') {
         fail(`${path}.id`, 'non-empty');
     }
-    return {
-        id,
-        hand: oneOf(attack.hand, `${path}.hand`, ['main', 'off'] as const),
-        rollMode: oneOf(field(attack, 'rollMode', 'normal'), `${path}.rollMode`, ROLL_MODES),
-    };
+    const rollMode = oneOf(field(attack, 'rollMode', 'normal'), `${path}.rollMode`, ROLL_MODES);
+    // Saves from before spells have no kind: they were all weapon attacks.
+    const kind = oneOf(field(attack, 'kind', 'weapon'), `${path}.kind`, ['weapon', 'spell'] as const);
+    return kind === 'weapon'
+        ? { id, kind, hand: oneOf(attack.hand, `${path}.hand`, ['main', 'off'] as const), rollMode }
+        : { id, kind, spellId: oneOf(attack.spellId, `${path}.spellId`, CANTRIP_IDS), rollMode };
 }
 
 function parseTurn(raw: unknown, path: string): Turn {

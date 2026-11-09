@@ -3,6 +3,7 @@
 // into an API request, and validate.ts reports what blocks a run.
 import type { DamageType, RollMode } from '../../api/types';
 import { TARGET_DAMAGE_TYPES, type Ability } from './rules';
+import { DEFAULT_CANTRIP, cantripById, type CantripId } from './spells';
 import { weaponById } from './weapons';
 
 export const FIGHTING_STYLES = [
@@ -22,9 +23,16 @@ export type Feats = {
     /** Sharpshooter's "All In": -5 to hit, +10 damage. */
     sharpshooter: boolean;
     dualWielder: boolean;
+    /** Spell attacks crit on a roll one lower (BG3; stacks with other crit-range effects). */
+    spellSniper: boolean;
 };
 
-/** Weapon attacks use only STR and DEX; the other scores are kept for later features. */
+/** BG3 spellcasting abilities: Wizard INT; Cleric, Druid, Ranger WIS; Bard, Paladin, Sorcerer, Warlock CHA. */
+export const SPELLCASTING_ABILITIES = ['intelligence', 'wisdom', 'charisma'] as const;
+
+export type SpellcastingAbility = (typeof SPELLCASTING_ABILITIES)[number];
+
+/** Weapon attacks use only STR and DEX; spells use the spellcasting ability. */
 export type AbilityScores = Record<Ability, number>;
 
 export type Character = {
@@ -41,6 +49,10 @@ export type Character = {
     fastHands: boolean;
     fightingStyle: FightingStyle;
     feats: Feats;
+    /** Spell attack = d20 + this modifier + proficiency. */
+    spellcastingAbility: SpellcastingAbility;
+    /** Warlock 2 invocation: Eldritch Blast beams add the Charisma modifier, unless negative. */
+    agonisingBlast: boolean;
 };
 
 export type ExtraDamage = {
@@ -61,11 +73,23 @@ export type OffHand =
 
 export type Hand = 'main' | 'off';
 
-export type PlannedAttack = {
+/** A weapon attack with one hand. */
+export type WeaponAttack = {
     id: string;
+    kind: 'weapon';
     hand: Hand;
     rollMode: RollMode;
 };
+
+/** A spell cast: it takes a whole action. */
+export type SpellCast = {
+    id: string;
+    kind: 'spell';
+    spellId: CantripId;
+    rollMode: RollMode;
+};
+
+export type PlannedAttack = WeaponAttack | SpellCast;
 
 export type Turn = {
     attacks: PlannedAttack[];
@@ -124,22 +148,51 @@ export function weaponSlotFor(build: Build, hand: Hand): WeaponSlot | null {
     return hand === 'main' ? build.mainHand : offHandWeapon(build);
 }
 
+export function isWeaponAttack(attack: PlannedAttack): attack is WeaponAttack {
+    return attack.kind === 'weapon';
+}
+
+/**
+ * The turn's action economy. Actions are counted in attacks: an Attack action
+ * holds `attacksPerAction` weapon attacks (Extra Attack), and a spell takes a
+ * whole action, i.e. that many. That count is exact (S8):
+ * m + a·c ≤ a·A exactly when ⌈m/a⌉ + c ≤ A.
+ */
 export type TurnResources = {
-    /** Attacks the Attack action(s) allow: actions x attacks per action. */
+    /** Actions this turn: 1, or 2 with Action Surge. */
+    actions: number;
+    /** Actions started: each spell takes one, and weapon attacks fill Attack actions. */
+    usedActions: number;
+    /** Attacks still open in an Attack action already started. */
+    extraAttacksLeft: number;
+    /** Actions counted in attacks: actions x attacks per action. */
     actionAttacks: number;
+    /** Main-hand attacks, plus attacks per action for every spell. */
     usedActionAttacks: number;
+    mainHandAttacks: number;
+    spells: number;
     bonusActions: number;
     usedBonusActions: number;
 };
 
 export function turnResources(build: Build): TurnResources {
     const actions = build.turn.actionSurge ? 2 : 1;
-    const count = (hand: Hand) => build.turn.attacks.filter((a) => a.hand === hand).length;
+    const perAction = build.character.attacksPerAction;
+    const weapons = build.turn.attacks.filter(isWeaponAttack);
+    const mainHandAttacks = weapons.filter((a) => a.hand === 'main').length;
+    const spells = build.turn.attacks.length - weapons.length;
+    const usedActionAttacks = mainHandAttacks + perAction * spells;
+    const usedActions = Math.ceil(usedActionAttacks / perAction);
     return {
-        actionAttacks: actions * build.character.attacksPerAction,
-        usedActionAttacks: count('main'),
+        actions,
+        usedActions,
+        extraAttacksLeft: usedActions * perAction - usedActionAttacks,
+        actionAttacks: actions * perAction,
+        usedActionAttacks,
+        mainHandAttacks,
+        spells,
         bonusActions: build.character.fastHands ? 2 : 1,
-        usedBonusActions: count('off'),
+        usedBonusActions: weapons.length - mainHandAttacks,
     };
 }
 
@@ -151,6 +204,12 @@ export function canAddAttack(build: Build, hand: Hand): boolean {
     return (
         offHandWeapon(build) !== null && resources.usedBonusActions < resources.bonusActions
     );
+}
+
+/** A spell needs a whole action that no attack has started. */
+export function canAddSpell(build: Build): boolean {
+    const resources = turnResources(build);
+    return resources.usedActionAttacks + build.character.attacksPerAction <= resources.actionAttacks;
 }
 
 // --- Transitions (pure: each returns a new build) -----------------------------
@@ -224,8 +283,38 @@ function nextAttackId(attacks: PlannedAttack[]): string {
  */
 export function addAttack(build: Build, hand: Hand): Build {
     const { attacks } = build.turn;
-    const rollMode = attacks.length > 0 ? attacks[attacks.length - 1].rollMode : 'normal';
-    return withAttacks(build, [...attacks, { id: nextAttackId(attacks), hand, rollMode }]);
+    return withAttacks(build, [
+        ...attacks,
+        { id: nextAttackId(attacks), kind: 'weapon', hand, rollMode: lastRollMode(attacks) },
+    ]);
+}
+
+function lastRollMode(attacks: PlannedAttack[]): RollMode {
+    return attacks.length > 0 ? attacks[attacks.length - 1].rollMode : 'normal';
+}
+
+/**
+ * Append a spell: the same one as the last spell planned, or the default
+ * cantrip. Like addAttack it copies the last roll mode, and the caller checks
+ * canAddSpell.
+ */
+export function addSpell(build: Build): Build {
+    const { attacks } = build.turn;
+    const spells = attacks.filter((a): a is SpellCast => a.kind === 'spell');
+    const spellId = spells.length > 0 ? spells[spells.length - 1].spellId : DEFAULT_CANTRIP;
+    return withAttacks(build, [
+        ...attacks,
+        { id: nextAttackId(attacks), kind: 'spell', spellId, rollMode: lastRollMode(attacks) },
+    ]);
+}
+
+/** Change which spell a planned cast is (no-op for weapon attacks). */
+export function setSpell(build: Build, id: string, spellId: CantripId): Build {
+    cantripById(spellId);
+    return withAttacks(
+        build,
+        build.turn.attacks.map((a) => (a.id === id && a.kind === 'spell' ? { ...a, spellId } : a)),
+    );
 }
 
 export function removeAttack(build: Build, id: string): Build {

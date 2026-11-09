@@ -2,9 +2,15 @@ import { NumberStepper } from '../../../components/ui/NumberStepper';
 import { Panel } from '../../../components/ui/Panel';
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField';
 import { ToggleField } from '../../../components/ui/ToggleField';
-import { attackAbilityNote } from '../compile';
-import type { Build, Character, Feats, FightingStyle } from '../model';
-import { FIGHTING_STYLES, updateAbilities, updateCharacter, updateFeats } from '../model';
+import { attackAbilityNote, spellAttack } from '../compile';
+import type { Build, Character, Feats, FightingStyle, SpellcastingAbility } from '../model';
+import {
+    FIGHTING_STYLES,
+    SPELLCASTING_ABILITIES,
+    updateAbilities,
+    updateCharacter,
+    updateFeats,
+} from '../model';
 import {
     ABILITIES,
     ABILITY_NAMES,
@@ -58,6 +64,11 @@ export const FIGHTING_STYLE_LABELS: Record<FightingStyle, string> = {
     great_weapon_fighting: 'Great Weapon Fighting: reroll 1s and 2s',
     two_weapon_fighting: 'Two-Weapon Fighting: modifier on off-hand damage',
 };
+const SPELLCASTING_OPTIONS: SelectOption[] = SPELLCASTING_ABILITIES.map((ability) => ({
+    value: ability,
+    label: ABILITY_NAMES[ability],
+}));
+
 const FIGHTING_STYLE_OPTIONS = FIGHTING_STYLES.map((style) => ({
     value: style,
     label: FIGHTING_STYLE_LABELS[style],
@@ -84,6 +95,11 @@ export const FEAT_TOGGLES: { feat: keyof Feats; label: string; description: stri
         label: 'Dual Wielder',
         description: "Dual-wield one-handed weapons that aren't Light.",
     },
+    {
+        feat: 'spellSniper',
+        label: 'Spell Sniper',
+        description: 'Spell attacks crit on a roll one lower.',
+    },
 ];
 
 type CharacterPanelProps = {
@@ -95,6 +111,7 @@ export function CharacterPanel({ build, update }: CharacterPanelProps) {
     const { character } = build;
     const set = (changes: Partial<Character>) => update((b) => updateCharacter(b, changes));
     const setFeats = (changes: Partial<Feats>) => update((b) => updateFeats(b, changes));
+    const spell = spellAttack(character);
 
     return (
         <Panel title="Character" subtitle="Level, ability scores and class features">
@@ -137,8 +154,8 @@ export function CharacterPanel({ build, update }: CharacterPanelProps) {
                 ))}
             </div>
             <p className="hint">
-                {attackAbilityNote(build)} Weapon attacks only use Strength or Dexterity; the
-                other scores are kept for later features.
+                {attackAbilityNote(build)} Weapons only use Strength or Dexterity; spells use
+                your spellcasting ability.
             </p>
 
             <h3 className="section-title">Class features</h3>
@@ -186,6 +203,31 @@ export function CharacterPanel({ build, update }: CharacterPanelProps) {
                     description="Every natural 1 on an attack roll is rerolled once."
                     checked={character.halflingLuck}
                     onChange={(halflingLuck) => set({ halflingLuck })}
+                />
+            </div>
+
+            <h3 className="section-title">Spellcasting</h3>
+            <div className="grid-2">
+                <SelectField
+                    id="spellcasting-ability"
+                    label="Spellcasting ability"
+                    value={character.spellcastingAbility}
+                    options={SPELLCASTING_OPTIONS}
+                    onChange={(value) => set({ spellcastingAbility: value as SpellcastingAbility })}
+                    hint={
+                        `Spell attacks: ${formatModifier(spell.bonus)} to hit ` +
+                        `(${ABILITY_NAMES[character.spellcastingAbility]} ${formatModifier(spell.modifier)}, ` +
+                        `proficiency ${formatModifier(proficiencyBonus(character.level))}).`
+                    }
+                />
+            </div>
+            <div className="toggle-list">
+                <ToggleField
+                    id="agonising-blast"
+                    label="Agonising Blast"
+                    description="Warlock 2: Eldritch Blast beams add your Charisma modifier."
+                    checked={character.agonisingBlast}
+                    onChange={(agonisingBlast) => set({ agonisingBlast })}
                 />
             </div>
 
