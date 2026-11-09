@@ -121,12 +121,8 @@ types, and every run, chart, comparison and report uses it.
 - The "none" in "Immune (none)" read as "no defense". The labels are now
   Resistant, Vulnerable and Immune. The hint says "no damage" and "double
   damage".
-- **Open question:** the product owner asked for only Resistant and
-  Vulnerable. Immunity is a real BG3 property, distinct from the default
-  (e.g. immune to poison). Keep Immune in the UI, or remove it? It stays
-  until answered. The engine and API support it either way.
+- Immune stays (the product owner confirmed, 2026-11-09).
 
 ## Immediate next action
 
-Get the answer on Immune. Then the product owner picks the next slice from the
-backlog.
+R1 is done. Next is S8 (roadmap), once the product owner answers D15.

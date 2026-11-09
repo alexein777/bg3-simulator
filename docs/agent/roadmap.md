@@ -122,13 +122,45 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
-None. The product owner picks the next slice from the backlog.
+Spells, planned 2026-11-09 at the product owner's request ("enable spell
+related attacks, not only attacks with weapons"). Waiting on D15.
+
+1. **S8: one action, several attack rolls (engine and API).**
+   - Today every attack step costs its own action, and the UI fakes Extra
+     Attack with extra actions. That breaks once a turn mixes spells and
+     weapon attacks: Eldritch Blast's beams, or Scorching Ray's rays, are
+     several attack rolls for one action.
+   - Plan: a `TurnStep` holds one or more attacks, and its cost is paid once.
+     The UI compiles each Attack action (with Extra Attack) as one step.
+   - Weapon results don't change, because the dice are rolled in the same
+     order. The seeded regression guards that.
+2. **S9: spell attack rolls in the build.**
+   - The character gets a spellcasting ability (INT, WIS or CHA).
+   - Spell attack = d20 + modifier + proficiency, plus Bless and advantage.
+   - A data-driven spell catalog. Cantrips first: Fire Bolt, Ray of Frost,
+     Eldritch Blast, Shocking Grasp, Thorn Whip, Produce Flame. Then leveled
+     attack spells: Guiding Bolt, Inflict Wounds, Chromatic Orb, Scorching
+     Ray. Every number is checked against bg3.wiki as it's added.
+   - Cantrips gain a die at character level 5 and 10. Eldritch Blast gains
+     beams instead.
+   - Upcasting by slot level.
+   - "Cast a spell" cards in the turn, each costing a full action.
+   - Agonising Blast and Spell Sniper.
+   - Weapon-only features (Sneak Attack, GWF, Savage Attacker, GWM, enchantment)
+     don't apply to spells.
+3. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
+   1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex).
+4. **S11: saving-throw spells.**
+   - Examples: Toll the Dead, Sacred Flame, Fireball.
+   - The target gets saving-throw bonuses. Spell save DC = 8 + proficiency +
+     modifier.
+   - Naturals don't auto-succeed (bg3.wiki).
+   - Half or no damage on a success, and no crits.
+   - This needs its own decisions; plan it after S9.
 
 **Backlog (unordered):**
 
-- spell attacks such as Fire Bolt and Eldritch Blast (needs a spellcasting ability in the build model)
 - thrown weapons, and separate melee and ranged weapon sets
-- Extra Attack as an engine concept (the UI compiles it to extra actions, which is exact for attack-only plans)
 - advantage/disadvantage sources that cancel out
 - crit-immune targets
 - an iteration cap (#11). Streaming metrics were done in P2.
@@ -234,7 +266,21 @@ None. The product owner picks the next slice from the backlog.
     showed 0;
   - every resistance applies to magical and non-magical damage alike;
   - the UI allows one defense per damage type. The engine and API also accept
-    overlaps, and resolve them as BG3 does.
+    overlaps, and resolve them as BG3 does;
+  - the UI offers Resistant, Vulnerable and Immune. The product owner
+    confirmed keeping Immune on 2026-11-09, after first asking for only the
+    other two.
+- **D15 (open, 2026-11-09): spells.**
+  1. Approve S8, the engine change (one action, several attack rolls)?
+  2. Per-turn damage assumes a leveled spell's slot is available every turn
+     the plan casts it. Tracking slots over a rest is out of scope. Is that
+     OK?
+  3. Improved Critical Hit (Champion) on spell attacks: its bg3.wiki text
+     says "while attacking", with no weapon-only limit (Spell Sniper says
+     "with a Spell"). The proposal is to apply it to spells too, labeled as
+     inferred.
+  4. The first spell slice covers attack-roll spells only, with saving-throw
+     spells (S11) after. Is that OK?
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
 
 **Working agreement (D2, decided 2026-11-07):**
