@@ -48,9 +48,7 @@ function DefenseList({ scenario, onChange }: TargetPanelProps) {
     return (
         <div className="defenses">
             <h3 className="section-title">Resistances</h3>
-            {defenses.length === 0 ? (
-                <p className="hint">Takes every damage type in full.</p>
-            ) : null}
+            {defenses.length === 0 ? <p className="hint">None yet.</p> : null}
             {defenses.map((row, index) => (
                 // Keyed by position, so changing a row's type keeps focus on it.
                 <div className="defense-row" key={index}>
@@ -83,14 +81,14 @@ function DefenseList({ scenario, onChange }: TargetPanelProps) {
                 </div>
             ))}
             {nextUndefendedType(defenses) !== null ? (
-                <button type="button" className="link-button" onClick={() => onChange(addDefense(scenario))}>
-                    + Resistance, vulnerability or immunity
+                <button type="button" className="add-attack add-defense" onClick={() => onChange(addDefense(scenario))}>
+                    + Add damage type <small>Resistant, vulnerable or immune</small>
                 </button>
             ) : null}
             {defenses.length > 0 ? (
                 <p className="hint">
-                    Resistant takes half (rounded down), vulnerable double, immune none. Each
-                    damage type is totalled per hit first.
+                    Resistant: half damage, rounded down. Vulnerable: double damage. Immune: no
+                    damage. Each damage type is totalled per hit first.
                 </p>
             ) : null}
         </div>

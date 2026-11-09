@@ -372,18 +372,20 @@ describe('BuildSimulator', () => {
         render(<BuildSimulator />);
         await runAndSettle(user);
         await user.click(screen.getByRole('button', { name: 'Pin as A' }));
-        expect(screen.getByText('Takes every damage type in full.')).toBeInTheDocument();
+        expect(screen.getByText('None yet.')).toBeInTheDocument();
 
-        const add = () => user.click(screen.getByRole('button', { name: '+ Resistance, vulnerability or immunity' }));
+        const add = () => user.click(screen.getByRole('button', { name: /^\+ Add damage type/ }));
         await add();
         await user.selectOptions(screen.getByLabelText('Damage type'), 'piercing');
         await add();
         const [first, second] = screen.getAllByLabelText('Damage type');
         expect(second).toHaveValue('slashing');
         await user.selectOptions(screen.getAllByLabelText('Takes')[1], 'immune');
-        // A type another row has isn't offered again.
+        // A type another row has isn't offered again, in either direction.
         expect(within(first).queryByRole('option', { name: 'Slashing' })).toBeNull();
         expect(within(first).getByRole('option', { name: 'Piercing' })).toBeInTheDocument();
+        expect(within(second).queryByRole('option', { name: 'Piercing' })).toBeNull();
+        expect(within(second).getAllByRole('option')).toHaveLength(12);
 
         await runAndSettle(user);
 

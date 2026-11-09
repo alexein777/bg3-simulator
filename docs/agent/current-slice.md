@@ -111,6 +111,22 @@ types, and every run, chart, comparison and report uses it.
   parallel pytest, or stray headless Chrome) single tests time out at 20 s.
   A quiet rerun passes.
 
+## Follow-up from product owner feedback (2026-11-09)
+
+- The add control was a small text link the product owner didn't notice. It
+  is now a dashed **+ Add damage type** button, like the attack buttons.
+- A row offers only its own damage type and the types no other row has.
+  This already held, and the test now checks both directions (12 options
+  for the second row).
+- The "none" in "Immune (none)" read as "no defense". The labels are now
+  Resistant, Vulnerable and Immune. The hint says "no damage" and "double
+  damage".
+- **Open question:** the product owner asked for only Resistant and
+  Vulnerable. Immunity is a real BG3 property, distinct from the default
+  (e.g. immune to poison). Keep Immune in the UI, or remove it? It stays
+  until answered. The engine and API support it either way.
+
 ## Immediate next action
 
-The product owner picks the next slice from the backlog.
+Get the answer on Immune. Then the product owner picks the next slice from the
+backlog.
