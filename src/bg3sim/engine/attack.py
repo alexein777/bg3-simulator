@@ -1,10 +1,12 @@
 from collections.abc import Collection
 
 from bg3sim.domain.attacks import AttackProfile, AttackResult
+from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.sources import SourceRef
 from bg3sim.domain.types import HitOutcome
 from bg3sim.engine.damage import roll_damage
+from bg3sim.engine.defenses import defend_attack
 from bg3sim.engine.resolution import resolve_attack_roll
 
 
@@ -13,9 +15,11 @@ def resolve_attack(
     profile: AttackProfile,
     target_ac: int,
     spent_once_per_turn: Collection[SourceRef] = frozenset(),
+    defenses: DamageDefenses = DamageDefenses(),
 ) -> AttackResult:
     """
-    Resolve one attack against a target AC: attack roll first, then damage.
+    Resolve one attack against a target: attack roll first, then damage, then
+    the target's ``defenses`` (resistances, vulnerabilities, immunities).
 
     On a hit, the profile's once-per-turn damage is added unless its source is
     in ``spent_once_per_turn`` (already used this turn).
@@ -41,6 +45,10 @@ def resolve_attack(
     damage_result = roll_damage(
         rng, profile=profile.damage, hit_outcome=hit_outcome, riders=riders
     )
+    if defenses:
+        damage_result = defend_attack(
+            damage_result, defenses, own_components=len(profile.damage.components)
+        )
     return AttackResult(
         attack_roll_result=attack_roll_result,
         damage_result=damage_result,

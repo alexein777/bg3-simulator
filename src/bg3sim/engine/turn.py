@@ -1,4 +1,5 @@
 from bg3sim.domain.attacks import AttackResult
+from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.sources import SourceRef
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan, TurnResult
@@ -17,9 +18,11 @@ def resolve_turn(
     plan: TurnPlan,
     target_ac: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
+    defenses: DamageDefenses = DamageDefenses(),
 ) -> TurnResult:
     """
-    Resolve one turn of ``plan`` against ``target_ac``.
+    Resolve one turn of ``plan`` against a target with ``target_ac`` and
+    ``defenses`` (none by default).
 
     The plan is validated against the budget first (mandatory steps must fit).
     Steps then run in order: a step whose condition fails for the attacks made
@@ -31,7 +34,7 @@ def resolve_turn(
     rule D6: it is used greedily, never held back for a later crit.
     """
     check_turn_inputs(plan, target_ac, budget_spec)
-    return resolve_checked_turn(rng, plan, target_ac, budget_spec)
+    return resolve_checked_turn(rng, plan, target_ac, budget_spec, defenses)
 
 
 def check_turn_inputs(
@@ -49,6 +52,7 @@ def resolve_checked_turn(
     plan: TurnPlan,
     target_ac: int,
     budget_spec: TurnBudgetSpec,
+    defenses: DamageDefenses = DamageDefenses(),
 ) -> TurnResult:
     """
     ``resolve_turn`` for inputs that already passed ``check_turn_inputs``, so a
@@ -81,6 +85,7 @@ def resolve_checked_turn(
                 profile=step.attack,
                 target_ac=target_ac,
                 spent_once_per_turn=spent_once_per_turn,
+                defenses=defenses,
             )
             if (
                 step.attack.once_per_turn_damage

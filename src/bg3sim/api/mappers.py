@@ -12,6 +12,7 @@ from bg3sim.api.schemas.simulation import (
     DamageComponentRequestSchema,
     DamageDiceModifier,
     SourceRefRequestSchema,
+    TargetDefensesRequestSchema,
     TurnBudgetSpecRequestSchema,
     TurnPlanRequestSchema,
     TurnStepRequestSchema,
@@ -19,6 +20,7 @@ from bg3sim.api.schemas.simulation import (
 from bg3sim.domain.attacks import AttackBonus, AttackBonusComponent, AttackProfile
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
+from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.dice import AppliedPoolModifier, DicePool
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import ActionCost, TurnBudgetSpec, TurnPlan, TurnStep
@@ -42,6 +44,18 @@ def to_turn_plan(schema: TurnPlanRequestSchema) -> TurnPlan:
 
 def to_budget_spec(schema: TurnBudgetSpecRequestSchema) -> TurnBudgetSpec:
     return TurnBudgetSpec(actions=schema.actions, bonus_actions=schema.bonus_actions)
+
+
+def to_damage_defenses(schema: TargetDefensesRequestSchema | None) -> DamageDefenses:
+    """The target's defenses; none when the request has none."""
+    if schema is None:
+        return DamageDefenses()
+
+    return DamageDefenses(
+        resistances=schema.resistances,
+        vulnerabilities=schema.vulnerabilities,
+        immunities=schema.immunities,
+    )
 
 
 def _to_turn_step(schema: TurnStepRequestSchema) -> TurnStep:

@@ -56,6 +56,7 @@ class SimulationService:
                     target_ac=request.target_ac,
                     n_turns=request.n_turns,
                     budget_spec=request.budget_spec,
+                    defenses=request.defenses,
                 )
             )
             metrics = stats.metrics()
@@ -85,6 +86,7 @@ class SimulationService:
                 n_turns=request.n_turns,
                 budget_spec=request.budget_spec,
                 executor=self._sweep_executor,
+                defenses=request.defenses,
             )
         except (*_EXECUTION_ERRORS, BrokenExecutor) as exc:
             # BrokenExecutor: a worker process died, e.g. out of memory.

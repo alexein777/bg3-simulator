@@ -2,6 +2,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from bg3sim.domain.attacks import AttackResult
+from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan, TurnResult
 from bg3sim.engine.exceptions import SimulationParameterError
@@ -36,10 +37,14 @@ def simulate_turns(
     target_ac: int,
     n_turns: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
+    defenses: DamageDefenses = DamageDefenses(),
 ) -> TurnsSimResult:
-    """Resolve ``n_turns`` independent turns of ``plan`` from one RNG stream."""
+    """
+    Resolve ``n_turns`` independent turns of ``plan`` from one RNG stream,
+    against a target with ``target_ac`` and ``defenses`` (none by default).
+    """
     return TurnsSimResult(
-        turns=list(iter_turns(rng, plan, target_ac, n_turns, budget_spec))
+        turns=list(iter_turns(rng, plan, target_ac, n_turns, budget_spec, defenses))
     )
 
 
@@ -49,6 +54,7 @@ def iter_turns(
     target_ac: int,
     n_turns: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
+    defenses: DamageDefenses = DamageDefenses(),
 ) -> Iterator[TurnResult]:
     """
     The turns of ``simulate_turns``, one at a time, so a caller can fold them
@@ -62,5 +68,6 @@ def iter_turns(
 
     check_turn_inputs(plan, target_ac, budget_spec)
     return (
-        resolve_checked_turn(rng, plan, target_ac, budget_spec) for _ in range(n_turns)
+        resolve_checked_turn(rng, plan, target_ac, budget_spec, defenses)
+        for _ in range(n_turns)
     )

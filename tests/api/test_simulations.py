@@ -18,6 +18,7 @@ from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidati
 from bg3sim.domain.attacks import AttackBonus, AttackBonusComponent, AttackProfile
 from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
+from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.dice import AppliedPoolModifier, DicePool
 from bg3sim.domain.exceptions import (
     InvalidInputError,
@@ -363,6 +364,64 @@ def test_simulate_turns_rejects_unknown_fields() -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_target_defenses_map_to_domain_defenses_for_runs_and_sweeps() -> None:
+    service = RecordingSimulationService()
+    client = _client(service)
+    defenses_json = {'resistances': ['slashing'], 'vulnerabilities': ['fire']}
+    sweep_payload = {**_ui_payload(), 'ac_values': [12, 16]}
+    del sweep_payload['target_ac']
+
+    assert client.post(SWEEP_URL, json=sweep_payload).status_code == 200
+    assert service.sweep_request is not None
+    assert service.sweep_request.defenses == DamageDefenses()
+
+    sweep_payload['target_defenses'] = defenses_json
+    turns_payload = _ui_payload(target_defenses=defenses_json)
+    assert client.post(SWEEP_URL, json=sweep_payload).status_code == 200
+    assert client.post(TURNS_URL, json=turns_payload).status_code == 200
+
+    expected = DamageDefenses(
+        resistances={DamageType.SLASHING}, vulnerabilities={DamageType.FIRE}
+    )
+    assert service.sweep_request.defenses == expected
+    assert service.turn_request is not None
+    assert service.turn_request.defenses == expected
+
+
+@pytest.mark.parametrize(
+    ('target_defenses', 'message'),
+    [
+        ({'immunities': ['fire', 'fire']}, 'must not repeat within a list'),
+        ({'resistances': ['sonic']}, 'resistances'),
+        ({'vulnerabilities': 'fire'}, 'vulnerabilities'),
+        ({'resistant': ['fire']}, 'resistant'),
+    ],
+)
+def test_malformed_target_defenses_are_rejected(
+    target_defenses: dict[str, Any], message: str
+) -> None:
+    response = _client(RecordingSimulationService()).post(
+        TURNS_URL, json=_ui_payload(target_defenses=target_defenses)
+    )
+
+    assert response.status_code == 422
+    assert message in response.text
+
+
+def test_untyped_damage_defenses_are_invalid_input() -> None:
+    response = _client(RecordingSimulationService()).post(
+        TURNS_URL, json=_ui_payload(target_defenses={'resistances': ['untyped']})
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        'error': {
+            'code': 'invalid_input',
+            'message': 'resistances cannot include untyped damage',
+        }
+    }
 
 
 def test_sweep_ac_returns_rows() -> None:

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from bg3sim.api.dependencies import get_default_turn_plan, get_simulation_service
-from bg3sim.api.mappers import to_budget_spec, to_turn_plan
+from bg3sim.api.mappers import to_budget_spec, to_damage_defenses, to_turn_plan
 from bg3sim.api.schemas.simulation import (
     AcSweepRequestSchema,
     AcSweepResponseSchema,
@@ -49,6 +49,7 @@ def simulate_turns(
             n_turns=request.iterations,
             seed=request.seed,
             budget_spec=budget_spec,
+            defenses=to_damage_defenses(request.target_defenses),
         )
     )
     return TurnSimulationResponseSchema.from_application_result(result)
@@ -76,6 +77,7 @@ def simulate_ac_sweep(
             n_turns=request.iterations,
             seed=request.seed,
             budget_spec=budget_spec,
+            defenses=to_damage_defenses(request.target_defenses),
         )
     )
     return AcSweepResponseSchema.from_application_result(result)

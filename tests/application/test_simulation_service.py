@@ -11,8 +11,10 @@ from bg3sim.application.dto.simulation_requests import (
 )
 from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidationError
 from bg3sim.application.services.simulation_service import SimulationService
+from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.exceptions import TurnPlanValidationError
 from bg3sim.domain.turns import TurnBudgetSpec
+from bg3sim.domain.types import DamageType
 from bg3sim.engine.exceptions import EngineInvariantError
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import simulate_turns
@@ -48,6 +50,22 @@ def test_simulate_turns_returns_metrics_of_a_seeded_run() -> None:
     assert result.seed == 123
     assert result.metrics == TurnSimulationMetrics.from_result(expected)
     assert result.damage_by_source == mean_damage_by_source(expected)
+
+
+def test_simulate_turns_simulates_against_the_targets_defenses() -> None:
+    defenses = DamageDefenses(resistances={DamageType.PIERCING})
+
+    result = SERVICE.simulate_turns(_turn_request(defenses=defenses))
+
+    expected = simulate_turns(
+        RNG(seed=123), PLAN, 16, 300, budget_spec=BUDGET, defenses=defenses
+    )
+    assert result.metrics == TurnSimulationMetrics.from_result(expected)
+    assert result.damage_by_source == mean_damage_by_source(expected)
+    assert (
+        result.metrics.mean_damage
+        < SERVICE.simulate_turns(_turn_request()).metrics.mean_damage
+    )
 
 
 def test_simulate_turns_is_deterministic_with_seed() -> None:
@@ -116,6 +134,19 @@ def test_sweep_ac_rows_equal_single_ac_simulations_with_the_same_seed() -> None:
             RNG(seed=42), PLAN, row.ac, n_turns=200, budget_spec=BUDGET
         )
         assert row.metrics == TurnSimulationMetrics.from_result(single)
+
+
+def test_sweep_ac_simulates_every_ac_against_the_targets_defenses() -> None:
+    defenses = DamageDefenses(immunities={DamageType.PIERCING})
+
+    result = SERVICE.sweep_ac(_sweep_request(defenses=defenses))
+
+    for row in result.rows:
+        single = simulate_turns(
+            RNG(seed=42), PLAN, row.ac, 200, budget_spec=BUDGET, defenses=defenses
+        )
+        assert row.metrics == TurnSimulationMetrics.from_result(single)
+        assert row.metrics.total_damage == 0
 
 
 @pytest.mark.parametrize(

@@ -3,6 +3,8 @@ from multiprocessing import get_context
 
 import pytest
 
+from bg3sim.domain.defenses import DamageDefenses
+from bg3sim.domain.types import DamageType
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import simulate_turns
 from bg3sim.reporting.metrics import TurnSimulationMetrics
@@ -105,12 +107,20 @@ def test_sweep_ac_seeded_runs_every_ac_through_the_executor() -> None:
 def test_sweep_ac_seeded_in_worker_processes_matches_the_serial_sweep() -> None:
     # A real pool: jobs and metrics must survive pickling, and workers must
     # rebuild the same RNG streams.
+    resistant = DamageDefenses(resistances={DamageType.PIERCING})
     with ProcessPoolExecutor(max_workers=2, mp_context=get_context('spawn')) as pool:
         rows = sweep_ac_seeded(7, PLAN, [16, 10, 13], 50, BUDGET, executor=pool)
+        resisted = sweep_ac_seeded(
+            7, PLAN, [16, 10], 50, BUDGET, executor=pool, defenses=resistant
+        )
 
     assert rows == sweep_ac_seeded(
         7, PLAN, [16, 10, 13], n_turns=50, budget_spec=BUDGET
     )
+    assert resisted == sweep_ac_seeded(
+        7, PLAN, [16, 10], 50, BUDGET, defenses=resistant
+    )
+    assert resisted[0].metrics.total_damage < rows[0].metrics.total_damage
 
 
 def test_sweep_row_lookup() -> None:

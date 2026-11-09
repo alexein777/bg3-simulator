@@ -106,6 +106,25 @@ class TurnBudgetSpecRequestSchema(StrictModel):
     bonus_actions: int = Field(default=1, ge=0)
 
 
+class TargetDefensesRequestSchema(StrictModel):
+    """
+    Damage types the target resists, is vulnerable to, or is immune to. A type
+    may be in several lists; BG3's rules resolve it (see docs/mechanics.md).
+    Untyped damage can't be listed: the domain rejects it as invalid input.
+    """
+
+    resistances: list[DamageType] = Field(default_factory=list)
+    vulnerabilities: list[DamageType] = Field(default_factory=list)
+    immunities: list[DamageType] = Field(default_factory=list)
+
+    @field_validator('resistances', 'vulnerabilities', 'immunities')
+    @classmethod
+    def _types_are_unique(cls, types: list[DamageType]) -> list[DamageType]:
+        if len(set(types)) != len(types):
+            raise ValueError('a damage type must not repeat within a list')
+        return types
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -121,6 +140,8 @@ class TurnSimulationRequestSchema(StrictModel):
     target_ac: TargetAc
     plan: TurnPlanRequestSchema | None = None
     budget_spec: TurnBudgetSpecRequestSchema | None = None
+    # None or omitted: the target takes every damage type in full.
+    target_defenses: TargetDefensesRequestSchema | None = None
 
 
 class SourceDamageResponseSchema(StrictModel):
@@ -173,6 +194,8 @@ class AcSweepRequestSchema(StrictModel):
     ac_values: list[TargetAc] = Field(min_length=1, max_length=MAX_SWEEP_AC_VALUES)
     plan: TurnPlanRequestSchema | None = None
     budget_spec: TurnBudgetSpecRequestSchema | None = None
+    # The same at every AC. None or omitted: no defenses.
+    target_defenses: TargetDefensesRequestSchema | None = None
 
 
 class AcSweepRowResponseSchema(StrictModel):

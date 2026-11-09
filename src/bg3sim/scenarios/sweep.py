@@ -2,6 +2,7 @@ from collections.abc import Iterable
 from concurrent.futures import Executor
 from dataclasses import dataclass
 
+from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.random_source import RandomSource
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 from bg3sim.engine.rng import RNG
@@ -39,9 +40,11 @@ def sweep_ac(
     ac_range: Iterable[int],
     n_turns: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
+    defenses: DamageDefenses = DamageDefenses(),
 ) -> list[SweepRow]:
     """
-    Simulate ``plan`` against each AC in ``ac_range``, in the given order.
+    Simulate ``plan`` against each AC in ``ac_range``, in the given order. The
+    target has the same ``defenses`` (none by default) at every AC.
 
     All ACs draw from the same ``rng`` stream, so a row's numbers depend on the
     ACs simulated before it. ``sweep_ac_seeded`` gives each AC its own stream.
@@ -49,7 +52,12 @@ def sweep_ac(
     rows = []
     for ac in _validated_ac_values(ac_range, n_turns):
         sim_res = simulate_turns(
-            rng, plan=plan, target_ac=ac, n_turns=n_turns, budget_spec=budget_spec
+            rng,
+            plan=plan,
+            target_ac=ac,
+            n_turns=n_turns,
+            budget_spec=budget_spec,
+            defenses=defenses,
         )
         rows.append(
             SweepRow(
@@ -69,10 +77,12 @@ def sweep_ac_seeded(
     n_turns: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
     executor: Executor | None = None,
+    defenses: DamageDefenses = DamageDefenses(),
 ) -> list[AcMetricsRow]:
     """
     Simulate ``plan`` against each AC in ``ac_range``, each from a fresh
     ``RNG(seed)`` (roadmap decision D4). Rows keep the order of ``ac_range``.
+    The target has the same ``defenses`` (none by default) at every AC.
 
     A row's metrics are exactly those of ``simulate_turns(RNG(seed), ...)`` at
     that AC, whichever other ACs are swept. With ``seed=None`` every AC gets
@@ -84,7 +94,14 @@ def sweep_ac_seeded(
     it.
     """
     jobs = [
-        _AcJob(seed=seed, plan=plan, ac=ac, n_turns=n_turns, budget_spec=budget_spec)
+        _AcJob(
+            seed=seed,
+            plan=plan,
+            ac=ac,
+            n_turns=n_turns,
+            budget_spec=budget_spec,
+            defenses=defenses,
+        )
         for ac in _validated_ac_values(ac_range, n_turns)
     ]
     if executor is None:
@@ -109,6 +126,7 @@ class _AcJob:
     ac: int
     n_turns: int
     budget_spec: TurnBudgetSpec
+    defenses: DamageDefenses
 
 
 def _simulate_ac(job: _AcJob) -> AcMetricsRow:
@@ -118,6 +136,7 @@ def _simulate_ac(job: _AcJob) -> AcMetricsRow:
         target_ac=job.ac,
         n_turns=job.n_turns,
         budget_spec=job.budget_spec,
+        defenses=job.defenses,
     )
     return AcMetricsRow(ac=job.ac, metrics=TurnStats.of(turns).metrics())
 
