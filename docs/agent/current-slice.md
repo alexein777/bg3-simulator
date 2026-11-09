@@ -1,128 +1,115 @@
 # Current slice
 
-**R1: target resistances, vulnerabilities and immunities**
+**S8: one action, several attack rolls**
 
-**Status:** `verified` (2026-11-09). The commits follow this file.
+**Status:** `verified` (2026-11-09). The commit follows this file.
 
-**Goal:** the target can resist, be vulnerable to, or be immune to damage
-types, and every run, chart, comparison and report uses it.
+**Goal:** a turn step can make several attack rolls for a single cost, as
+Eldritch Blast's beams and Scorching Ray's rays do in BG3 (each beam or ray
+has its own attack roll, per bg3.wiki). This is the engine and API ground
+for spells (S9).
 
-## Rules (see `docs/mechanics.md`; decision D14 in the roadmap)
+**Product owner decisions (D15, 2026-11-09):**
 
-- **BG3-confirmed (bg3.wiki Resistance, Damage types):**
-  - resistance halves the total damage of that type, rounded down;
-    vulnerability doubles it; immunity makes it 0;
-  - each damage type is handled separately;
-  - resistance and vulnerability to the same type cancel out;
-  - immunity beats both;
-  - several sources of one property don't stack.
-- **BG3-documented (bg3.wiki Damage mechanics):** Sneak Attack used as the
-  post-hit reaction is its own damage source.
-- **Project rules:**
-  - each type's total is rounded once per damage instance, not per
-    component;
-  - an attack's own damage is one instance, and each once-per-turn rider
-    (Sneak Attack) is another;
-  - the breakdown keeps what each source rolled, plus one `condition` row per
-    defense and type with the change (e.g. "Resistance: piercing −8.80");
-  - every resistance applies to magical and non-magical damage alike;
-  - the UI allows one defense per damage type.
+- S8 is approved.
+- A spell's slot level can be chosen and changes its damage, but slots are
+  never spent. Tracking slots is for later.
+- Spell Sniper lowers the crit threshold of spells. Whether Champion's
+  Improved Critical Hit also applies to spells is still open, for S9.
+- Attack-roll spells come first, saving-throw spells later.
+- Don't one-shot it: S8 alone, tested thoroughly.
 
 ## Design
 
-- **Data:** `DamageDefenses` (`domain/defenses.py`).
-- **Mechanism:** `engine/defenses.py`, pure and RNG-free.
-  - `damage_taken` resolves precedence;
-  - `taken_amount` scales;
-  - `apply_defenses` handles one instance;
-  - `defend_attack` splits an attack into instances.
-- **Plug point:** a single `if defenses:` in `resolve_attack`. It's an
-  optional `defenses=` through the turn, the simulation, both sweeps, the
-  service DTOs and the API's `target_defenses`.
-- **UI:**
-  - `Scenario.defenses` rows are edited in the Target panel;
-  - `compileDefenses` lists types in a fixed order, so reordering rows
-    doesn't rerun A;
-  - `describeDefenses` labels the run line and the report;
-  - `DamageBreakdown` lists defense rows last, with a sign and a red or green
-    bar.
+- `TurnStep.attack_count` (default 1; at least 1; more than 1 needs an
+  `attack`). The cost is paid once, then `attack` is rolled that many times in
+  a row. Each roll is a full attack (d20, damage, defenses) and one entry of
+  `TurnResult.attacks`, so hit rates count each roll.
+- The step's condition is checked once, before the step.
+- Once-per-turn damage goes to the first roll that hits, within the step too.
+- Validation counts the cost once.
+- The API takes an optional `attack_count` per step (1–20, default 1). The
+  frontend type mirrors it. The UI doesn't send it yet, so the fixture and the
+  seeded numbers don't change.
+- **Correction to the S8 plan:** the UI does *not* regroup weapon attacks into
+  one step per Attack action. That would forbid main hand, then off-hand, then
+  the Extra Attack, which the UI allows today. Compiling Extra Attack as
+  `actions × attacks per action`, with one per weapon attack, is exact. It
+  stays exact when a spell costs a whole action (`attacks per action`), as
+  S9 will do. Proof: with `m` weapon attacks and `c` casts,
+  `m + a·c ≤ a·A ⟺ ⌈m/a⌉ + c ≤ A`.
+
+## Acceptance criteria
+
+1. **Domain:**
+   - `attack_count` defaults to 1;
+   - it rejects values below 1, and a count above 1 without an attack;
+   - existing positional and keyword construction still works.
+2. **Engine:**
+   - a step with `attack_count=N` pays once and rolls N attacks;
+   - it gives exactly the same results as N steps where only the first pays,
+     from the same seed;
+   - each roll applies defenses;
+   - once-per-turn damage is spent by the first hit within the step;
+   - a condition is checked once, before the step;
+   - an unaffordable conditional multi-roll step is skipped whole;
+   - metrics count every roll.
+3. **Validation:** a 3-roll step with one action fits a one-action budget.
+4. **API:**
+   - `attack_count` maps to the domain;
+   - 0, 21 and non-integers give 422;
+   - an end-to-end seeded run with a 3-roll step equals 3 single steps given
+     enough actions;
+   - sweeps accept it.
+5. **No change:** the seeded regression and the contract test pass
+   unchanged; the frontend fixture is unchanged.
+6. **Gates:**
+   - pytest with 100% branch coverage, ruff, mypy;
+   - vitest, `tsc -b` and the build pass after the type mirror.
 
 ## Acceptance evidence (2026-11-09)
 
-1. **Engine units:**
-   - `tests/engine/test_defenses.py` (19) covers:
-     - the precedence table;
-     - one floor per type total;
-     - the product owner's example (slashing 8 → 4, fire 3 → 6);
-     - a rider as its own instance;
-     - a 729-case property check against the per-type rule;
-     - returning the same object when nothing changes.
-   - `tests/domain/test_defenses.py` (7).
-2. **Pass-through:** `tests/scenarios/test_target_defenses.py` (5) covers:
-   - same dice and rolls with any defense; vulnerability doubles every seeded
-     turn exactly; immunity zeroes it;
-   - an immune target still spends Sneak Attack;
-   - `iter_turns`, and both sweeps through an executor.
+1. **Domain** (`test_turns.py`, `test_validation.py`):
+   - the default is 1;
+   - 0 and −1 are rejected, as is a count above 1 without an attack;
+   - positional construction still works;
+   - `required_budget` counts a 3-roll step once.
+2. **Engine** (`test_turn.py`, scripted dice):
+   - pays once, and rolls hit, miss, crit, then the bonus action, in order;
+   - one action can't cover two steps;
+   - Sneak Attack goes to the first hit within the step;
+   - a condition is checked once (skipped whole, or all rolls made);
+   - an unaffordable conditional step is skipped whole.
 
-   A real process pool is covered in `test_sweep.py`, and the service in
-   `test_simulation_service.py`.
-3. **API:**
-   - the contract test on the Rogue fixture gives exact totals: none 162,088;
-     resistant 74,137; vulnerable 324,176; immune 0; resistant plus
-     vulnerable 162,088; immune to other types 162,088;
-   - hit, crit, miss and nat-1 rates are unchanged, and the breakdown adds up
-     to the mean;
-   - the sweep at AC 16 equals the run;
-   - repeated, unknown, `untyped` (invalid_input) or misnamed lists give 422.
-4. **Seeded regression unchanged:** a HEAD worktree and this tree gave the
-   same no-defense total (48,514 at 3,000 turns).
-5. **UI tests:**
-   - model transitions (add, change, swap, remove; full and out of range);
-   - `compileDefenses` order; `describeDefenses`;
-   - storage: round trip, old saves get `[]`, and 4 rejection cases;
-   - breakdown order, sign, classes and bar widths;
-   - report conditions;
-   - BuildSimulator flow: add rows, a used type isn't offered, the run and
-     A's rerun and the sweep all send the defenses, the run line, remove.
-6. **Gates:**
-   - pytest: 355 tests, 100% branch coverage;
-   - ruff check and format; mypy strict, 95 files;
-   - vitest 252/252; `tsc -b`; `vite build` (main 206.0 kB, report chunk
-     107.3 kB).
-7. **Real Chrome against the live backend:**
-   - setup: Champion Fighter with a +1d4 fire greataxe, against a target
-     resistant to slashing and vulnerable to fire, with the Rogue pinned as A;
-   - result 10.21: rolled 13.09, +2.54 from fire vulnerability, −5.43 from
-     slashing resistance. A (piercing) is unaffected at 16.21;
-   - checked at 1280 px, and at 390 px in an iframe. Windows headless won't
-     go below about 490 px wide.
+   `tests/scenarios/test_multi_roll_steps.py`:
+   - 500 seeded turns of 3 beams for 1 action are identical to 3
+     single-action steps;
+   - metrics count 1,200 rolls;
+   - each roll applies resistance;
+   - seeded sweeps are equal.
+3. **API** (`test_simulations.py`):
+   - mapping, with a default of 1;
+   - 0, −1, 21, 2.5, "three" and null give 422;
+   - end to end, the JSON of 3 rolls for 1 action equals 3 steps;
+   - a sweep row equals `/turns`.
+
+   On the live backend, the Rogue's main-hand step with `attack_count: 3`
+   equals 3 steps (total 42,293), and 0 gives 422.
+4. **No change:** `test_seeded_regression.py`, `test_frontend_contract.py`
+   and the fixture are untouched and pass.
+5. **Gates:**
+   - pytest: 378 tests (+23), 100% branch coverage;
+   - ruff check and format; mypy strict, 96 files;
+   - vitest 252/252; `tsc -b`; `vite build`.
 
 ## Open points (minor)
 
-- With resistances, a turn took about 19% longer in one noisy measurement.
-  Without them, the cost is one truthiness check per attack, too small to
-  measure on this loaded machine.
-- The "vs previous run" delta doesn't say when the previous run had
-  different resistances (nor a different ally setting). That's pre-existing
-  for the ally setting.
-- BG3's non-magical-only resistances and resistance-ignoring effects
-  (Hellfire) aren't modeled.
-- The frontend suite takes about 2.5 min here. Under extra CPU load (a
-  parallel pytest, or stray headless Chrome) single tests time out at 20 s.
-  A quiet rerun passes.
-
-## Follow-up from product owner feedback (2026-11-09)
-
-- The add control was a small text link the product owner didn't notice. It
-  is now a dashed **+ Add damage type** button, like the attack buttons.
-- A row offers only its own damage type and the types no other row has.
-  This already held, and the test now checks both directions (12 options
-  for the second row).
-- The "none" in "Immune (none)" read as "no defense". The labels are now
-  Resistant, Vulnerable and Immune. The hint says "no damage" and "double
-  damage".
-- Immune stays (the product owner confirmed, 2026-11-09).
+- The UI doesn't send `attack_count` yet. `summarizeStep`, the cards and the
+  report will show it in S9.
+- The API caps `attack_count` at 20, a project choice. The most in BG3 at
+  level 12 is Scorching Ray from a 6th-level slot: 7 rays.
 
 ## Immediate next action
 
-R1 is done. Next is S8 (roadmap), once the product owner answers D15.
+S9, spell attack rolls, when the product owner says go. Still open for S9:
+does Improved Critical Hit apply to spells?

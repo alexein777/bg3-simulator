@@ -109,6 +109,11 @@ export type TurnStepRequest = {
     name: string;
     cost: ActionCostRequest;
     attack: AttackProfileRequest;
+    /**
+     * Attack rolls made with `attack` for the one cost, 1-20 (default 1), e.g.
+     * Eldritch Blast's beams. The build compiler doesn't use it yet.
+     */
+    attack_count?: number;
 };
 
 export type TurnPlanRequest = {

@@ -35,8 +35,28 @@ def test_turn_step_defaults() -> None:
     assert step.attack is None
     assert step.condition is None
     assert step.name == ''
+    assert step.attack_count == 1
     assert step.is_attack is False
     assert step.is_conditional is False
+
+
+def test_turn_step_can_make_several_attack_rolls_for_one_cost() -> None:
+    beams = TurnStep(ActionCost(ActionType.ACTION), attack_profile(), None, 'Beams', 3)
+
+    assert beams.attack_count == 3
+    assert beams.cost == ActionCost(ActionType.ACTION)
+    assert beams.name == 'Beams'
+
+
+@pytest.mark.parametrize('count', [0, -1])
+def test_turn_step_needs_at_least_one_attack_roll(count: int) -> None:
+    with pytest.raises(InvalidInputError, match='attack_count must be at least 1'):
+        TurnStep(attack=attack_profile(), attack_count=count)
+
+
+def test_turn_step_with_several_attack_rolls_needs_an_attack() -> None:
+    with pytest.raises(InvalidInputError, match='attack_count above 1 needs an attack'):
+        TurnStep(attack_count=2)
 
 
 def test_turn_step_is_attack_when_attack_present() -> None:

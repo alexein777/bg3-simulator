@@ -293,3 +293,84 @@ def test_sneak_attack_is_available_again_next_turn() -> None:
 
     assert [_sneak_attack_damage(t.attacks[0]) for t in sim.turns] == [2, 2]
     assert rng.remaining == 0
+
+
+# --- Several attack rolls for one cost (e.g. Eldritch Blast's beams) --------
+# Each roll: d20 + 7 to hit vs AC 15, then 1d4 + 4 (and 2d6 Sneak Attack when
+# the rider is listed and unspent).
+THREE_ROLLS = TurnStep(cost=ACTION, attack=PLAIN_DAGGER, attack_count=3)
+
+
+def test_a_multi_roll_step_pays_once_and_rolls_each_attack_in_order() -> None:
+    plan = TurnPlan(
+        steps=[THREE_ROLLS, TurnStep(cost=BONUS_ACTION, attack=PLAIN_DAGGER)]
+    )
+    # Rolls: hit (d4=1), miss, crit (d4 x2 = 2+3); then the bonus action: hit, d4=4.
+    rng = ScriptedRandom([12, 1, 3, 20, 2, 3, 15, 4])
+
+    res = resolve_turn(rng, plan=plan, target_ac=15)
+
+    assert [a.hit_outcome for a in res.attacks] == [
+        HitOutcome.HIT,
+        HitOutcome.MISS,
+        HitOutcome.CRIT,
+        HitOutcome.HIT,
+    ]
+    assert [a.total_damage for a in res.attacks] == [5, 0, 9, 8]
+    assert rng.remaining == 0
+
+
+def test_a_multi_roll_step_needs_only_its_one_cost_in_the_budget() -> None:
+    plan = TurnPlan(steps=[THREE_ROLLS, TurnStep(cost=ACTION, attack=PLAIN_DAGGER)])
+
+    with pytest.raises(
+        TurnPlanValidationError, match='TurnPlan requires 2 actions but budget has 1'
+    ):
+        resolve_turn(ScriptedRandom([]), plan=plan, target_ac=15)
+
+
+def test_once_per_turn_damage_goes_to_the_first_roll_that_hits_within_a_step() -> None:
+    plan = TurnPlan(
+        steps=[TurnStep(cost=ACTION, attack=DAGGER_WITH_SNEAK_ATTACK, attack_count=3)]
+    )
+    # Miss; hit (d4=2, 2d6=5+6); hit (d4=3, no Sneak Attack dice).
+    rng = ScriptedRandom([3, 12, 2, 5, 6, 15, 3])
+
+    res = resolve_turn(rng, plan=plan, target_ac=15)
+
+    assert [_sneak_attack_damage(a) for a in res.attacks] == [0, 11, 0]
+    assert rng.remaining == 0
+
+
+def test_a_conditional_multi_roll_step_is_checked_once_before_its_rolls() -> None:
+    follow_up = TurnStep(
+        cost=BONUS_ACTION, attack=PLAIN_DAGGER, condition=HadHit(), attack_count=2
+    )
+    plan = TurnPlan(steps=[TurnStep(cost=ACTION, attack=PLAIN_DAGGER), follow_up])
+
+    # The opening attack misses: the whole step is skipped, no roll is made.
+    skipped = resolve_turn(ScriptedRandom([3]), plan=plan, target_ac=15)
+    # It hits: both rolls happen, though the first of them misses.
+    rng = ScriptedRandom([12, 1, 2, 15, 4])
+    made = resolve_turn(rng, plan=plan, target_ac=15)
+
+    assert len(skipped.attacks) == 1
+    assert [a.hit_outcome for a in made.attacks] == [
+        HitOutcome.HIT,
+        HitOutcome.MISS,
+        HitOutcome.HIT,
+    ]
+    assert rng.remaining == 0
+
+
+def test_an_unaffordable_conditional_multi_roll_step_is_skipped_whole() -> None:
+    extra = TurnStep(
+        cost=ACTION, attack=PLAIN_DAGGER, condition=HadHit(), attack_count=3
+    )
+    plan = TurnPlan(steps=[TurnStep(cost=ACTION, attack=PLAIN_DAGGER), extra])
+    rng = ScriptedRandom([12, 1])
+
+    res = resolve_turn(rng, plan=plan, target_ac=15)
+
+    assert len(res.attacks) == 1
+    assert rng.remaining == 0

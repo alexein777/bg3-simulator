@@ -424,6 +424,64 @@ def test_untyped_damage_defenses_are_invalid_input() -> None:
     }
 
 
+def test_attack_count_maps_to_the_step_and_defaults_to_one() -> None:
+    service = RecordingSimulationService()
+    payload = _ui_payload()
+    payload['plan']['steps'][0]['attack_count'] = 3
+
+    response = _client(service).post(TURNS_URL, json=payload)
+
+    assert response.status_code == 200
+    assert service.turn_request is not None
+    assert [step.attack_count for step in service.turn_request.plan.steps] == [3, 1]
+
+
+@pytest.mark.parametrize('attack_count', [0, -1, 21, 2.5, 'three', None])
+def test_bad_attack_counts_are_rejected(attack_count: object) -> None:
+    payload = _ui_payload()
+    payload['plan']['steps'][0]['attack_count'] = attack_count
+
+    response = _client(RecordingSimulationService()).post(TURNS_URL, json=payload)
+
+    assert response.status_code == 422
+    assert 'attack_count' in response.text
+
+
+def _three_rolls_payload(*, as_one_step: bool) -> dict[str, Any]:
+    step = _ui_step('Beam', 'action', attack_flat=5, damage_flat=0)
+    if as_one_step:
+        steps, actions = [{**step, 'attack_count': 3}], 1
+    else:
+        steps, actions = [step, step, step], 3
+    return _ui_payload(
+        iterations=2_000,
+        seed=31,
+        plan={'steps': steps},
+        budget_spec={'actions': actions, 'bonus_actions': 0},
+    )
+
+
+def test_three_rolls_for_one_action_equal_three_single_attacks_end_to_end() -> None:
+    client = _client()
+
+    beams = client.post(TURNS_URL, json=_three_rolls_payload(as_one_step=True))
+    singles = client.post(TURNS_URL, json=_three_rolls_payload(as_one_step=False))
+
+    assert beams.status_code == 200, beams.text
+    assert beams.json() == singles.json()
+
+
+def test_sweeps_take_multi_roll_steps_too() -> None:
+    client = _client()
+    sweep = {**_three_rolls_payload(as_one_step=True), 'ac_values': [16]}
+    del sweep['target_ac']
+
+    row = client.post(SWEEP_URL, json=sweep).json()['rows'][0]
+    single = client.post(TURNS_URL, json=_three_rolls_payload(as_one_step=False))
+
+    assert row['metrics'] == single.json()['metrics']
+
+
 def test_sweep_ac_returns_rows() -> None:
     service = RecordingSimulationService()
 

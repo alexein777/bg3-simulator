@@ -73,8 +73,11 @@ default. For each turn:
       raise `TurnResolutionInvariantError`, a guard that validation makes
       unreachable.
    3. Pay the cost with `ActionBudget.pay`, which raises on an unaffordable cost
-      and never coerces silently.
-   4. For an attack step, call `resolve_attack`:
+      and never coerces silently. It's paid once per step, whatever the step's
+      `attack_count`.
+   4. For an attack step, call `resolve_attack` `attack_count` times in a row
+      (1 by default; e.g. 3 for three Eldritch Blast beams). Each roll is its
+      own attack in the `TurnResult`:
       1. `roll_d20_test`: roll a d20; for advantage or disadvantage, roll a
          second one. With Halfling Luck, a die that shows a 1 is rerolled once
          before the next die is rolled, and the new value is kept.

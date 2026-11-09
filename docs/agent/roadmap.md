@@ -1,7 +1,7 @@
 # Roadmap
 
-Last updated 2026-11-09: P1, P2, S7, U2, D12 (margin), E1 (report) and R1
-(target resistances) done, P3 deferred. Read alongside
+Last updated 2026-11-09: P1, P2, S7, U2, D12 (margin), E1 (report), R1
+(target resistances) and S8 (several attack rolls) done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -82,6 +82,10 @@ the product owner's approval.
     - The Target panel edits it, and runs, charts, A's reruns, saved state and
       reports all use it.
     - Seeded results without defenses are unchanged.
+20. **S8 several attack rolls for one cost (2026-11-09, `master`).**
+    `TurnStep.attack_count`, and `attack_count` per step in the API: one cost,
+    then that many attack rolls (Eldritch Blast beams, Scorching Ray rays).
+    Seeded results are unchanged, and the UI doesn't use it until S9.
 
 ## Uncommitted work (product owner's)
 
@@ -123,18 +127,10 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 ## Ordered slices
 
 Spells, planned 2026-11-09 at the product owner's request ("enable spell
-related attacks, not only attacks with weapons"). Waiting on D15.
+related attacks, not only attacks with weapons"). D15 is answered. One slice at
+a time, each tested thoroughly ("do not one-shot everything").
 
-1. **S8: one action, several attack rolls (engine and API).**
-   - Today every attack step costs its own action, and the UI fakes Extra
-     Attack with extra actions. That breaks once a turn mixes spells and
-     weapon attacks: Eldritch Blast's beams, or Scorching Ray's rays, are
-     several attack rolls for one action.
-   - Plan: a `TurnStep` holds one or more attacks, and its cost is paid once.
-     The UI compiles each Attack action (with Extra Attack) as one step.
-   - Weapon results don't change, because the dice are rolled in the same
-     order. The seeded regression guards that.
-2. **S9: spell attack rolls in the build.**
+1. **S9: spell attack rolls in the build.**
    - The character gets a spellcasting ability (INT, WIS or CHA).
    - Spell attack = d20 + modifier + proficiency, plus Bless and advantage.
    - A data-driven spell catalog. Cantrips first: Fire Bolt, Ray of Frost,
@@ -148,9 +144,16 @@ related attacks, not only attacks with weapons"). Waiting on D15.
    - Agonising Blast and Spell Sniper.
    - Weapon-only features (Sneak Attack, GWF, Savage Attacker, GWM, enchantment)
      don't apply to spells.
-3. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
+   - A spell costs a whole action: `attacks per action` units in the
+     compiled budget, which is exact (S8). Beams and rays use
+     `attack_count`.
+   - `summarizeStep`, the attack cards and the report must show
+     `attack_count` (e.g. "3 beams").
+   - Still open: does Champion's Improved Critical Hit apply to spell attacks?
+     The product owner answered for Spell Sniper (yes) on 2026-11-09.
+2. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
    1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex).
-4. **S11: saving-throw spells.**
+3. **S11: saving-throw spells.**
    - Examples: Toll the Dead, Sacred Flame, Fireball.
    - The target gets saving-throw bonuses. Spell save DC = 8 + proficiency +
      modifier.
@@ -270,7 +273,16 @@ related attacks, not only attacks with weapons"). Waiting on D15.
   - the UI offers Resistant, Vulnerable and Immune. The product owner
     confirmed keeping Immune on 2026-11-09, after first asking for only the
     other two.
-- **D15 (open, 2026-11-09): spells.**
+- **D15 (answered 2026-11-09, except question 3 for S9): spells.** The
+  answers:
+  1. yes;
+  2. yes: a slot level can be chosen and changes damage, but slots are
+     never spent, and tracking them comes later;
+  3. Spell Sniper lowers spells' crit threshold. Improved Critical Hit on
+     spells is still open;
+  4. yes.
+
+  The questions were:
   1. Approve S8, the engine change (one action, several attack rolls)?
   2. Per-turn damage assumes a leveled spell's slot is available every turn
      the plan casts it. Tracking slots over a rest is out of scope. Is that

@@ -91,10 +91,15 @@ class ActionCostRequestSchema(StrictModel):
     amount: int = Field(default=1, ge=1)
 
 
+MAX_ATTACK_COUNT = 20
+
+
 class TurnStepRequestSchema(StrictModel):
     name: str
     cost: ActionCostRequestSchema
     attack: AttackProfileRequestSchema
+    # Attack rolls for the one cost, e.g. Eldritch Blast's beams (see TurnStep).
+    attack_count: int = Field(default=1, ge=1, le=MAX_ATTACK_COUNT)
 
 
 class TurnPlanRequestSchema(StrictModel):

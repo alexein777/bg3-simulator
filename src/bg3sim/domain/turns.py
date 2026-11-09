@@ -65,16 +65,25 @@ class TurnStep:
     One step of a turn plan. A step with a ``condition`` is optional: it runs
     only if the condition holds for the attacks made so far this turn and the
     remaining budget can pay for it.
+
+    ``attack_count`` is how many attack rolls the step makes with ``attack``,
+    each a separate attack, for one ``cost``: e.g. Eldritch Blast's beams or
+    Scorching Ray's rays.
     """
 
     cost: ActionCost = field(default_factory=lambda: ActionCost(ActionType.ACTION))
     attack: AttackProfile | None = None
     condition: 'Predicate | None' = None
     name: str = ''
+    attack_count: int = 1
 
     def __post_init__(self) -> None:
         if self.is_attack and self.cost.kind == ActionType.FREE:
             raise InvalidInputError('Attack actions cannot be free')
+        if self.attack_count < 1:
+            raise InvalidInputError('attack_count must be at least 1')
+        if self.attack_count > 1 and self.attack is None:
+            raise InvalidInputError('attack_count above 1 needs an attack')
 
         if self.condition is not None and not hasattr(self.condition, 'satisfied'):
             raise InvalidInputError(

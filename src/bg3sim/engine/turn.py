@@ -27,11 +27,13 @@ def resolve_turn(
     The plan is validated against the budget first (mandatory steps must fit).
     Steps then run in order: a step whose condition fails for the attacks made
     so far is skipped, an unaffordable conditional step is skipped, and every
-    executed step pays its cost before its attack resolves.
+    executed step pays its cost once, before its attack rolls resolve (one, or
+    ``attack_count``, one after another).
 
     Once-per-turn damage (e.g. Sneak Attack) is added to the first attack that
-    hits among the attacks listing it, and is then spent for the turn. Project
-    rule D6: it is used greedily, never held back for a later crit.
+    hits among the attacks listing it, even within one step's attack rolls,
+    and is then spent for the turn. Project rule D6: it is used greedily, never
+    held back for a later crit.
     """
     check_turn_inputs(plan, target_ac, budget_spec)
     return resolve_checked_turn(rng, plan, target_ac, budget_spec, defenses)
@@ -80,18 +82,19 @@ def resolve_checked_turn(
         budget = budget.pay(step.cost)
 
         if step.attack is not None:
-            attack = resolve_attack(
-                rng,
-                profile=step.attack,
-                target_ac=target_ac,
-                spent_once_per_turn=spent_once_per_turn,
-                defenses=defenses,
-            )
-            if (
-                step.attack.once_per_turn_damage
-                and attack.hit_outcome != HitOutcome.MISS
-            ):
-                spent_once_per_turn |= step.attack.once_per_turn_sources
-            attacks.append(attack)
+            for _ in range(step.attack_count):
+                attack = resolve_attack(
+                    rng,
+                    profile=step.attack,
+                    target_ac=target_ac,
+                    spent_once_per_turn=spent_once_per_turn,
+                    defenses=defenses,
+                )
+                if (
+                    step.attack.once_per_turn_damage
+                    and attack.hit_outcome != HitOutcome.MISS
+                ):
+                    spent_once_per_turn |= step.attack.once_per_turn_sources
+                attacks.append(attack)
 
     return TurnResult(attacks=attacks)

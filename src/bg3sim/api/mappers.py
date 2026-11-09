@@ -63,6 +63,7 @@ def _to_turn_step(schema: TurnStepRequestSchema) -> TurnStep:
         name=schema.name,
         cost=ActionCost(kind=schema.cost.kind, amount=schema.cost.amount),
         attack=_to_attack_profile(schema.attack),
+        attack_count=schema.attack_count,
     )
 
 

@@ -57,8 +57,9 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 | One action and one bonus action per turn by default. The budget is configurable (for example Thief Fast Hands = 2 bonus actions, Action Surge = 2 actions) | `TurnBudgetSpec`, `domain/turns.py:120` | BG3-confirmed for the defaults. Extra resources are user-supplied | Matches |
 | Off-hand attack costs a bonus action and adds no ability modifier to damage unless the Two-Weapon Fighting style is taken | User data in the notebook (off-hand `flat_bonus` without DEX). The UI applies it automatically (see "UI build rules") | BG3-confirmed ([Two-Weapon Fighting]) | Matches in the UI |
 | Attacks can't be free | `domain/turns.py:77` | Project rule | Enforced |
+| One action, several attack rolls: each Eldritch Blast beam and each Scorching Ray ray has its own attack roll | `TurnStep.attack_count` (`domain/turns.py`): the cost is paid once, then the attack is rolled that many times. Each roll is a full attack (riders, defenses) and counts in the hit rates. The condition is checked once, before the step | BG3-confirmed ([Eldritch Blast], [Scorching Ray]) | Engine and API (S8). The UI uses it from S9 (spells) |
 | Conditional steps (for example "if a hit landed") are optional, don't count toward required budget, and are skipped if unaffordable | `domain/validation.py:19`, `engine/turn.py:38-40` | Project rule | Enforced, but not exposed via the API |
-| Extra Attack (two attacks per Attack action; three with Improved Extra Attack at Fighter 11). Action Surge's action gets it too; bonus-action attacks don't ([Extra Attack]) | No engine concept. The UI compiles it as extra actions: the budget has `actions × attacks per action` actions, and each main-hand attack costs one | BG3-confirmed | Exact for UI plans, where every action is an attack. Hand-built plans use the same trick |
+| Extra Attack (two attacks per Attack action; three with Improved Extra Attack at Fighter 11). Action Surge's action gets it too; bonus-action attacks don't ([Extra Attack]) | No engine concept. The UI compiles it as extra actions: the budget has `actions × attacks per action` actions, and each main-hand attack costs one | BG3-confirmed | Exact for UI plans. It stays exact once a spell costs a whole action (`attacks per action` units): with `m` weapon attacks and `c` casts, `m + a·c ≤ a·A ⟺ ⌈m/a⌉ + c ≤ A`. It also allows main hand, then off hand, then the Extra Attack, which grouping an Attack action into one step wouldn't (S8 review). Hand-built plans use the same trick |
 
 ## Riders and once-per-turn effects
 
@@ -74,6 +75,8 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 [Savage Attacker]: https://bg3.wiki/wiki/Savage_Attacker
 [Two-Weapon Fighting]: https://bg3.wiki/wiki/Two-Weapon_Fighting
 [Resistance]: https://bg3.wiki/wiki/Resistance
+[Eldritch Blast]: https://bg3.wiki/wiki/Eldritch_Blast
+[Scorching Ray]: https://bg3.wiki/wiki/Scorching_Ray
 [Damage types]: https://bg3.wiki/wiki/Damage_types
 [Damage mechanics]: https://bg3.wiki/wiki/Damage_mechanics
 ## UI build rules (`frontend/src/features/build/compile.ts`)

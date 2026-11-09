@@ -10,6 +10,7 @@ from bg3sim.domain.turns import (
     TurnStep,
 )
 from bg3sim.domain.validation import required_budget, validate_turn_plan
+from tests.support import attack_profile
 
 
 def test_required_budget_sums_ok() -> None:
@@ -81,6 +82,18 @@ def test_required_budget_does_not_count_conditional_steps() -> None:
 
     assert actions == 1
     assert bonus == 1
+
+
+def test_a_step_with_several_attack_rolls_costs_its_cost_once() -> None:
+    plan = TurnPlan(
+        steps=[
+            TurnStep(ActionCost(ActionType.ACTION), attack_profile(), attack_count=3),
+            TurnStep(ActionCost(ActionType.BONUS_ACTION), attack_profile()),
+        ]
+    )
+
+    assert required_budget(plan) == (1, 1)
+    validate_turn_plan(plan, TurnBudgetSpec(actions=1, bonus_actions=1))
 
 
 def test_validate_turn_plan_ok_default_budget() -> None:
