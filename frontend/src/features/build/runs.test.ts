@@ -65,7 +65,7 @@ test("a run record keeps the build, the request, the ally setting and the build'
         seed: 42,
         chart: { status: 'loading' },
     });
-    const alone = { targetAc: 16, allyNextToTarget: false };
+    const alone = { ...DEFAULT_SCENARIO, allyNextToTarget: false };
     expect(newRunRecord(7, THIEF_ROGUE.build, alone, REQUEST, RESPONSE).allyNextToTarget).toBe(false);
     const unnamed = updateCharacter(THIEF_ROGUE.build, { name: '  ' });
     expect(newRunRecord(8, unnamed, DEFAULT_SCENARIO, REQUEST, RESPONSE).label).toBe('Your build');

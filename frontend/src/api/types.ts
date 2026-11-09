@@ -10,6 +10,17 @@ export type TurnSimulationRequest = {
     target_ac: number;
     plan: TurnPlanRequest;
     budget_spec: TurnBudgetSpecRequest;
+    target_defenses: TargetDefensesRequest;
+};
+
+/**
+ * Damage types the target resists, is vulnerable to, or is immune to. Never
+ * 'untyped', and no type repeats within a list.
+ */
+export type TargetDefensesRequest = {
+    resistances: DamageType[];
+    vulnerabilities: DamageType[];
+    immunities: DamageType[];
 };
 
 export type SourceRefRequest = {
@@ -124,6 +135,10 @@ export type TurnMetrics = {
     nat1_rate: number;
 };
 
+/**
+ * Rows of kind 'condition' are the target's defenses, e.g. "Resistance:
+ * piercing": the change to the damage dealt, negative or positive.
+ */
 export type SourceDamage = {
     kind: SourceKind;
     name: string;
@@ -144,6 +159,7 @@ export type AcSweepRequest = {
     ac_values: number[];
     plan: TurnPlanRequest;
     budget_spec: TurnBudgetSpecRequest;
+    target_defenses: TargetDefensesRequest;
 };
 
 export type AcSweepRow = {

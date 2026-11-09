@@ -83,7 +83,9 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
 4. **Your turn:** add main-hand attacks (Action) and off-hand attacks (Bonus
    action), or press **Fill turn**. Set advantage on each attack. Each card
    shows what the engine will roll, e.g. `+7 to hit · 1d4 + 5 piercing`.
-5. **Target:** set the AC (1–36, slider or stepper), then press **Run
+5. **Target:** set the AC (1–36, slider or stepper), and under
+   **Resistances** any damage types the target is resistant to (half,
+   rounded down), vulnerable to (double) or immune to. Then press **Run
    simulation**. Results show:
    - the average damage per turn, and the change since the previous run. The
      ± after it is the 95% margin from dice luck: the true average is very
@@ -93,11 +95,13 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
      AC uses the run's turns, up to 10,000. Tap, drag or use the arrow keys to
      read any AC. The tabs under the chart (DPT, Median, p90, p95, Max, Hit %,
      Crit %, Whiffed %) plot another statistic instead;
-   - where the damage comes from.
+   - where the damage comes from: what each source rolled, then a row for
+     each resistance, vulnerability or immunity with what it took away or
+     added.
 6. **Compare builds:** press **Pin as A**, then change the build (or load the
    other example) and run again.
-   - Every run is compared with A under the same target, seed and turns: A is
-     rerun when those change.
+   - Every run is compared with A under the same target (AC and resistances),
+     seed and turns: A is rerun when those change.
    - The chart's dashed line is A, and the readout shows A's value and the
      difference at each AC.
    - **Swap with A** edits A and pins the other build; **Unpin** goes back to

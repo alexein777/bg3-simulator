@@ -7,6 +7,8 @@ import {
     buildRequest,
     compileAttack,
     compileBuild,
+    compileDefenses,
+    describeDefenses,
     parseSeed,
     firstSneakAttackId,
     sneakAttackStatus,
@@ -375,6 +377,49 @@ describe('budget', () => {
             actions: 1,
             bonus_actions: 1,
         });
+    });
+});
+
+describe('target defenses', () => {
+    const scenario = (defenses: Scenario['defenses']): Scenario => ({ ...DEFAULT_SCENARIO, defenses });
+
+    test('compile into the three lists in a fixed type order, whatever the row order', () => {
+        const defenses: Scenario['defenses'] = [
+            { damageType: 'fire', defense: 'vulnerable' },
+            { damageType: 'poison', defense: 'immune' },
+            { damageType: 'piercing', defense: 'resistant' },
+            { damageType: 'slashing', defense: 'resistant' },
+        ];
+
+        const request = buildRequest(ROGUE, scenario(defenses), DEFAULT_RUN_SETTINGS).target_defenses;
+
+        expect(request).toEqual({
+            resistances: ['slashing', 'piercing'],
+            vulnerabilities: ['fire'],
+            immunities: ['poison'],
+        });
+        expect(compileDefenses([...defenses].reverse())).toEqual(request);
+        expect(buildRequest(ROGUE, DEFAULT_SCENARIO, DEFAULT_RUN_SETTINGS).target_defenses).toEqual({
+            resistances: [],
+            vulnerabilities: [],
+            immunities: [],
+        });
+    });
+
+    test('are described in words, or not at all when there are none', () => {
+        expect(
+            describeDefenses({
+                resistances: ['slashing', 'piercing', 'bludgeoning'],
+                vulnerabilities: ['fire'],
+                immunities: ['poison', 'psychic'],
+            }),
+        ).toBe(
+            'resists slashing, piercing and bludgeoning; vulnerable to fire; immune to poison and psychic',
+        );
+        expect(describeDefenses({ resistances: [], vulnerabilities: ['cold'], immunities: [] })).toBe(
+            'vulnerable to cold',
+        );
+        expect(describeDefenses(compileDefenses([]))).toBeNull();
     });
 });
 

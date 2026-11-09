@@ -30,6 +30,22 @@ export const EXTRA_DAMAGE_TYPES: readonly DamageType[] = [
     'piercing',
     'bludgeoning',
 ];
+/** Damage types a target can resist, be vulnerable to or be immune to, physical first. */
+export const TARGET_DAMAGE_TYPES: readonly DamageType[] = [
+    'slashing',
+    'piercing',
+    'bludgeoning',
+    'fire',
+    'cold',
+    'lightning',
+    'thunder',
+    'poison',
+    'acid',
+    'force',
+    'necrotic',
+    'radiant',
+    'psychic',
+];
 // Project rule (product owner, 2026-11-08): targets go up to AC 36.
 export const MIN_TARGET_AC = 1;
 export const MAX_TARGET_AC = 36;

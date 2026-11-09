@@ -77,6 +77,52 @@ function panel(props: Partial<Props>) {
     return { ...render(<ResultsPanel {...all} />), ...handlers, all };
 }
 
+test("the run line and breakdown show the target's defenses and what they changed", () => {
+    const run = record(9.07, {
+        request: {
+            ...(fixture as TurnSimulationRequest),
+            target_defenses: { resistances: ['piercing'], vulnerabilities: ['fire'], immunities: [] },
+        },
+        response: {
+            sample_size: 1_000,
+            seed: null,
+            metrics: metrics(9.07),
+            // As the API sorts them: by damage.
+            damage_by_source: [
+                { kind: 'class_feature', name: 'Sneak Attack', mean_damage: 7.1 },
+                { kind: 'condition', name: 'Vulnerability: fire', mean_damage: 2.5 },
+                { kind: 'item', name: 'Flaming', mean_damage: 2.5 },
+                { kind: 'condition', name: 'Resistance: piercing', mean_damage: -3.03 },
+            ],
+        },
+    });
+
+    panel({ latest: run });
+
+    expect(
+        screen.getByText('Fighter vs AC 15 · resists piercing; vulnerable to fire · 1,000 turns · random seed', {
+            exact: false,
+        }),
+    ).toBeInTheDocument();
+    // Sources first, then what the defenses changed.
+    const rows = screen.getAllByRole('listitem').filter((li) => li.closest('.breakdown'));
+    expect(rows.map((li) => li.textContent)).toEqual([
+        'Sneak Attack7.10',
+        'Flaming2.50',
+        'Vulnerability: fire+2.50',
+        'Resistance: piercing−3.03',
+    ]);
+    expect(rows.map((li) => li.className)).toEqual([
+        '',
+        '',
+        'breakdown-defense',
+        'breakdown-defense breakdown-loss',
+    ]);
+    // Bars scale by size, whatever the sign.
+    const bar = (li: HTMLElement) => (li.querySelector('.breakdown-bar span') as HTMLElement).style.width;
+    expect(rows.map(bar)).toEqual(['100%', `${(2.5 / 7.1) * 100}%`, `${(2.5 / 7.1) * 100}%`, `${(3.03 / 7.1) * 100}%`]);
+});
+
 const pinnedRogue = (overrides: Partial<Baseline> = {}): Baseline => ({
     build: THIEF_ROGUE.build,
     record: record(16.21, { id: 5, build: THIEF_ROGUE.build, label: 'Thief Rogue 4' }),

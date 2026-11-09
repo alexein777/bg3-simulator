@@ -1,26 +1,33 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+    DEFAULT_SCENARIO,
     addAttack,
+    addDefense,
     canAddAttack,
     equipMainHand,
     equipOffHand,
     fillTurn,
     moveAttack,
+    nextUndefendedType,
     removeAttack,
+    removeDefense,
     setAllRollModes,
     setOffHand,
     setRollMode,
     turnResources,
     updateAbilities,
     updateCharacter,
+    updateDefense,
     updateFeats,
     updateMainHand,
     updateOffHandWeapon,
     updateTurn,
     type Build,
+    type Scenario,
 } from './model';
 import { CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
+import { TARGET_DAMAGE_TYPES } from './rules';
 
 const ROGUE = THIEF_ROGUE.build;
 const FIGHTER = CHAMPION_FIGHTER.build;
@@ -191,4 +198,52 @@ test('updateCharacter, updateAbilities and updateFeats merge changes immutably',
     expect(ROGUE.character.level).toBe(4);
     expect(ROGUE.character.abilities.dexterity).toBe(18);
     expect(ROGUE.character.feats.sharpshooter).toBe(false);
+});
+
+describe('target defenses', () => {
+    const resisting = (...types: Scenario['defenses'][number]['damageType'][]): Scenario => ({
+        ...DEFAULT_SCENARIO,
+        defenses: types.map((damageType) => ({ damageType, defense: 'resistant' })),
+    });
+
+    test('adding a defense resists the first damage type not listed yet', () => {
+        expect(addDefense(DEFAULT_SCENARIO).defenses).toEqual([{ damageType: 'slashing', defense: 'resistant' }]);
+        expect(addDefense(resisting('slashing', 'bludgeoning')).defenses[2]).toEqual({
+            damageType: 'piercing',
+            defense: 'resistant',
+        });
+    });
+
+    test('once every damage type has a defense, adding does nothing', () => {
+        const full = resisting(...TARGET_DAMAGE_TYPES);
+
+        expect(nextUndefendedType(full.defenses)).toBeNull();
+        expect(addDefense(full)).toBe(full);
+    });
+
+    test('a defense can change its kind or its damage type', () => {
+        const scenario = resisting('slashing', 'fire');
+
+        expect(updateDefense(scenario, 1, { defense: 'vulnerable' }).defenses).toEqual([
+            { damageType: 'slashing', defense: 'resistant' },
+            { damageType: 'fire', defense: 'vulnerable' },
+        ]);
+        expect(updateDefense(scenario, 0, { damageType: 'poison' }).defenses[0].damageType).toBe('poison');
+        expect(updateDefense(scenario, 5, { damageType: 'poison' })).toBe(scenario);
+    });
+
+    test('taking a type another row has swaps the two, so no type is listed twice', () => {
+        const scenario = updateDefense(resisting('slashing', 'fire'), 1, { defense: 'immune' });
+
+        expect(updateDefense(scenario, 0, { damageType: 'fire' }).defenses).toEqual([
+            { damageType: 'fire', defense: 'resistant' },
+            { damageType: 'slashing', defense: 'immune' },
+        ]);
+    });
+
+    test('removing a defense keeps the others in order', () => {
+        expect(removeDefense(resisting('slashing', 'fire', 'cold'), 1).defenses).toEqual(
+            resisting('slashing', 'cold').defenses,
+        );
+    });
 });

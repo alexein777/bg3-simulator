@@ -72,7 +72,16 @@ test('sweepRequestFor sends the run plan for every charted AC but the target', (
         ac_values: [10, 12, 14, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36],
         plan: run.plan,
         budget_spec: run.budget_spec,
+        target_defenses: run.target_defenses,
     });
+});
+
+test("sweepRequestFor keeps the target's defenses at every AC", () => {
+    const target_defenses = { resistances: ['piercing' as const], vulnerabilities: [], immunities: ['fire' as const] };
+
+    expect(sweepRequestFor({ ...(fixture as TurnSimulationRequest), target_defenses }).target_defenses).toEqual(
+        target_defenses,
+    );
 });
 
 describe('chartPoints', () => {

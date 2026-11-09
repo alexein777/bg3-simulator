@@ -29,7 +29,14 @@ const DEFAULTS: StoredState = {
 
 const STATE: StoredState = {
     build: FIGHTER,
-    scenario: { targetAc: 21, allyNextToTarget: false },
+    scenario: {
+        targetAc: 21,
+        allyNextToTarget: false,
+        defenses: [
+            { damageType: 'fire', defense: 'immune' },
+            { damageType: 'slashing', defense: 'resistant' },
+        ],
+    },
     settings: { iterations: 1_000, seed: '' },
     pinned: ROGUE,
     saved: [{ name: 'Thief Rogue 4', build: ROGUE, savedAt: '2026-11-08T17:00:00.000Z' }],
@@ -145,6 +152,40 @@ describe('recovering what can be read', () => {
             'saved[0].build.mainHand should be an object',
             'saved[2].name repeats "Fighter"',
         ]);
+    });
+
+    test.each<[string, (s: any) => void, string]>([
+        [
+            'an unknown damage type',
+            (s) => (s.scenario.defenses[0].damageType = 'untyped'),
+            'scenario.defenses[0].damageType should be one of',
+        ],
+        [
+            'an unknown defense',
+            (s) => (s.scenario.defenses[1].defense = 'absorbs'),
+            'scenario.defenses[1].defense should be one of resistant, vulnerable, immune',
+        ],
+        [
+            'a damage type listed twice',
+            (s) => (s.scenario.defenses[1].damageType = 'fire'),
+            'scenario.defenses should be at most one defense per damage type',
+        ],
+        ['defenses that are not a list', (s) => (s.scenario.defenses = 'fire'), 'scenario.defenses should be a list'],
+    ])("a scenario with %s falls back to the default target", (_, change, problem) => {
+        const result = readStoredState(stored(edited(STATE, change)), DEFAULTS);
+
+        expect(result.state).toEqual({ ...STATE, scenario: DEFAULT_SCENARIO });
+        expect(result.problems).toHaveLength(1);
+        expect(result.problems[0]).toContain(problem);
+    });
+
+    test('a save from before target defenses reads back with none', () => {
+        const older = edited(STATE, (s) => delete s.scenario.defenses);
+
+        expect(readStoredState(stored(older), DEFAULTS)).toEqual({
+            state: { ...STATE, scenario: { ...STATE.scenario, defenses: [] } },
+            problems: [],
+        });
     });
 
     test('missing optional parts get their defaults without a problem', () => {

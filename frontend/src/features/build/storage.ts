@@ -11,6 +11,7 @@ import type { RollMode } from '../../api/types';
 import {
     DEFAULT_RUN_SETTINGS,
     DEFAULT_SCENARIO,
+    DEFENSES,
     FIGHTING_STYLES,
     ITERATION_PRESETS,
     type AbilityScores,
@@ -22,6 +23,7 @@ import {
     type PlannedAttack,
     type RunSettings,
     type Scenario,
+    type TargetDefense,
     type Turn,
     type WeaponSlot,
 } from './model';
@@ -41,6 +43,7 @@ import {
     MIN_ABILITY_SCORE,
     MIN_LEVEL,
     MIN_TARGET_AC,
+    TARGET_DAMAGE_TYPES,
 } from './rules';
 import { WEAPONS } from './weapons';
 
@@ -248,7 +251,22 @@ function parseScenario(raw: unknown, path: string): Scenario {
             field(scenario, 'allyNextToTarget', DEFAULT_SCENARIO.allyNextToTarget),
             `${path}.allyNextToTarget`,
         ),
+        defenses: parseDefenses(field(scenario, 'defenses', DEFAULT_SCENARIO.defenses), `${path}.defenses`),
     };
+}
+
+function parseDefenses(raw: unknown, path: string): TargetDefense[] {
+    const defenses = list(raw, path).map((item, i) => {
+        const defense = object(item, `${path}[${i}]`);
+        return {
+            damageType: oneOf(defense.damageType, `${path}[${i}].damageType`, TARGET_DAMAGE_TYPES),
+            defense: oneOf(defense.defense, `${path}[${i}].defense`, DEFENSES),
+        };
+    });
+    if (new Set(defenses.map((d) => d.damageType)).size !== defenses.length) {
+        fail(path, 'at most one defense per damage type');
+    }
+    return defenses;
 }
 
 function parseSettings(raw: unknown, path: string): RunSettings {

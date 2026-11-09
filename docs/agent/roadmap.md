@@ -1,7 +1,7 @@
 # Roadmap
 
-Last updated 2026-11-08: P1, P2, S7, U2, D12 (margin) and E1 (report) done,
-P3 deferred. Read alongside
+Last updated 2026-11-09: P1, P2, S7, U2, D12 (margin), E1 (report) and R1
+(target resistances) done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -74,6 +74,14 @@ the product owner's approval.
     average's 95% margin, 1.96 × sd / √turns, e.g. "16.21 ±0.14".
 18. **E1 run report (2026-11-08, `master`).** **Download report** saves the
     latest run, with A if A has a run, as one standalone HTML file (D13).
+19. **R1 target resistances (2026-11-09, `master`).** The target can be
+    resistant, vulnerable or immune to each damage type (D14).
+    - The engine applies this as a separate, pure last step
+      (`engine/defenses.py`), plugged in at one point in `resolve_attack`.
+    - The API takes `target_defenses`.
+    - The Target panel edits it, and runs, charts, A's reruns, saved state and
+      reports all use it.
+    - Seeded results without defenses are unchanged.
 
 ## Uncommitted work (product owner's)
 
@@ -114,15 +122,13 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 
 ## Ordered slices
 
-1. Target resistance, vulnerability and immunity (from the backlog). The
-   product owner put it after E1 on 2026-11-08.
+None. The product owner picks the next slice from the backlog.
 
 **Backlog (unordered):**
 
 - spell attacks such as Fire Bolt and Eldritch Blast (needs a spellcasting ability in the build model)
 - thrown weapons, and separate melee and ranged weapon sets
 - Extra Attack as an engine concept (the UI compiles it to extra actions, which is exact for attack-only plans)
-- target resistance, vulnerability, and immunity
 - advantage/disadvantage sources that cancel out
 - crit-immune targets
 - an iteration cap (#11). Streaming metrics were done in P2.
@@ -212,6 +218,23 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
   - printing switches to a light theme;
   - the raw data is embedded for a later "open report" feature;
   - it includes A when A has a run, but not the previous run.
+- **D14 (decided 2026-11-09, R1):** target resistances. The product owner
+  asked for a separate, pluggable mechanism applied at the end of damage, per
+  damage type (a sword dipped in fire against a target that resists slashing
+  and is vulnerable to fire). Within that, these are project choices (see
+  `docs/mechanics.md`):
+  - each damage type's total is rounded once per damage instance, as
+    bg3.wiki's "total damage of a type, rounded down" says. It isn't rounded
+    per component, which would lose up to 0.5 per odd component;
+  - an attack's own damage is one instance, and Sneak Attack (a rider) is
+    another, as BG3's post-hit Sneak Attack reaction is its own damage source;
+  - the breakdown keeps what each source rolled, and adds one row per
+    defense and type with the change. Splitting a halved total back across
+    sources in whole points always shorted small bonuses: a +1 enchantment
+    showed 0;
+  - every resistance applies to magical and non-magical damage alike;
+  - the UI allows one defense per damage type. The engine and API also accept
+    overlaps, and resolve them as BG3 does.
 - D1 (build on the API work) and D5 (untrack build artifacts) were resolved by the request to refactor the whole codebase.
 
 **Working agreement (D2, decided 2026-11-07):**

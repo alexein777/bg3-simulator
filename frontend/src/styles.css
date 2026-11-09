@@ -502,7 +502,13 @@ button:disabled {
     gap: 0.6rem;
 }
 
-.extra-damage-row {
+.defenses {
+    display: grid;
+    gap: 0.6rem;
+}
+
+.extra-damage-row,
+.defense-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
     gap: 0.45rem;
@@ -937,6 +943,19 @@ button:disabled {
 .breakdown-value {
     text-align: right;
     font-variant-numeric: tabular-nums;
+}
+
+/* A target's defense: what it changed, after the sources it changed. */
+.breakdown-defense .breakdown-name {
+    color: var(--muted);
+}
+
+.breakdown-defense .breakdown-bar span {
+    background: var(--ok);
+}
+
+.breakdown-loss .breakdown-bar span {
+    background: var(--danger);
 }
 
 /* Damage vs AC chart */

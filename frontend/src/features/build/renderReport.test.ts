@@ -74,6 +74,29 @@ function text(element: Element | null | undefined): string | undefined {
 }
 const section = (doc: Document, name: string) => doc.querySelector(`section[aria-label="${name}"]`);
 
+test("the conditions name the target's defenses", () => {
+    const scenario = {
+        ...DEFAULT_SCENARIO,
+        defenses: [
+            { damageType: 'fire' as const, defense: 'vulnerable' as const },
+            { damageType: 'piercing' as const, defense: 'resistant' as const },
+        ],
+    };
+    const run = newRunRecord(
+        1,
+        THIEF_ROGUE.build,
+        scenario,
+        buildRequest(THIEF_ROGUE.build, scenario, DEFAULT_RUN_SETTINGS),
+        ROGUE.response,
+    );
+
+    const { doc } = render({ run, baseline: null, generatedAt: AT });
+
+    expect(text(doc.querySelector('.report-conditions'))).toBe(
+        'vs AC 16 · resists piercing; vulnerable to fire · an ally next to the target · 10,000 turns · seed 42',
+    );
+});
+
 describe('a report with A', () => {
     const { html, doc } = render({ run: ROGUE, baseline: FIGHTER, generatedAt: AT });
 
@@ -90,7 +113,7 @@ describe('a report with A', () => {
     test('says what ran, under which conditions, and when', () => {
         expect(text(doc.querySelector('h1'))).toBe('Thief Rogue 4');
         expect(text(doc.querySelector('.report-header'))).toContain(
-            'vs AC 16 · an ally next to the target · 10,000 turns · seed 42',
+            'vs AC 16 · no resistances · an ally next to the target · 10,000 turns · seed 42',
         );
         expect(text(doc.querySelector('.report-header'))).toContain('Compared with A: Champion Fighter 4');
         expect(text(doc.querySelector('.report-header'))).toContain('Saved 8 Nov 2026, 21:40');

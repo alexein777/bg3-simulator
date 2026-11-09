@@ -186,6 +186,7 @@ describe('BuildSimulator', () => {
                 ac_values: [10, 12, 14, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36],
                 plan: fixture.plan,
                 budget_spec: fixture.budget_spec,
+                target_defenses: fixture.target_defenses,
             },
         ]);
         expect(chart).toHaveAttribute('aria-valuetext', 'AC 16: 16.21 damage per turn');
@@ -359,6 +360,48 @@ describe('BuildSimulator', () => {
             expect(sentRequests(fetchMock)).toHaveLength(1);
         });
         expect(sentRequests(fetchMock)[0].target_ac).toBe(36);
+    });
+
+    test('the target resists, is vulnerable to or is immune to damage types, and A runs against it too', async () => {
+        const fetchMock = stubApi(
+            { ok: true, body: response(16.21) },
+            { ok: true, body: response(10.5) },
+            { ok: true, body: response(8.1) },
+        );
+        const user = userEvent.setup();
+        render(<BuildSimulator />);
+        await runAndSettle(user);
+        await user.click(screen.getByRole('button', { name: 'Pin as A' }));
+        expect(screen.getByText('Takes every damage type in full.')).toBeInTheDocument();
+
+        const add = () => user.click(screen.getByRole('button', { name: '+ Resistance, vulnerability or immunity' }));
+        await add();
+        await user.selectOptions(screen.getByLabelText('Damage type'), 'piercing');
+        await add();
+        const [first, second] = screen.getAllByLabelText('Damage type');
+        expect(second).toHaveValue('slashing');
+        await user.selectOptions(screen.getAllByLabelText('Takes')[1], 'immune');
+        // A type another row has isn't offered again.
+        expect(within(first).queryByRole('option', { name: 'Slashing' })).toBeNull();
+        expect(within(first).getByRole('option', { name: 'Piercing' })).toBeInTheDocument();
+
+        await runAndSettle(user);
+
+        const defenses = { resistances: ['piercing'], vulnerabilities: [], immunities: ['slashing'] };
+        const [, run, rerunA] = sentRequests(fetchMock);
+        expect(run.target_defenses).toEqual(defenses);
+        expect(rerunA).toEqual({ ...fixture, target_defenses: defenses });
+        const sweeps = sentSweeps(fetchMock);
+        expect(sweeps[sweeps.length - 1].target_defenses).toEqual(defenses);
+        expect(
+            screen.getByText(
+                'Thief Rogue 4 vs AC 16 · resists piercing; immune to slashing · 10,000 turns · seed 42 · ' +
+                    '± is the 95% margin from dice luck',
+            ),
+        ).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Remove the slashing immunity' }));
+        expect(screen.getAllByLabelText('Damage type')).toHaveLength(1);
     });
 
     test('blocks a run with an invalid seed', async () => {

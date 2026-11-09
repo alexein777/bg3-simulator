@@ -6,14 +6,30 @@ import type {
     DamageComponentRequest,
     DamageDiceModifier,
     SourceRefRequest,
+    TargetDefensesRequest,
     TurnBudgetSpecRequest,
     TurnPlanRequest,
     TurnSimulationRequest,
     TurnStepRequest,
 } from '../../api/types';
-import type { Build, Character, PlannedAttack, RunSettings, Scenario, WeaponSlot } from './model';
+import type {
+    Build,
+    Character,
+    Defense,
+    PlannedAttack,
+    RunSettings,
+    Scenario,
+    TargetDefense,
+    WeaponSlot,
+} from './model';
 import { offHandWeapon, turnResources, weaponSlotFor } from './model';
-import { ABILITY_NAMES, abilityModifier, formatModifier, proficiencyBonus } from './rules';
+import {
+    ABILITY_NAMES,
+    TARGET_DAMAGE_TYPES,
+    abilityModifier,
+    formatModifier,
+    proficiencyBonus,
+} from './rules';
 import { isRanged, weaponById, type Weapon } from './weapons';
 
 export type AttackAbility = 'strength' | 'dexterity';
@@ -310,6 +326,28 @@ export function parseSeed(text: string): number | null {
     return seed;
 }
 
+const DEFENSE_LISTS: Record<Defense, keyof TargetDefensesRequest> = {
+    resistant: 'resistances',
+    vulnerable: 'vulnerabilities',
+    immune: 'immunities',
+};
+
+/**
+ * The target's defenses as the API takes them. Types are listed in
+ * TARGET_DAMAGE_TYPES order, whatever order the rows are in, so reordering
+ * rows doesn't change the request (and doesn't rerun A).
+ */
+export function compileDefenses(defenses: readonly TargetDefense[]): TargetDefensesRequest {
+    const request: TargetDefensesRequest = { resistances: [], vulnerabilities: [], immunities: [] };
+    for (const type of TARGET_DAMAGE_TYPES) {
+        const row = defenses.find((d) => d.damageType === type);
+        if (row !== undefined) {
+            request[DEFENSE_LISTS[row.defense]].push(type);
+        }
+    }
+    return request;
+}
+
 export function buildRequest(
     build: Build,
     scenario: Scenario,
@@ -320,7 +358,28 @@ export function buildRequest(
         seed: parseSeed(settings.seed),
         target_ac: scenario.targetAc,
         ...compileBuild(build, scenario),
+        target_defenses: compileDefenses(scenario.defenses),
     };
+}
+
+/** "and"-joined list: "fire", "fire and cold", "fire, cold and acid". */
+function listText(items: readonly string[]): string {
+    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/**
+ * The target's defenses in words, e.g. "resists slashing and piercing;
+ * vulnerable to fire", or null when it has none.
+ */
+export function describeDefenses(defenses: TargetDefensesRequest): string | null {
+    const parts = [
+        defenses.resistances.length > 0 ? `resists ${listText(defenses.resistances)}` : null,
+        defenses.vulnerabilities.length > 0
+            ? `vulnerable to ${listText(defenses.vulnerabilities)}`
+            : null,
+        defenses.immunities.length > 0 ? `immune to ${listText(defenses.immunities)}` : null,
+    ].filter((part): part is string => part !== null);
+    return parts.length > 0 ? parts.join('; ') : null;
 }
 
 // --- Plain-language summary of a compiled attack ---------------------------------

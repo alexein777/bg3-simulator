@@ -2,7 +2,7 @@
 // Every change goes through a pure transition below. compile.ts turns a build
 // into an API request, and validate.ts reports what blocks a run.
 import type { DamageType, RollMode } from '../../api/types';
-import type { Ability } from './rules';
+import { TARGET_DAMAGE_TYPES, type Ability } from './rules';
 import { weaponById } from './weapons';
 
 export const FIGHTING_STYLES = [
@@ -80,11 +80,23 @@ export type Build = {
     turn: Turn;
 };
 
+/** BG3: resistant takes half (rounded down), vulnerable double, immune none. */
+export const DEFENSES = ['resistant', 'vulnerable', 'immune'] as const;
+
+export type Defense = (typeof DEFENSES)[number];
+
+export type TargetDefense = {
+    damageType: DamageType;
+    defense: Defense;
+};
+
 /** The situation a build is tested in. */
 export type Scenario = {
     targetAc: number;
     /** Lets Sneak Attack trigger without advantage. */
     allyNextToTarget: boolean;
+    /** At most one per damage type, in the order the user added them. */
+    defenses: TargetDefense[];
 };
 
 export type RunSettings = {
@@ -99,7 +111,7 @@ export const ITERATION_PRESETS = [
     { value: 100_000, label: 'Precise (100,000 turns)' },
 ] as const;
 
-export const DEFAULT_SCENARIO: Scenario = { targetAc: 16, allyNextToTarget: true };
+export const DEFAULT_SCENARIO: Scenario = { targetAc: 16, allyNextToTarget: true, defenses: [] };
 export const DEFAULT_RUN_SETTINGS: RunSettings = { iterations: 10_000, seed: '42' };
 
 // --- Derived values ----------------------------------------------------------
@@ -258,4 +270,48 @@ export function fillTurn(build: Build): Build {
         }
     }
     return filled;
+}
+
+// --- Target defenses (pure: each returns a new scenario) ----------------------
+
+/** The first damage type the target has no defense against yet, or null. */
+export function nextUndefendedType(defenses: readonly TargetDefense[]): DamageType | null {
+    return TARGET_DAMAGE_TYPES.find((type) => !defenses.some((d) => d.damageType === type)) ?? null;
+}
+
+/** Add a resistance to the next undefended damage type (no-op once all have one). */
+export function addDefense(scenario: Scenario): Scenario {
+    const damageType = nextUndefendedType(scenario.defenses);
+    return damageType === null
+        ? scenario
+        : { ...scenario, defenses: [...scenario.defenses, { damageType, defense: 'resistant' }] };
+}
+
+/**
+ * Change one defense. Picking a damage type another row already has swaps the
+ * two rows' types, so each type keeps at most one defense.
+ */
+export function updateDefense(
+    scenario: Scenario,
+    index: number,
+    changes: Partial<TargetDefense>,
+): Scenario {
+    const current = scenario.defenses[index];
+    if (current === undefined) {
+        return scenario;
+    }
+    const damageType = changes.damageType ?? current.damageType;
+    return {
+        ...scenario,
+        defenses: scenario.defenses.map((d, i) => {
+            if (i === index) {
+                return { ...d, ...changes };
+            }
+            return d.damageType === damageType ? { ...d, damageType: current.damageType } : d;
+        }),
+    };
+}
+
+export function removeDefense(scenario: Scenario, index: number): Scenario {
+    return { ...scenario, defenses: scenario.defenses.filter((_, i) => i !== index) };
 }

@@ -39,6 +39,7 @@ export function sweepRequestFor(run: TurnSimulationRequest): AcSweepRequest {
         ac_values: chartAcs(run.target_ac).filter((ac) => ac !== run.target_ac),
         plan: run.plan,
         budget_spec: run.budget_spec,
+        target_defenses: run.target_defenses,
     };
 }
 

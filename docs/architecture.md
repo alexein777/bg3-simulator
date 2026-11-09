@@ -37,8 +37,8 @@ implementation.
 
 | Package | Responsibility | Key items |
 |---|---|---|
-| `domain/` | Immutable value objects, validated at construction (raise `InvalidInputError`), plus checking a plan against its budget | `Die`, `DicePool`, `PoolRoll`, `SourceRef`, `AttackBonus(Component)`, `AttackProfile`, `DamageComponent`, `DamageProfile`, `D20TestSpec`, `TurnStep`, `TurnPlan`, `TurnBudgetSpec`, `TurnResult`, the predicates (`HadHit`, `HadCrit`, `LastAttackWasCrit`, `And`, `Or`, `Not`), `validate_turn_plan`, `RandomSource` |
-| `engine/` | Rule resolution. Every random draw goes through a `RandomSource` | `RNG`, `roll_d20_test`, `roll_pool`, `classify_attack_roll` (pure), `resolve_attack_roll`, `roll_damage`, `resolve_attack`, `ActionBudget`, `resolve_turn`, `simulate_turns` → `TurnsSimResult` (keeps every turn) and `iter_turns` (the same turns, one at a time; inputs checked once, up front), `roll_pool_total`, dice modifiers (`RerollOnceIfIn`, `RollEachDieTwiceKeepHigher`) |
+| `domain/` | Immutable value objects, validated at construction (raise `InvalidInputError`), plus checking a plan against its budget | `Die`, `DicePool`, `PoolRoll`, `SourceRef`, `AttackBonus(Component)`, `AttackProfile`, `DamageComponent`, `DamageProfile`, `DamageDefenses`, `D20TestSpec`, `TurnStep`, `TurnPlan`, `TurnBudgetSpec`, `TurnResult`, the predicates (`HadHit`, `HadCrit`, `LastAttackWasCrit`, `And`, `Or`, `Not`), `validate_turn_plan`, `RandomSource` |
+| `engine/` | Rule resolution. Every random draw goes through a `RandomSource` | `RNG`, `roll_d20_test`, `roll_pool`, `classify_attack_roll` (pure), `resolve_attack_roll`, `roll_damage`, `defend_attack` / `apply_defenses` / `damage_taken` (target defenses, pure), `resolve_attack`, `ActionBudget`, `resolve_turn`, `simulate_turns` → `TurnsSimResult` (keeps every turn) and `iter_turns` (the same turns, one at a time; inputs checked once, up front), `roll_pool_total`, dice modifiers (`RerollOnceIfIn`, `RollEachDieTwiceKeepHigher`) |
 | `reporting/` | Statistics over a run, plus matplotlib helpers for notebooks | `TurnStats` (running totals, fed one turn at a time; keeps one int per turn), `TurnSimulationMetrics.from_result()` (frozen; computed through `TurnStats`, so both give identical numbers), `percentile`, `ecdf`, `running_mean`, per-source and per-type aggregates, `PlotFigure` with `plot_*` primitives |
 | `scenarios/` | Reusable setups and parameter sweeps | `sweep_ac` (one shared RNG stream; the notebook uses it) → `list[SweepRow]` with the full results; `sweep_ac_seeded` (a fresh `RNG(seed)` per AC; the API uses it; optional `executor` to run ACs in parallel) → `list[AcMetricsRow]`, metrics only; `presets.default_turn_plan()` |
 | `application/` | Use cases. Validates requests up front, builds the seeded RNG, folds the turns into `TurnStats`, wraps execution failures | `SimulationService(sweep_executor=None)` with `.simulate_turns` and `.sweep_ac`, request and result DTOs |
@@ -58,8 +58,10 @@ implementation.
 
 ## Resolution pipeline (authoritative order)
 
-`simulate_turns(rng, plan, target_ac, n_turns, budget_spec)` calls
-`resolve_turn` n times, all drawing from one RNG stream. For each turn:
+`simulate_turns(rng, plan, target_ac, n_turns, budget_spec, defenses)` calls
+`resolve_turn` n times, all drawing from one RNG stream. `defenses` (the
+target's resistances, vulnerabilities and immunities) is optional, and none by
+default. For each turn:
 
 1. Reject `target_ac <= 0`, then call `validate_turn_plan`. The unconditional
    ACTION and BONUS_ACTION costs must fit the budget. FREE and conditional steps
@@ -85,6 +87,13 @@ implementation.
          bonus once. Then the attack's unspent once-per-turn riders (for
          example Sneak Attack) roll under the same rules. Contributions keep
          their `SourceRef` and damage type.
+      5. `defend_attack` (`engine/defenses.py`), only if the target has
+         defenses. It rolls nothing, so the dice never change. The attack's own
+         damage is one instance, and each rider is another. Within an instance,
+         each damage type's total is halved (rounded down), doubled or zeroed.
+         The rolled contributions stay, and one contribution per changed type
+         is added, from a `CONDITION` source such as "Resistance: piercing",
+         holding the change. So the breakdown still adds up.
    5. If the attack hit, its riders are spent until the turn ends (project
       rule D6: used on the first eligible hit).
 3. Return `TurnResult(attacks=...)`.

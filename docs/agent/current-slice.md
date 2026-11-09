@@ -1,132 +1,116 @@
 # Current slice
 
-**E1: download a run as a report**
+**R1: target resistances, vulnerabilities and immunities**
 
-**Status:** `verified` (2026-11-08). The commits follow this file.
+**Status:** `verified` (2026-11-09). The commits follow this file.
 
-**Goal:** a button saves the latest run as one self-contained HTML file. A
-player keeps it to track their tests. It reads like the app and looks like
-it.
+**Goal:** the target can resist, be vulnerable to, or be immune to damage
+types, and every run, chart, comparison and report uses it.
 
-## Behavior
+## Rules (see `docs/mechanics.md`; decision D14 in the roadmap)
 
-- **Download report** sits in the Results panel header. It's disabled while a
-  run, or its charts, are still loading.
-- **The file** is named like
-  `bg3-report-thief-rogue-4-vs-champion-fighter-4-ac16-2026-11-08-2140.html`.
-  It contains:
-  - **Header:** the build name; the conditions (AC, ally, turns, seed); when
-    it was generated.
-  - **Results:** the headline with its ± margin, the delta against A, and the
-    app's six stat cards.
-  - **Compared with A**, when A has a run: every statistic for this build, A,
-    and the change, colored better or worse.
-  - **Damage vs AC:** the app's tabs (DPT, Median, …) switch the chart and its
-    table with CSS only, so there's no JavaScript. A is the dashed line. One
-    chart is drawn for wide screens and one for phones.
-  - **Where the damage comes from.**
-  - **The build:**
-    - level and proficiency, the six ability scores, class features and
-      feats;
-    - each hand's weapon (dice, properties, enchantment, extra damage);
-    - the turn: Action Surge, Bless, and each attack's card ("+7 to hit ·
-      1d4 + 5 piercing", Sneak Attack, crit range, dice modifiers). The cards
-      are read back from the request that ran.
-  - **A's build**, when A has a run.
-  - **About these numbers:** what ± means; seeds repeat runs exactly.
-  - **The raw data** for a later "open report" feature: the build, request,
-    response and chart, as escaped JSON in
-    `<script type="application/json">`.
-- **Look:** it embeds the app's own `styles.css`, plus report CSS. Printing
-  switches to a light theme, so Print → Save as PDF is legible.
-- **Not included:** the previous run, unless it's the pinned A. A's
-  comparison is the deliberate one.
+- **BG3-confirmed (bg3.wiki Resistance, Damage types):**
+  - resistance halves the total damage of that type, rounded down;
+    vulnerability doubles it; immunity makes it 0;
+  - each damage type is handled separately;
+  - resistance and vulnerability to the same type cancel out;
+  - immunity beats both;
+  - several sources of one property don't stack.
+- **BG3-documented (bg3.wiki Damage mechanics):** Sneak Attack used as the
+  post-hit reaction is its own damage source.
+- **Project rules:**
+  - each type's total is rounded once per damage instance, not per
+    component;
+  - an attack's own damage is one instance, and each once-per-turn rider
+    (Sneak Attack) is another;
+  - the breakdown keeps what each source rolled, plus one `condition` row per
+    defense and type with the change (e.g. "Resistance: piercing −8.80");
+  - every resistance applies to magical and non-magical damage alike;
+  - the UI allows one defense per damage type.
 
-## Acceptance criteria
+## Design
 
-1. **Unit tests:**
-   - the file name, including slugs and odd characters;
-   - JSON escaping, so a build name containing `</script>` can't break out;
-   - the data payload.
-2. **Render tests** (string → DOMParser) cover:
-   - the header and conditions;
-   - the headline and margin;
-   - the stats;
-   - the comparison table with A;
-   - 8 tab blocks, each with 2 SVGs and a table;
-   - the build facts and the attack summaries;
-   - the embedded data, which must parse back;
-   - no executable `<script>`.
-3. **The button:** disabled while busy. A click downloads a blob named as
-   above (BuildSimulator test with a stubbed `createObjectURL` and anchor
-   click). A render failure shows a message.
-4. **Gates:** vitest, `tsc -b` and the build are green. The report stays in a
-   lazily loaded chunk.
-5. **Real Chrome:** a report from a real backend run looks right at 1280 px
-   and 390 px, a tab switch works without JavaScript, and the printed PDF is
-   legible.
+- **Data:** `DamageDefenses` (`domain/defenses.py`).
+- **Mechanism:** `engine/defenses.py`, pure and RNG-free.
+  - `damage_taken` resolves precedence;
+  - `taken_amount` scales;
+  - `apply_defenses` handles one instance;
+  - `defend_attack` splits an attack into instances.
+- **Plug point:** a single `if defenses:` in `resolve_attack`. It's an
+  optional `defenses=` through the turn, the simulation, both sweeps, the
+  service DTOs and the API's `target_defenses`.
+- **UI:**
+  - `Scenario.defenses` rows are edited in the Target panel;
+  - `compileDefenses` lists types in a fixed order, so reordering rows
+    doesn't rerun A;
+  - `describeDefenses` labels the run line and the report;
+  - `DamageBreakdown` lists defense rows last, with a sign and a red or green
+    bar.
 
-## Planned file areas
+## Acceptance evidence (2026-11-09)
 
-- `runs.ts`: the record keeps `allyNextToTarget`.
-- `components/ChartSvg.tsx`: the SVG drawing, extracted from `AcChart` and
-  shared with the report.
-- `report.ts`: the payload, the file name, JSON escaping, and the download.
-- `components/RunReport.tsx`: the static document.
-- `renderReport.tsx`: `renderToStaticMarkup` plus the inlined CSS. It's
-  lazy-loaded.
-- `report.css`.
-- `ResultsPanel.tsx` and `BuildSimulator.tsx`: the button and handler.
-- Label maps exported from `CharacterPanel` and `AttackCard` for reuse.
+1. **Engine units:**
+   - `tests/engine/test_defenses.py` (19) covers:
+     - the precedence table;
+     - one floor per type total;
+     - the product owner's example (slashing 8 → 4, fire 3 → 6);
+     - a rider as its own instance;
+     - a 729-case property check against the per-type rule;
+     - returning the same object when nothing changes.
+   - `tests/domain/test_defenses.py` (7).
+2. **Pass-through:** `tests/scenarios/test_target_defenses.py` (5) covers:
+   - same dice and rolls with any defense; vulnerability doubles every seeded
+     turn exactly; immunity zeroes it;
+   - an immune target still spends Sneak Attack;
+   - `iter_turns`, and both sweeps through an executor.
 
-## Acceptance evidence (2026-11-08)
-
-1. **Unit tests:** `report.test.ts` (14), covering:
-   - file names and slugs (accents, slashes, non-Latin, the length cap);
-   - `scriptSafeJson`, which round-trips;
-   - the payload;
-   - a pinned A with no run is left out;
-   - the download link, and the blob being freed.
-2. **Render tests:** `renderReport.test.ts` (12), covering:
-   - standalone output, with only one script (the JSON data);
-   - header, results and margin;
-   - the comparison, where "whiffed" counts lower as better;
-   - 8 tab blocks with 16 unique gradients and 8 tables;
-   - both builds' facts and cards;
-   - the embedded data, which parses back;
-   - a hostile build name adds no elements;
-   - a build/request mismatch throws.
-
-   `ChartSvg.test.tsx` (2) also passes.
-3. **The button:** `ResultsPanel` (2 tests): disabled while busy, the error
-   alert, and no button before a run. `BuildSimulator` (2 tests): a full
-   download with A, and a failed save.
-4. **Gates:**
-   - vitest: 236 tests, 17 files;
-   - `tsc -b` is clean;
-   - `vite build`: the report is a lazy chunk, `renderReport` (107 kB, 32 kB
-     gzip); the main bundle is 202.5 kB (not measured before E1).
-5. **Real Chrome** (Windows headless, throwaway profiles, since deleted). A
-   live backend run (Rogue pinned as A, then Champion Fighter, Standard)
-   produced the report (125 kB). As a file, it looks right at 1280 px and at
-   phone width, where the narrow chart is used. With the p90 tab checked in
-   the file (it has no JavaScript), the p90 chart, table and pill show. Print to PDF gives 6
-   pages; the print styles render a light theme.
-6. **Dev server fix:** the dev server reloaded the page on the first download,
-   because `react-dom/server` was discovered late. It is now pre-bundled
-   (`vite.config.ts`). Verified: a fresh run goes through the whole flow
-   with no reload.
+   A real process pool is covered in `test_sweep.py`, and the service in
+   `test_simulation_service.py`.
+3. **API:**
+   - the contract test on the Rogue fixture gives exact totals: none 162,088;
+     resistant 74,137; vulnerable 324,176; immune 0; resistant plus
+     vulnerable 162,088; immune to other types 162,088;
+   - hit, crit, miss and nat-1 rates are unchanged, and the breakdown adds up
+     to the mean;
+   - the sweep at AC 16 equals the run;
+   - repeated, unknown, `untyped` (invalid_input) or misnamed lists give 422.
+4. **Seeded regression unchanged:** a HEAD worktree and this tree gave the
+   same no-defense total (48,514 at 3,000 turns).
+5. **UI tests:**
+   - model transitions (add, change, swap, remove; full and out of range);
+   - `compileDefenses` order; `describeDefenses`;
+   - storage: round trip, old saves get `[]`, and 4 rejection cases;
+   - breakdown order, sign, classes and bar widths;
+   - report conditions;
+   - BuildSimulator flow: add rows, a used type isn't offered, the run and
+     A's rerun and the sweep all send the defenses, the run line, remove.
+6. **Gates:**
+   - pytest: 355 tests, 100% branch coverage;
+   - ruff check and format; mypy strict, 95 files;
+   - vitest 252/252; `tsc -b`; `vite build` (main 206.0 kB, report chunk
+     107.3 kB).
+7. **Real Chrome against the live backend:**
+   - setup: Champion Fighter with a +1d4 fire greataxe, against a target
+     resistant to slashing and vulnerable to fire, with the Rogue pinned as A;
+   - result 10.21: rolled 13.09, +2.54 from fire vulnerability, −5.43 from
+     slashing resistance. A (piercing) is unaffected at 16.21;
+   - checked at 1280 px, and at 390 px in an iframe. Windows headless won't
+     go below about 490 px wide.
 
 ## Open points (minor)
 
-- Untested on iOS Safari and Android (Blob downloads and opening a local
-  HTML file).
-- Printing shows only the selected statistic, not all eight.
-- Exporting label maps from the component modules (`CharacterPanel`,
-  `AttackCard`, `AcChart`) makes edits to those files full-reload instead of
-  hot-update in dev.
+- With resistances, a turn took about 19% longer in one noisy measurement.
+  Without them, the cost is one truthiness check per attack, too small to
+  measure on this loaded machine.
+- The "vs previous run" delta doesn't say when the previous run had
+  different resistances (nor a different ally setting). That's pre-existing
+  for the ally setting.
+- BG3's non-magical-only resistances and resistance-ignoring effects
+  (Hellfire) aren't modeled.
+- The frontend suite takes about 2.5 min here. Under extra CPU load (a
+  parallel pytest, or stray headless Chrome) single tests time out at 20 s.
+  A quiet rerun passes.
 
 ## Immediate next action
 
-Choose the next slice with the product owner. The roadmap's next slice is
-target resistances.
+The product owner picks the next slice from the backlog.

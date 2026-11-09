@@ -15,7 +15,7 @@ import {
     type ChartSize,
     type ChartStat,
 } from '../acChart';
-import { attackContext, attackAbilityNote, summarizeStep, weaponLabel } from '../compile';
+import { attackContext, attackAbilityNote, describeDefenses, summarizeStep, weaponLabel } from '../compile';
 import { offHandWeapon, type Build, type WeaponSlot } from '../model';
 import {
     REPORT_DATA_ID,
@@ -54,6 +54,7 @@ const turns = (count: number) => count.toLocaleString('en-US');
 function conditions(run: RunRecord): string {
     return [
         `vs AC ${run.targetAc}`,
+        describeDefenses(run.request.target_defenses) ?? 'no resistances',
         run.allyNextToTarget ? 'an ally next to the target' : 'no ally next to the target',
         `${turns(run.response.sample_size)} turns`,
         run.seed === null ? 'random seed' : `seed ${run.seed}`,

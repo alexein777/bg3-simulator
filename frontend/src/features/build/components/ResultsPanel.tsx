@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { SourceDamage, TurnMetrics, TurnSimulationResponse } from '../../../api/types';
 import { Panel } from '../../../components/ui/Panel';
 import { CHART_STATS, formatChange, type ChartStatId } from '../acChart';
+import { describeDefenses } from '../compile';
 import { meanMargin, runLabel, type Baseline, type RunRecord } from '../runs';
 import { AcChart, type ComparisonSeries } from './AcChart';
 
@@ -166,20 +167,43 @@ export function StatGrid({ metrics }: { metrics: TurnMetrics }) {
     );
 }
 
-/** Average damage per turn from each source, as bars. */
+/** "Resistance: piercing" and the like: the change a target's defense made. */
+const isDefenseRow = (row: SourceDamage) => row.kind === 'condition';
+
+/** "−8.83" or "+3.62": a defense row's change, with a real minus sign. */
+function signedDamage(value: number): string {
+    const text = Math.abs(value).toFixed(2);
+    return value < 0 ? `−${text}` : `+${text}`;
+}
+
+/**
+ * Average damage per turn from each source, as bars: what each source rolled,
+ * then what the target's defenses changed.
+ */
 export function DamageBreakdown({ rows }: { rows: SourceDamage[] }) {
-    const largest = Math.max(...rows.map((row) => row.mean_damage), 0);
+    const ordered = [...rows.filter((row) => !isDefenseRow(row)), ...rows.filter(isDefenseRow)];
+    const largest = Math.max(...rows.map((row) => Math.abs(row.mean_damage)), 0);
     return (
         <ul className="breakdown">
-            {rows.map((row) => (
-                <li key={`${row.kind}:${row.name}`}>
-                    <span className="breakdown-name">{row.name}</span>
-                    <span className="breakdown-bar" aria-hidden="true">
-                        <span style={{ width: `${largest > 0 ? (row.mean_damage / largest) * 100 : 0}%` }} />
-                    </span>
-                    <span className="breakdown-value">{row.mean_damage.toFixed(2)}</span>
-                </li>
-            ))}
+            {ordered.map((row) => {
+                const defense = isDefenseRow(row);
+                const width = largest > 0 ? (Math.abs(row.mean_damage) / largest) * 100 : 0;
+                const loss = defense && row.mean_damage < 0;
+                return (
+                    <li
+                        key={`${row.kind}:${row.name}`}
+                        className={defense ? `breakdown-defense${loss ? ' breakdown-loss' : ''}` : undefined}
+                    >
+                        <span className="breakdown-name">{row.name}</span>
+                        <span className="breakdown-bar" aria-hidden="true">
+                            <span style={{ width: `${width}%` }} />
+                        </span>
+                        <span className="breakdown-value">
+                            {defense ? signedDamage(row.mean_damage) : row.mean_damage.toFixed(2)}
+                        </span>
+                    </li>
+                );
+            })}
         </ul>
     );
 }
@@ -234,6 +258,7 @@ export function ResultsPanel({
     const { metrics, damage_by_source: breakdown, sample_size } = latest.response;
     const stat = CHART_STATS[statId];
     const hasMargin = meanMargin(latest.response) !== null;
+    const defenses = describeDefenses(latest.request.target_defenses);
     const download = (
         <button
             type="button"
@@ -260,7 +285,8 @@ export function ResultsPanel({
             ) : null}
             <Headline response={latest.response} />
             <p className="hint">
-                {latest.label} vs AC {latest.targetAc} · {sample_size.toLocaleString('en-US')} turns ·{' '}
+                {latest.label} vs AC {latest.targetAc}
+                {defenses ? ` · ${defenses}` : null} · {sample_size.toLocaleString('en-US')} turns ·{' '}
                 {latest.seed === null ? 'random seed' : `seed ${latest.seed}`}
                 {hasMargin ? ' · ± is the 95% margin from dice luck' : null}
             </p>

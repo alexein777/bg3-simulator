@@ -43,7 +43,12 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 | Dice modifiers apply to each pool roll, including crit dice | `roll_pool`, `engine/rolls.py:31`, called for each crit roll. Modifiers require a pool (`domain/damages.py:34`) | BG3-inferred. The GWF wiki's halberd example implies the reroll applies to crit dice | Matches the inference |
 | Great Weapon Fighting: a die showing 1 or 2 is rerolled once and the new result is kept | `RerollOnceIfIn({1,2})`, `engine/dice_modifiers.py:11` | BG3-confirmed ([GWF]). Applies to two-handed melee and to versatile weapons with an empty off-hand. In BG3 it also rerolls smite/superiority/coating dice, unlike 5e | Matches. The user attaches it to the right components |
 | Savage Attacker: each damage die is rolled twice and the higher kept, on every melee weapon attack. GWF applies first. Since patch 7 it also applies to Sneak Attack dice | `RollEachDieTwiceKeepHigher`, `engine/dice_modifiers.py:48`. Order follows the modifier sequence. The API's `dice_modifiers` always applies GWF first, whatever order a request uses (`api/mappers.py`) | BG3-confirmed ([Savage Attacker]). The wiki gives no once-per-turn limit | Matches. In the notebook, the user orders the modifiers GWF then Savage. The notebook's description string says "once per turn", but its behavior (every attack) matches BG3 |
-| Resistance / vulnerability / immunity | Not modeled. No target model exists beyond AC | n/a | Not modeled |
+| Resistance halves a damage type's total (rounded down), vulnerability doubles it, immunity makes it 0. Each damage type is handled separately | `taken_amount` and `apply_defenses`, `engine/defenses.py`. Applied last, after crit dice and every bonus. It rolls nothing, so seeded dice are unchanged | BG3-confirmed ([Resistance], [Damage types]; accessed 2026-11-09, no patch stated) | Matches (R1) |
+| Resistance and vulnerability to the same type cancel out. Immunity beats both. Several sources of one property don't stack | `damage_taken`, `engine/defenses.py`. `DamageDefenses` (`domain/defenses.py`) holds three sets of types | BG3-confirmed ([Resistance], [Damage types]) | Matches (R1) |
+| What one "total" covers: each damage instance's total of a type is rounded once, not each component. An attack's own damage (weapon dice, ability, enchantment, feats, extra damage) is one instance. Each once-per-turn rider (Sneak Attack) is its own | `defend_attack`, `engine/defenses.py` | The per-type total is BG3-confirmed. Sneak Attack used as the post-hit reaction being a separate damage source is BG3-documented ([Damage mechanics]); the UI's Sneak Attack is that reaction. Rounding per instance is inferred from those | Project rule. Per-component rounding would lose up to 0.5 per odd component. Separate Sneak Attack rounding costs at most 1 point per hit against a resistant target |
+| The damage breakdown under defenses | The rolled contributions stay as rolled. Each changed type adds a row from a `condition` source, e.g. "Resistance: piercing" (negative) or "Vulnerability: fire" (positive), so the rows still add up to the damage dealt | Project rule (presentation). Splitting a rounded half across sources in whole points always shorted small bonuses: a +1 enchantment showed 0 against resistance | Exact |
+| Resistance that only applies to non-magical damage (some BG3 creatures) | Not modeled: every resistance applies to all damage, magical or not | BG3-confirmed that it exists ([Resistance]) | Not modeled |
+| Effects that ignore resistance (e.g. Hellfire) | Not modeled | BG3-confirmed ([Damage mechanics]) | Not modeled |
 
 ## Action economy and turn structure
 
@@ -68,6 +73,9 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 [GWF]: https://bg3.wiki/wiki/Great_Weapon_Fighting
 [Savage Attacker]: https://bg3.wiki/wiki/Savage_Attacker
 [Two-Weapon Fighting]: https://bg3.wiki/wiki/Two-Weapon_Fighting
+[Resistance]: https://bg3.wiki/wiki/Resistance
+[Damage types]: https://bg3.wiki/wiki/Damage_types
+[Damage mechanics]: https://bg3.wiki/wiki/Damage_mechanics
 ## UI build rules (`frontend/src/features/build/compile.ts`)
 
 The UI compiles a character into a turn plan. Sources were accessed
@@ -94,6 +102,7 @@ The UI compiles a character into a turn plan. Sources were accessed
 | Fast Hands: an extra bonus action. Action Surge: an extra action | Budget | BG3-confirmed ([Fast Hands]) |
 | Crit range: 20, 19–20 (Improved Critical Hit, Champion 3) or 18–20 (two effects stacking) | `crit_min` | BG3-confirmed ([Improved Critical Hit]: −1 per effect, stacks) |
 | Sneak Attack: Nd6 by rogue level (1d6 at 1–2, up to 6d6 at 11–12). Needs a finesse or ranged weapon, no disadvantage, and either advantage or an ally next to the target. The damage type is the **main-hand** weapon's, even on off-hand attacks | `sneakAttackStatus`; the rider is attached to every eligible attack and spent on the first hit (D6). `firstSneakAttackId` labels the cards: the first eligible attack shows "on a hit", and later ones "if not used yet" | BG3-confirmed ([Sneak Attack], [Rogue]). "Ally next to the target" is a scenario toggle, on by default (project rule, confirmed by the product owner on 2026-11-08). **Off-hand attacks can carry it** (reviewed with the product owner, 2026-11-08). BG3's post-hit Sneak Attack reaction fires on any finesse hit, and bg3.wiki describes off-hand Sneak Attacks using the main-hand damage type. Only the hotbar Sneak Attack *action* is main-hand ([Fextralife Sneak Attack]) |
+| Target resistances: each damage type can be Resistant, Vulnerable or Immune, one per type. Sent as `target_defenses`, the same at every charted AC and for A's rerun | `Scenario.defenses`, `compileDefenses`; edited in `TargetPanel` | The rules are BG3-confirmed (see "Damage"). One per type is a project rule: BG3 lets resistance and vulnerability cancel, which the UI shows as no row at all |
 | Target AC from 1 to 36 | `MIN_TARGET_AC`, `MAX_TARGET_AC` in `rules.ts` | Project rule (the product owner's BG3 maximum, 2026-11-08). We couldn't confirm 36 as a hard cap in BG3 sources. The API accepts AC 1–40 |
 
 [Sneak Attack]: https://bg3.wiki/wiki/Sneak_Attack_(Melee)
