@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.random_source import RandomSource
+from bg3sim.domain.saves import SaveBonuses
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 from bg3sim.engine.rng import RNG
 from bg3sim.engine.simulation import TurnsSimResult, iter_turns, simulate_turns
@@ -41,10 +42,12 @@ def sweep_ac(
     n_turns: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
     defenses: DamageDefenses = DamageDefenses(),
+    save_bonuses: SaveBonuses = SaveBonuses(),
 ) -> list[SweepRow]:
     """
     Simulate ``plan`` against each AC in ``ac_range``, in the given order. The
-    target has the same ``defenses`` (none by default) at every AC.
+    target has the same ``defenses`` (none by default) and ``save_bonuses``
+    (+0 by default) at every AC.
 
     All ACs draw from the same ``rng`` stream, so a row's numbers depend on the
     ACs simulated before it. ``sweep_ac_seeded`` gives each AC its own stream.
@@ -58,6 +61,7 @@ def sweep_ac(
             n_turns=n_turns,
             budget_spec=budget_spec,
             defenses=defenses,
+            save_bonuses=save_bonuses,
         )
         rows.append(
             SweepRow(
@@ -78,11 +82,13 @@ def sweep_ac_seeded(
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
     executor: Executor | None = None,
     defenses: DamageDefenses = DamageDefenses(),
+    save_bonuses: SaveBonuses = SaveBonuses(),
 ) -> list[AcMetricsRow]:
     """
     Simulate ``plan`` against each AC in ``ac_range``, each from a fresh
     ``RNG(seed)`` (roadmap decision D4). Rows keep the order of ``ac_range``.
-    The target has the same ``defenses`` (none by default) at every AC.
+    The target has the same ``defenses`` (none by default) and
+    ``save_bonuses`` (+0 by default) at every AC.
 
     A row's metrics are exactly those of ``simulate_turns(RNG(seed), ...)`` at
     that AC, whichever other ACs are swept. With ``seed=None`` every AC gets
@@ -101,6 +107,7 @@ def sweep_ac_seeded(
             n_turns=n_turns,
             budget_spec=budget_spec,
             defenses=defenses,
+            save_bonuses=save_bonuses,
         )
         for ac in _validated_ac_values(ac_range, n_turns)
     ]
@@ -127,6 +134,7 @@ class _AcJob:
     n_turns: int
     budget_spec: TurnBudgetSpec
     defenses: DamageDefenses
+    save_bonuses: SaveBonuses
 
 
 def _simulate_ac(job: _AcJob) -> AcMetricsRow:
@@ -137,6 +145,7 @@ def _simulate_ac(job: _AcJob) -> AcMetricsRow:
         n_turns=job.n_turns,
         budget_spec=job.budget_spec,
         defenses=job.defenses,
+        save_bonuses=job.save_bonuses,
     )
     return AcMetricsRow(ac=job.ac, metrics=TurnStats.of(turns).metrics())
 

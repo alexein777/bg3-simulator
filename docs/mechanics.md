@@ -80,6 +80,26 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 [Damage types]: https://bg3.wiki/wiki/Damage_types
 [Damage mechanics]: https://bg3.wiki/wiki/Damage_mechanics
 
+## Saving throws (S11a: engine and API; `domain/saves.py`, `engine/saves.py`)
+
+Sources accessed 2026-11-11. The UI doesn't send save steps yet (S11c).
+
+| Mechanic | Engine and API behavior | Class | Status |
+|---|---|---|---|
+| The target rolls d20 + its bonus for the save's ability; meeting the DC succeeds | `save_succeeds`; `SaveBonuses` per ability, given by the request (`target_saves`) | BG3-confirmed ([Saving throw]: "a success if it equals or exceeds that number") | Matches |
+| Natural 1s and 20s on saves don't automatically fail or succeed | No special case | BG3-confirmed ([Saving throw]) | Matches |
+| Spell save DC = 8 + proficiency + spellcasting modifier | The request gives the DC (`SaveProfile.dc`, 1–50); the UI will compute it (S11c) | BG3-confirmed ([Saving throw]) | Client's job |
+| A failure takes full damage. A success takes half (e.g. Fireball) or none | `SaveOnSuccess.HALF` or `NONE`. NONE rolls no damage dice | BG3-confirmed ([Saving throw], [Damage]) | Matches |
+| Halving rounds down, once per damage type's total | `halve_on_save`: 5 fire + 3 cold saved is 2 + 1 | Project rule D17 (the wiki doesn't say; this is how resistance rounds) | Project rule |
+| A save's half applies before resistance, vulnerability and immunity | `resolve_save`: 13 → 6 → 3 resisted, → 12 vulnerable. The order only matters with vulnerability, by at most 1 per hit | Project rule D17 (product owner, 2026-11-11; the wiki doesn't say) | Project rule |
+| Saves never crit | Damage dice roll once | BG3: a crit is a natural 20 "on an attack roll" ([Damage]) | Matches |
+| Once-per-turn riders (Sneak Attack) don't apply to saves, and a failed save isn't a hit | A save step has no riders; `had_hit` and conditions look at attacks only | BG3-confirmed for Sneak Attack (it needs an attack); project rule for conditions | Matches |
+| The target's advantage, disadvantage and Halfling Luck on its save | `SaveProfile.spec`, per save step | BG3: Halfling Luck covers saving throws ([Halfling Luck]); where advantage comes from is up to the client | Engine and API |
+| Target save bonuses default to +0 | `SaveBonuses()` | Project rule D17 | Project rule |
+| Statistics: hit, crit, miss and nat-1 rates count attack rolls only. Damage statistics and the breakdown include saves | `TurnStats` | Project rule D17: save statistics are a later slice. Until then a plan needs at least one attack step (422 otherwise) | Partial |
+
+[Damage]: https://bg3.wiki/wiki/Damage
+
 ## Spells (S9a: cantrips with attack rolls; S9g: one generic shape; S9c: custom spell attacks; `frontend/src/features/build/spells.ts`, `compile.ts`)
 
 Sources accessed 2026-11-09. The engine has no spell concept: a cast compiles to

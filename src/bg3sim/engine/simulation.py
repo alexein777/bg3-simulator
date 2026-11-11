@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from bg3sim.domain.attacks import AttackResult
 from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.random_source import RandomSource
+from bg3sim.domain.saves import SaveBonuses, SaveResult
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan, TurnResult
 from bg3sim.engine.exceptions import SimulationParameterError
 from bg3sim.engine.turn import check_turn_inputs, resolve_checked_turn
@@ -30,6 +31,11 @@ class TurnsSimResult:
         """Every attack executed during the simulation, in order."""
         return [a for t in self.turns for a in t.attacks]
 
+    @property
+    def all_saves(self) -> list[SaveResult]:
+        """Every saving throw the target made during the simulation, in order."""
+        return [s for t in self.turns for s in t.saves]
+
 
 def simulate_turns(
     rng: RandomSource,
@@ -38,13 +44,19 @@ def simulate_turns(
     n_turns: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
     defenses: DamageDefenses = DamageDefenses(),
+    save_bonuses: SaveBonuses = SaveBonuses(),
 ) -> TurnsSimResult:
     """
     Resolve ``n_turns`` independent turns of ``plan`` from one RNG stream,
-    against a target with ``target_ac`` and ``defenses`` (none by default).
+    against a target with ``target_ac``, ``defenses`` (none by default) and
+    ``save_bonuses`` (+0 by default).
     """
     return TurnsSimResult(
-        turns=list(iter_turns(rng, plan, target_ac, n_turns, budget_spec, defenses))
+        turns=list(
+            iter_turns(
+                rng, plan, target_ac, n_turns, budget_spec, defenses, save_bonuses
+            )
+        )
     )
 
 
@@ -55,6 +67,7 @@ def iter_turns(
     n_turns: int,
     budget_spec: TurnBudgetSpec = TurnBudgetSpec(),
     defenses: DamageDefenses = DamageDefenses(),
+    save_bonuses: SaveBonuses = SaveBonuses(),
 ) -> Iterator[TurnResult]:
     """
     The turns of ``simulate_turns``, one at a time, so a caller can fold them
@@ -68,6 +81,6 @@ def iter_turns(
 
     check_turn_inputs(plan, target_ac, budget_spec)
     return (
-        resolve_checked_turn(rng, plan, target_ac, budget_spec, defenses)
+        resolve_checked_turn(rng, plan, target_ac, budget_spec, defenses, save_bonuses)
         for _ in range(n_turns)
     )

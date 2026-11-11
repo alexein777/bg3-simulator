@@ -18,8 +18,9 @@ class TurnSimulationMetrics:
     """
     Summary statistics of one simulation run. Build with :meth:`from_result`.
 
-    Damage statistics are per turn (DPR); rates are per attack, except
-    ``zero_damage_rate``, which is the fraction of turns that dealt no damage.
+    Damage statistics are per turn (DPR), and include saving throws' damage.
+    Rates are per attack roll, except ``zero_damage_rate``, which is the
+    fraction of turns that dealt no damage.
     """
 
     total_damage: int
@@ -110,6 +111,14 @@ class TurnStats:
             if roll.natural_roll == 1:
                 self._nat1s += 1
             for c in attack.damage_result.contributions:
+                turn_damage += c.amount
+                key = id(c.source)
+                if key not in sources:
+                    sources[key] = c.source
+                by_source_id[key] = by_source_id.get(key, 0) + c.amount
+        # Saves add damage, but no attack rolls (save statistics come later).
+        for save in turn.saves:
+            for c in save.damage_result.contributions:
                 turn_damage += c.amount
                 key = id(c.source)
                 if key not in sources:

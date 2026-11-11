@@ -2,7 +2,8 @@
 
 Last updated 2026-11-11: P1, P2, S7, U2, D12 (margin), E1 (report), R1
 (target resistances), S8 (several attack rolls), S9a (cantrips), S9g (a
-generic spell attack) and S9c (custom spell attacks) done, P3 deferred. Read alongside
+generic spell attack), S9c (custom spell attacks) and S11a (saving throws in
+the engine) done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -106,6 +107,13 @@ the product owner's approval.
     "Custom spell attack": name, damage dice, die, damage type and attack
     rolls, rolled exactly as typed (D16). It starts as a copy of the card's
     spell. It's saved with the build and shown in the report.
+24. **S11a saving throws in the engine and API (2026-11-11, `master`).** A
+    turn step can force a save (`SaveProfile`: DC, ability, damage, half or
+    none on a success). The target has a save bonus per ability
+    (`target_saves`). Halve first, then defenses (D17). There are no crits
+    and no riders on saves. Damage statistics include saves; the rates stay
+    about attack rolls. Checked against exact odds (2d6: 11/2) and a live
+    run (8d6 Fireball: 22.33 against 22.30).
 
 ## Uncommitted work (product owner's)
 
@@ -152,27 +160,14 @@ tested thoroughly ("do not one-shot everything"). Engine first, presets after
 (product owner, 2026-11-11, D16): generic mechanisms and the UI to use them
 directly come before catalog entries built on them.
 
-1. **S11a: saving throws in the engine and API.** Needs D17 first.
-   - A turn step either makes attack rolls (`AttackProfile`) or forces a
-     save (a new `SaveProfile`): the DC, the save's ability, the damage (the
-     same `DamageProfile`), and what a success does (half or none).
-   - **Resolution:**
-     - the target rolls d20 + its bonus for that ability, with its own
-       advantage or disadvantage. Meeting the DC succeeds, and naturals 1
-       and 20 aren't special (bg3.wiki Saving throw);
-     - a failure takes full damage; a success takes half (rounded down) or
-       none;
-     - no crits, and no once-per-turn riders (Sneak Attack needs an attack
-       roll);
-     - then the target's resistances, as for attacks.
-   - **Target:** a save bonus per ability (API `target_saves`), 0 by
-     default.
-   - **Results:**
-     - the turn total and the damage breakdown simply add up;
-     - hit and crit rates stay about attack rolls, and a failed-save rate is
-       added;
-     - in the damage-vs-AC chart, save damage is flat.
-   - Tested in Python with no spell in sight, then through the API.
+1. **S11s: save statistics,** separate from the attack statistics (product
+   owner, 2026-11-11).
+   - Per save: the failed-save rate, and maybe the mean damage per save.
+   - Rates that are about attack rolls get no value when a run made no
+     attack rolls. That lifts the S11a rule that a plan needs an attack step.
+   - The API first. The results panel, the chart tabs and the report show
+     them once the UI can plan saves (S11c), unless the product owner wants
+     them sooner.
 2. **S11c: saves in the UI.**
    - A custom save spell on a spell card: dice, damage type, save ability,
      half or none. The DC comes from the character (8 + proficiency +
@@ -303,9 +298,10 @@ directly come before catalog entries built on them.
   - the UI offers Resistant, Vulnerable and Immune. The product owner
     confirmed keeping Immune on 2026-11-09, after first asking for only the
     other two.
-- **D17 (open, asked 2026-11-11): saving-throw rules for S11a.** bg3.wiki
+- **D17 (answered 2026-11-11): saving-throw rules for S11a.** bg3.wiki
   (Saving throw, Damage, Damage mechanics; accessed 2026-11-11) doesn't
-  settle these. The proposals:
+  settle these. The product owner approved all four proposals ("successful
+  save first, then resistance or vulnerability. 1-4 steps as you mentioned"):
   1. **Order:** halve for the save first, then apply resistance,
      vulnerability and immunity.
      - Two halvings give the same result in either order. Only vulnerability

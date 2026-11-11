@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from bg3sim.domain.attacks import AttackProfile, AttackResult
 from bg3sim.domain.exceptions import InvalidInputError
+from bg3sim.domain.saves import SaveProfile, SaveResult
 from bg3sim.domain.types import HitOutcome
 
 if TYPE_CHECKING:
@@ -31,18 +32,23 @@ class ActionCost:
 @dataclass(frozen=True, slots=True)
 class TurnResult:
     """
-    One simulated turn: the attacks executed (in order), each with its full
-    damage breakdown.
+    One simulated turn: the attacks executed (in order) and the saving throws
+    the target made (in order), each with its full damage breakdown. Hits,
+    crits and the last attack are about attack rolls only.
     """
 
     attacks: Sequence[AttackResult] = ()
+    saves: Sequence[SaveResult] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, 'attacks', tuple(self.attacks))
+        object.__setattr__(self, 'saves', tuple(self.saves))
 
     @property
     def total_damage(self) -> int:
-        return sum([a.total_damage for a in self.attacks])
+        return sum([a.total_damage for a in self.attacks]) + sum(
+            [s.total_damage for s in self.saves]
+        )
 
     @property
     def last_attack(self) -> AttackResult | None:
@@ -69,6 +75,9 @@ class TurnStep:
     ``attack_count`` is how many attack rolls the step makes with ``attack``,
     each a separate attack, for one ``cost``: e.g. Eldritch Blast's beams or
     Scorching Ray's rays.
+
+    A step with a ``save`` makes the target roll one saving throw instead, e.g.
+    Fireball. A step makes attack rolls or forces a save, not both.
     """
 
     cost: ActionCost = field(default_factory=lambda: ActionCost(ActionType.ACTION))
@@ -76,10 +85,15 @@ class TurnStep:
     condition: 'Predicate | None' = None
     name: str = ''
     attack_count: int = 1
+    save: SaveProfile | None = None
 
     def __post_init__(self) -> None:
         if self.is_attack and self.cost.kind == ActionType.FREE:
             raise InvalidInputError('Attack actions cannot be free')
+        if self.attack is not None and self.save is not None:
+            raise InvalidInputError(
+                'A step makes attack rolls or forces a save, not both'
+            )
         if self.attack_count < 1:
             raise InvalidInputError('attack_count must be at least 1')
         if self.attack_count > 1 and self.attack is None:

@@ -28,3 +28,12 @@ class DamageType(Enum):
     NECROTIC = 'necrotic'
     RADIANT = 'radiant'
     PSYCHIC = 'psychic'
+
+
+class Ability(Enum):
+    STRENGTH = 'strength'
+    DEXTERITY = 'dexterity'
+    CONSTITUTION = 'constitution'
+    INTELLIGENCE = 'intelligence'
+    WISDOM = 'wisdom'
+    CHARISMA = 'charisma'

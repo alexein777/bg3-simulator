@@ -2,16 +2,17 @@ from collections.abc import Mapping
 from enum import Enum
 from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from bg3sim.api.schemas.common import StrictModel, TurnMetricsResponse
 from bg3sim.application.dto.simulation_results import (
     AcSweepResult,
     TurnSimulationResult,
 )
+from bg3sim.domain.saves import SaveOnSuccess
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import ActionType
-from bg3sim.domain.types import DamageType, RollMode
+from bg3sim.domain.types import Ability, DamageType, RollMode
 
 # ---------------------------------------------------------------------------
 # Turn plan (request side). Cross-field rules (e.g. "a damage component needs
@@ -86,6 +87,23 @@ class AttackProfileRequestSchema(StrictModel):
     )
 
 
+MAX_SAVE_DC = 50
+
+
+class SaveProfileRequestSchema(StrictModel):
+    """
+    An effect the target saves against (see SaveProfile): it takes ``damage``
+    on a failure, and half or none on a success. ``spec`` is the target's roll.
+    """
+
+    name: str
+    dc: int = Field(ge=1, le=MAX_SAVE_DC)
+    ability: Ability
+    damage: DamageProfileRequestSchema
+    on_success: SaveOnSuccess
+    spec: D20TestSpecRequestSchema = Field(default_factory=D20TestSpecRequestSchema)
+
+
 class ActionCostRequestSchema(StrictModel):
     kind: ActionType
     amount: int = Field(default=1, ge=1)
@@ -95,11 +113,20 @@ MAX_ATTACK_COUNT = 20
 
 
 class TurnStepRequestSchema(StrictModel):
+    """One step: it makes attack rolls (``attack``) or forces a save (``save``)."""
+
     name: str
     cost: ActionCostRequestSchema
-    attack: AttackProfileRequestSchema
+    attack: AttackProfileRequestSchema | None = None
     # Attack rolls for the one cost, e.g. Eldritch Blast's beams (see TurnStep).
     attack_count: int = Field(default=1, ge=1, le=MAX_ATTACK_COUNT)
+    save: SaveProfileRequestSchema | None = None
+
+    @model_validator(mode='after')
+    def _attack_or_save(self) -> 'TurnStepRequestSchema':
+        if (self.attack is None) == (self.save is None):
+            raise ValueError('a step needs exactly one of attack and save')
+        return self
 
 
 class TurnPlanRequestSchema(StrictModel):
@@ -130,6 +157,21 @@ class TargetDefensesRequestSchema(StrictModel):
         return types
 
 
+# Generous bounds: BG3 creatures' save bonuses stay well inside them.
+SaveBonus = Annotated[int, Field(ge=-10, le=30)]
+
+
+class TargetSavesRequestSchema(StrictModel):
+    """The target's saving throw bonus for each ability; +0 when omitted."""
+
+    strength: SaveBonus = 0
+    dexterity: SaveBonus = 0
+    constitution: SaveBonus = 0
+    intelligence: SaveBonus = 0
+    wisdom: SaveBonus = 0
+    charisma: SaveBonus = 0
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -147,6 +189,8 @@ class TurnSimulationRequestSchema(StrictModel):
     budget_spec: TurnBudgetSpecRequestSchema | None = None
     # None or omitted: the target takes every damage type in full.
     target_defenses: TargetDefensesRequestSchema | None = None
+    # None or omitted: +0 to every save.
+    target_saves: TargetSavesRequestSchema | None = None
 
 
 class SourceDamageResponseSchema(StrictModel):
@@ -201,6 +245,8 @@ class AcSweepRequestSchema(StrictModel):
     budget_spec: TurnBudgetSpecRequestSchema | None = None
     # The same at every AC. None or omitted: no defenses.
     target_defenses: TargetDefensesRequestSchema | None = None
+    # The same at every AC. None or omitted: +0 to every save.
+    target_saves: TargetSavesRequestSchema | None = None
 
 
 class AcSweepRowResponseSchema(StrictModel):

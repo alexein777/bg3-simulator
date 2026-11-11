@@ -11,8 +11,11 @@ from bg3sim.api.schemas.simulation import (
     AttackProfileRequestSchema,
     DamageComponentRequestSchema,
     DamageDiceModifier,
+    DamageProfileRequestSchema,
+    SaveProfileRequestSchema,
     SourceRefRequestSchema,
     TargetDefensesRequestSchema,
+    TargetSavesRequestSchema,
     TurnBudgetSpecRequestSchema,
     TurnPlanRequestSchema,
     TurnStepRequestSchema,
@@ -22,6 +25,7 @@ from bg3sim.domain.d20 import D20TestSpec
 from bg3sim.domain.damages import DamageComponent, DamageProfile
 from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.dice import AppliedPoolModifier, DicePool
+from bg3sim.domain.saves import SaveBonuses, SaveProfile
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import ActionCost, TurnBudgetSpec, TurnPlan, TurnStep
 from bg3sim.engine.dice_modifiers import RerollOnceIfIn, RollEachDieTwiceKeepHigher
@@ -58,12 +62,34 @@ def to_damage_defenses(schema: TargetDefensesRequestSchema | None) -> DamageDefe
     )
 
 
+def to_save_bonuses(schema: TargetSavesRequestSchema | None) -> SaveBonuses:
+    """The target's save bonuses; +0 to each when the request has none."""
+    if schema is None:
+        return SaveBonuses()
+
+    return SaveBonuses(**schema.model_dump())
+
+
 def _to_turn_step(schema: TurnStepRequestSchema) -> TurnStep:
     return TurnStep(
         name=schema.name,
         cost=ActionCost(kind=schema.cost.kind, amount=schema.cost.amount),
-        attack=_to_attack_profile(schema.attack),
+        attack=_to_attack_profile(schema.attack) if schema.attack else None,
         attack_count=schema.attack_count,
+        save=_to_save_profile(schema.save) if schema.save else None,
+    )
+
+
+def _to_save_profile(schema: SaveProfileRequestSchema) -> SaveProfile:
+    return SaveProfile(
+        name=schema.name,
+        dc=schema.dc,
+        ability=schema.ability,
+        damage=_to_damage_profile(schema.damage),
+        on_success=schema.on_success,
+        spec=D20TestSpec(
+            mode=schema.spec.mode, halfling_luck=schema.spec.halfling_luck
+        ),
     )
 
 
@@ -75,9 +101,7 @@ def _to_attack_profile(schema: AttackProfileRequestSchema) -> AttackProfile:
                 _to_attack_bonus_component(c) for c in schema.attack_bonus.components
             ]
         ),
-        damage=DamageProfile(
-            components=[_to_damage_component(c) for c in schema.damage.components]
-        ),
+        damage=_to_damage_profile(schema.damage),
         spec=D20TestSpec(
             mode=schema.spec.mode, halfling_luck=schema.spec.halfling_luck
         ),
@@ -85,6 +109,12 @@ def _to_attack_profile(schema: AttackProfileRequestSchema) -> AttackProfile:
         once_per_turn_damage=[
             _to_damage_component(c) for c in schema.once_per_turn_damage
         ],
+    )
+
+
+def _to_damage_profile(schema: DamageProfileRequestSchema) -> DamageProfile:
+    return DamageProfile(
+        components=[_to_damage_component(c) for c in schema.components]
     )
 
 

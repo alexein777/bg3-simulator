@@ -38,7 +38,7 @@ implementation.
 | Package | Responsibility | Key items |
 |---|---|---|
 | `domain/` | Immutable value objects, validated at construction (raise `InvalidInputError`), plus checking a plan against its budget | `Die`, `DicePool`, `PoolRoll`, `SourceRef`, `AttackBonus(Component)`, `AttackProfile`, `DamageComponent`, `DamageProfile`, `DamageDefenses`, `D20TestSpec`, `TurnStep`, `TurnPlan`, `TurnBudgetSpec`, `TurnResult`, the predicates (`HadHit`, `HadCrit`, `LastAttackWasCrit`, `And`, `Or`, `Not`), `validate_turn_plan`, `RandomSource` |
-| `engine/` | Rule resolution. Every random draw goes through a `RandomSource` | `RNG`, `roll_d20_test`, `roll_pool`, `classify_attack_roll` (pure), `resolve_attack_roll`, `roll_damage`, `defend_attack` / `apply_defenses` / `damage_taken` (target defenses, pure), `resolve_attack`, `ActionBudget`, `resolve_turn`, `simulate_turns` → `TurnsSimResult` (keeps every turn) and `iter_turns` (the same turns, one at a time; inputs checked once, up front), `roll_pool_total`, dice modifiers (`RerollOnceIfIn`, `RollEachDieTwiceKeepHigher`) |
+| `engine/` | Rule resolution. Every random draw goes through a `RandomSource` | `RNG`, `roll_d20_test`, `roll_pool`, `classify_attack_roll` (pure), `resolve_attack_roll`, `roll_damage`, `defend_attack` / `apply_defenses` / `damage_taken` (target defenses, pure), `resolve_attack`, `resolve_save` / `halve_on_save` (saving throws), `ActionBudget`, `resolve_turn`, `simulate_turns` → `TurnsSimResult` (keeps every turn) and `iter_turns` (the same turns, one at a time; inputs checked once, up front), `roll_pool_total`, dice modifiers (`RerollOnceIfIn`, `RollEachDieTwiceKeepHigher`) |
 | `reporting/` | Statistics over a run, plus matplotlib helpers for notebooks | `TurnStats` (running totals, fed one turn at a time; keeps one int per turn), `TurnSimulationMetrics.from_result()` (frozen; computed through `TurnStats`, so both give identical numbers), `percentile`, `ecdf`, `running_mean`, per-source and per-type aggregates, `PlotFigure` with `plot_*` primitives |
 | `scenarios/` | Reusable setups and parameter sweeps | `sweep_ac` (one shared RNG stream; the notebook uses it) → `list[SweepRow]` with the full results; `sweep_ac_seeded` (a fresh `RNG(seed)` per AC; the API uses it; optional `executor` to run ACs in parallel) → `list[AcMetricsRow]`, metrics only; `presets.default_turn_plan()` |
 | `application/` | Use cases. Validates requests up front, builds the seeded RNG, folds the turns into `TurnStats`, wraps execution failures | `SimulationService(sweep_executor=None)` with `.simulate_turns` and `.sweep_ac`, request and result DTOs |
@@ -58,10 +58,11 @@ implementation.
 
 ## Resolution pipeline (authoritative order)
 
-`simulate_turns(rng, plan, target_ac, n_turns, budget_spec, defenses)` calls
-`resolve_turn` n times, all drawing from one RNG stream. `defenses` (the
-target's resistances, vulnerabilities and immunities) is optional, and none by
-default. For each turn:
+`simulate_turns(rng, plan, target_ac, n_turns, budget_spec, defenses,
+save_bonuses)` calls `resolve_turn` n times, all drawing from one RNG stream.
+`defenses` (the target's resistances, vulnerabilities and immunities) is
+optional, and none by default. `save_bonuses` (the target's bonus to each
+saving throw) is +0 to each by default. For each turn:
 
 1. Reject `target_ac <= 0`, then call `validate_turn_plan`. The unconditional
    ACTION and BONUS_ACTION costs must fit the budget. FREE and conditional steps
@@ -99,7 +100,21 @@ default. For each turn:
          holding the change. So the breakdown still adds up.
    5. If the attack hit, its riders are spent until the turn ends (project
       rule D6: used on the first eligible hit).
-3. Return `TurnResult(attacks=...)`.
+   6. For a save step (S11a), call `resolve_save` (`engine/saves.py`) once,
+      with the target's bonus for the save's ability:
+      1. `roll_d20_test` with the save's `spec`: the target's advantage,
+         disadvantage and Halfling Luck.
+      2. The save succeeds when d20 + bonus ≥ DC. Natural 1s and 20s aren't
+         special.
+      3. A success that takes no damage rolls nothing more. Otherwise
+         `roll_damage` rolls as for a HIT: never a crit, and no riders.
+      4. `halve_on_save`, on a success that halves: each damage type's total
+         is halved (rounded down). A `CONDITION` row per type ("Successful
+         save: fire") holds the change.
+      5. `apply_defenses` on the whole damage as one instance, if the target
+         has defenses: after the save (D17).
+3. Return `TurnResult(attacks=..., saves=...)`. Conditions and `had_hit` look
+   at attacks only, so a failed save is not a hit.
 
 **RNG draw order is part of the reproducibility contract.** The same engine
 version, seed, and request give identical output.

@@ -25,6 +25,7 @@ from bg3sim.domain.exceptions import (
     TurnPlanValidationError,
     ValidationError,
 )
+from bg3sim.domain.saves import SaveBonuses, SaveOnSuccess, SaveProfile
 from bg3sim.domain.sources import SourceKind, SourceRef
 from bg3sim.domain.turns import (
     ActionCost,
@@ -33,7 +34,7 @@ from bg3sim.domain.turns import (
     TurnPlan,
     TurnStep,
 )
-from bg3sim.domain.types import DamageType, RollMode
+from bg3sim.domain.types import Ability, DamageType, RollMode
 from bg3sim.engine.dice_modifiers import RerollOnceIfIn, RollEachDieTwiceKeepHigher
 from bg3sim.reporting.metrics import TurnSimulationMetrics
 from bg3sim.scenarios.presets import default_turn_plan
@@ -691,3 +692,185 @@ def test_domain_rule_violations_are_invalid_input(mutate: Any, message: str) -> 
 
     assert response.status_code == 422
     assert response.json() == {'error': {'code': 'invalid_input', 'message': message}}
+
+
+# --- Saving throws (S11a) ----------------------------------------------------
+
+
+def _save_step(**save: Any) -> dict[str, Any]:
+    """A Fireball-like step: 8d6 fire, DC 15 DEX save, half on a success."""
+    return {
+        'name': 'Fireball',
+        'cost': {'kind': 'action', 'amount': 1},
+        'save': {
+            'name': 'Fireball',
+            'dc': 15,
+            'ability': 'dexterity',
+            'on_success': 'half',
+            'damage': {
+                'components': [
+                    {
+                        'source': {'kind': 'spell', 'name': 'Fireball'},
+                        'pool_label': '8d6',
+                        'damage_type': 'fire',
+                    }
+                ]
+            },
+            **save,
+        },
+    }
+
+
+def _attack_and_save_payload(**overrides: Any) -> dict[str, Any]:
+    """An off-hand attack (bonus action) and a Fireball (action)."""
+    return _ui_payload(
+        plan={
+            'steps': [
+                _ui_step('Off-hand', 'bonus_action', attack_flat=6, damage_flat=1),
+                _save_step(),
+            ]
+        },
+        **overrides,
+    )
+
+
+FIREBALL = SaveProfile(
+    name='Fireball',
+    dc=15,
+    ability=Ability.DEXTERITY,
+    damage=DamageProfile(
+        components=[
+            DamageComponent(
+                source=SourceRef(SourceKind.SPELL, 'Fireball'),
+                pool=DicePool.from_label('8d6'),
+                damage_type=DamageType.FIRE,
+            )
+        ]
+    ),
+    on_success=SaveOnSuccess.HALF,
+)
+
+
+def test_save_steps_and_target_saves_map_to_domain_objects() -> None:
+    service = RecordingSimulationService()
+    client = _client(service)
+    saves_json = {'dexterity': 3, 'wisdom': -1}
+    sweep_payload = {**_attack_and_save_payload(), 'ac_values': [12, 16]}
+    del sweep_payload['target_ac']
+
+    assert client.post(TURNS_URL, json=_attack_and_save_payload()).status_code == 200
+    assert service.turn_request is not None
+    assert service.turn_request.save_bonuses == SaveBonuses()
+    step = service.turn_request.plan.steps[1]
+    assert (step.attack, step.save, step.cost) == (
+        None,
+        FIREBALL,
+        ActionCost(ActionType.ACTION),
+    )
+
+    sweep_payload['target_saves'] = saves_json
+    turns_payload = _attack_and_save_payload(target_saves=saves_json)
+    assert client.post(SWEEP_URL, json=sweep_payload).status_code == 200
+    assert client.post(TURNS_URL, json=turns_payload).status_code == 200
+
+    expected = SaveBonuses(dexterity=3, wisdom=-1)
+    assert service.turn_request.save_bonuses == expected
+    assert service.sweep_request is not None
+    assert service.sweep_request.save_bonuses == expected
+    assert service.sweep_request.plan.steps[1].save == FIREBALL
+
+
+def test_a_save_step_simulates_end_to_end_with_the_expected_damage() -> None:
+    # 8d6 fire, DC 15 against DEX +2: the target fails on 1-12 (60%). Rolled,
+    # it averages 28; a success takes away 28 - (28 - 1/2) / 2 = 14.25 (8d6
+    # is odd half the time). So 28 - 0.4 * 14.25 = 22.30 per turn.
+    payload = _attack_and_save_payload(
+        iterations=100_000, seed=7, target_saves={'dexterity': 2}
+    )
+
+    response = _client().post(TURNS_URL, json=payload)
+
+    assert response.status_code == 200
+    rows = {
+        (row['kind'], row['name']): row['mean_damage']
+        for row in response.json()['damage_by_source']
+    }
+    fireball = rows['spell', 'Fireball']
+    saved = rows['condition', 'Successful save: fire']
+    assert fireball == pytest.approx(28.0, abs=0.1)
+    assert saved == pytest.approx(-0.4 * 14.25, abs=0.1)
+    assert fireball + saved == pytest.approx(22.30, abs=0.15)
+
+
+def test_sweeps_take_save_steps_and_target_saves() -> None:
+    payload = _attack_and_save_payload(iterations=300, target_saves={'dexterity': 30})
+    sweep_payload = {**payload, 'ac_values': [14]}
+    del sweep_payload['target_ac']
+    client = _client()
+
+    row = client.post(SWEEP_URL, json=sweep_payload).json()['rows'][0]
+    turns = client.post(TURNS_URL, json={**payload, 'target_ac': 14}).json()
+
+    assert row['metrics'] == turns['metrics']
+
+
+@pytest.mark.parametrize(
+    ('step', 'message'),
+    [
+        (
+            {**_ui_step('X', 'action', 6, 1), **_save_step()},
+            'exactly one of attack and save',
+        ),
+        ({'name': 'X', 'cost': {'kind': 'action'}}, 'exactly one of attack and save'),
+        ({**_save_step(), 'attack_count': 2}, 'attack_count above 1 needs an attack'),
+        (_save_step(dc=0), 'dc'),
+        (_save_step(dc=51), 'dc'),
+        (_save_step(ability='luck'), 'ability'),
+        (_save_step(on_success='quarter'), 'on_success'),
+    ],
+)
+def test_malformed_save_steps_are_rejected(step: dict[str, Any], message: str) -> None:
+    payload = _ui_payload(plan={'steps': [_ui_step('A', 'bonus_action', 6, 1), step]})
+
+    response = _client(RecordingSimulationService()).post(TURNS_URL, json=payload)
+
+    assert response.status_code == 422
+    assert message in response.text
+
+
+@pytest.mark.parametrize(
+    ('target_saves', 'message'),
+    [
+        ({'dexterity': 31}, 'dexterity'),
+        ({'wisdom': -11}, 'wisdom'),
+        ({'perception': 2}, 'perception'),
+    ],
+)
+def test_malformed_target_saves_are_rejected(
+    target_saves: dict[str, Any], message: str
+) -> None:
+    response = _client(RecordingSimulationService()).post(
+        TURNS_URL, json=_attack_and_save_payload(target_saves=target_saves)
+    )
+
+    assert response.status_code == 422
+    assert message in response.text
+
+
+@pytest.mark.parametrize('url', [TURNS_URL, SWEEP_URL])
+def test_a_plan_of_only_saves_waits_for_save_statistics(url: str) -> None:
+    payload = _ui_payload(plan={'steps': [_save_step()]})
+    if url == SWEEP_URL:
+        payload['ac_values'] = [16]
+        del payload['target_ac']
+
+    response = _client().post(url, json=payload)
+
+    assert response.status_code == 422
+    assert response.json() == {
+        'error': {
+            'code': 'use_case_validation_error',
+            'message': 'The plan needs at least one attack: statistics for turns '
+            'of only saving throws are not available yet',
+        }
+    }

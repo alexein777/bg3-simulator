@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from bg3sim.domain.defenses import DamageDefenses
+from bg3sim.domain.saves import SaveBonuses
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 
 
@@ -13,6 +14,7 @@ class TurnSimulationRequest:
     seed: int | None = None
     budget_spec: TurnBudgetSpec = field(default_factory=TurnBudgetSpec)
     defenses: DamageDefenses = field(default_factory=DamageDefenses)
+    save_bonuses: SaveBonuses = field(default_factory=SaveBonuses)
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,3 +25,4 @@ class AcSweepRequest:
     seed: int | None = None
     budget_spec: TurnBudgetSpec = field(default_factory=TurnBudgetSpec)
     defenses: DamageDefenses = field(default_factory=DamageDefenses)
+    save_bonuses: SaveBonuses = field(default_factory=SaveBonuses)
