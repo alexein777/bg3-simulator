@@ -3,7 +3,14 @@ import { describe, expect, test } from 'vitest';
 import type { TurnMetrics, TurnSimulationResponse } from '../../api/types';
 import { chartAcs, type AcChartData } from './acChart';
 import { buildRequest } from './compile';
-import { DEFAULT_RUN_SETTINGS, DEFAULT_SCENARIO, updateCharacter, type Build } from './model';
+import {
+    DEFAULT_RUN_SETTINGS,
+    DEFAULT_SCENARIO,
+    setSpell,
+    updateCharacter,
+    updateCustomSpell,
+    type Build,
+} from './model';
 import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
 import { renderReport, statTabCss } from './renderReport';
 import { REPORT_DATA_ID, reportData, type ReportInput } from './report';
@@ -85,6 +92,23 @@ test('a spell caster reports its spellcasting and each cast as it ran', () => {
     expect(facts).toContain('Agonising Blast (Charisma on each Eldritch Blast beam)');
     expect(text(build?.querySelector('.attack-card'))).toBe(
         '1 Eldritch Blast Action +7 to hit · 1d10 + 4 force 2 beams, each rolls to hit',
+    );
+});
+
+test('a custom spell attack reports its own numbers and says it is custom', () => {
+    const typed = updateCustomSpell(setSpell(AGONISING_WARLOCK.build, 'attack-1', 'custom'), 'attack-1', {
+        name: 'Witch Bolt',
+        dice: 2,
+        die: 'd12',
+        damageType: 'lightning',
+        attackRolls: 3,
+    });
+    const run = finishedRun(typed, 14.2);
+
+    const { doc } = render({ run, baseline: null, generatedAt: AT });
+
+    expect(text(section(doc, 'Build: Agonising Warlock 5')?.querySelector('.attack-card'))).toBe(
+        '1 Witch Bolt Action +7 to hit · 2d12 lightning 3 attack rolls, each rolls to hit Custom spell attack',
     );
 });
 

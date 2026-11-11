@@ -24,7 +24,7 @@ import {
     summarizeStep,
     weaponLabel,
 } from '../compile';
-import { offHandWeapon, type Build, type WeaponSlot } from '../model';
+import { CUSTOM_SPELL, offHandWeapon, type Build, type WeaponSlot } from '../model';
 import {
     REPORT_DATA_ID,
     formatGeneratedAt,
@@ -505,6 +505,9 @@ function TurnAttacks({ record }: { record: RunRecord }) {
                             </p>
                             <ul className="chips">
                                 {rolls ? <li className="chip chip-gold">{rolls}</li> : null}
+                                {attack.kind === 'spell' && attack.spellId === CUSTOM_SPELL ? (
+                                    <li className="chip">Custom spell attack</li>
+                                ) : null}
                                 {mode !== 'normal' ? <li className="chip">{ROLL_MODE_LABELS[mode]}</li> : null}
                                 {summary.sneakAttack ? (
                                     <li className="chip chip-gold">

@@ -6,6 +6,7 @@ import {
     attackAbilityNote,
     attackRollsLabel,
     buildRequest,
+    castSpellAttack,
     compileAttack,
     compileBuild,
     compileDefenses,
@@ -31,6 +32,7 @@ import {
     setSpell,
     updateAbilities,
     updateCharacter,
+    updateCustomSpell,
     updateFeats,
     updateMainHand,
     updateTurn,
@@ -38,9 +40,10 @@ import {
     type Hand,
     type OffHand,
     type Scenario,
+    type SpellCast,
 } from './model';
 import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
-import type { SpellAttack, SpellId } from './spells';
+import type { CustomSpell, SpellAttack, SpellId } from './spells';
 import { weaponById } from './weapons';
 
 const ROGUE = THIEF_ROGUE.build;
@@ -668,6 +671,67 @@ describe('cantrips', () => {
         expect(attackRollsLabel(cast, 1)).toBeNull();
         expect(plannedAttackTitle(ROGUE, ROGUE.turn.attacks[1])).toBe('Off hand: Dagger +1');
         expect(attackRollsLabel(ROGUE.turn.attacks[0], 3)).toBe('3 attack rolls, each rolls to hit');
+    });
+});
+
+describe('custom spell attacks', () => {
+    const WARLOCK = AGONISING_WARLOCK.build;
+    const CUSTOM: CustomSpell = { name: 'Witch Bolt', dice: 2, die: 'd12', damageType: 'lightning', attackRolls: 3 };
+
+    /** The Warlock (CHA 18, Agonising Blast on) casting `custom` at `level`. */
+    function custom(level = 5, changes: Partial<CustomSpell> = {}): Build {
+        const build = setSpell(updateCharacter(WARLOCK, { level }), 'attack-1', 'custom');
+        return updateCustomSpell(build, 'attack-1', { ...CUSTOM, ...changes });
+    }
+
+    test.each([1, 5, 12])('rolls exactly its numbers at level %i, and never takes Agonising Blast', (level) => {
+        const s = step(custom(level));
+
+        expect(s.attack.damage.components).toEqual([
+            {
+                source: { kind: 'spell', name: 'Witch Bolt' },
+                flat_bonus: 0,
+                pool_label: '2d12',
+                damage_type: 'lightning',
+                dice_modifiers: [],
+            },
+        ]);
+        expect(s.attack_count).toBe(3);
+        expect(s.cost).toEqual({ kind: 'action', amount: 1 });
+        expect(s.name).toBe('1. Witch Bolt');
+    });
+
+    test('the spell attack roll, crits and Bless are the same as for catalog spells', () => {
+        const blessed = (build: Build) => updateTurn(build, { blessed: true });
+        const catalog = step(blessed(WARLOCK));
+        const typed = step(blessed(custom()));
+
+        expect(typed.attack.attack_bonus).toEqual(catalog.attack.attack_bonus);
+        expect(typed.attack.crit_min).toBe(catalog.attack.crit_min);
+        expect(typed.attack.spec).toEqual(catalog.attack.spec);
+    });
+
+    test('a blank name compiles as "Custom spell"; names are trimmed', () => {
+        expect(step(custom(5, { name: '   ' })).name).toBe('1. Custom spell');
+        expect(step(custom(5, { name: ' Lance ' })).attack.damage.components[0].source.name).toBe('Lance');
+        const blank = custom(5, { name: '' });
+        expect(castSpellAttack(blank, blank.turn.attacks[0] as SpellCast)).toEqual({
+            name: 'Custom spell',
+            dice: 2,
+            die: 'd12',
+            damageType: 'lightning',
+            attackRolls: 3,
+            agonisingBlast: false,
+        });
+    });
+
+    test('titles and labels read the custom spell back', () => {
+        const build = custom();
+        const cast = build.turn.attacks[0];
+
+        expect(plannedAttackTitle(build, cast)).toBe('Witch Bolt');
+        expect(attackRollsLabel(cast, 3)).toBe('3 attack rolls, each rolls to hit');
+        expect(summarizeStep(step(build))).toMatchObject({ toHit: '+7', damage: '2d12 lightning', attackRolls: 3 });
     });
 });
 

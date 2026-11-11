@@ -13,7 +13,8 @@ export type SpellId =
     | 'thorn_whip'
     | 'eldritch_blast';
 
-export type Die = 'd4' | 'd6' | 'd8' | 'd10' | 'd12';
+export const DICE = ['d4', 'd6', 'd8', 'd10', 'd12'] as const;
+export type Die = (typeof DICE)[number];
 
 /** What one cast rolls: `dice` of `die` damage on each of `attackRolls` attack rolls. */
 export type SpellRolls = {
@@ -56,6 +57,24 @@ export type SpellAttack = SpellRolls & {
     damageType: DamageType;
     agonisingBlast: boolean;
 };
+
+/**
+ * A spell attack typed in by hand (S9c): what one cast rolls, as is. It
+ * doesn't grow with level, and takes no catalog-only features (Agonising
+ * Blast is for Eldritch Blast).
+ */
+export type CustomSpell = Omit<SpellAttack, 'agonisingBlast'>;
+
+/** The name a custom spell compiles under when its name is left blank. */
+export const CUSTOM_SPELL_NAME = 'Custom spell';
+
+export function customSpellAttack(custom: CustomSpell): SpellAttack {
+    return {
+        ...custom,
+        name: custom.name.trim() || CUSTOM_SPELL_NAME,
+        agonisingBlast: false,
+    };
+}
 
 const MORE_DICE: SpellGrowth = { dice: 1, attackRolls: 0 };
 

@@ -21,6 +21,7 @@ import {
     turnResources,
     updateAbilities,
     updateCharacter,
+    updateCustomSpell,
     updateDefense,
     updateFeats,
     updateMainHand,
@@ -335,5 +336,79 @@ describe('spells in the turn', () => {
         const build = addSpell(caster(2, true));
 
         expect(hands(fillTurn(build))).toEqual(['fire_bolt', 'main', 'main']);
+    });
+});
+
+describe('custom spell attacks', () => {
+    // Fighter 5 with Action Surge: two actions, two attacks per Attack action.
+    const caster = () =>
+        updateTurn(updateCharacter(withoutAttacks(FIGHTER), { level: 5, attacksPerAction: 2 }), {
+            actionSurge: true,
+        });
+
+    test('picking custom starts from what the cast rolled at the character level', () => {
+        const fireBolt = setRollMode(addSpell(caster()), 'attack-1', 'advantage');
+        const blast = setSpell(fireBolt, 'attack-1', 'eldritch_blast');
+
+        expect(setSpell(fireBolt, 'attack-1', 'custom').turn.attacks[0]).toEqual({
+            id: 'attack-1',
+            kind: 'spell',
+            spellId: 'custom',
+            custom: { name: 'Custom spell', dice: 2, die: 'd10', damageType: 'fire', attackRolls: 1 },
+            rollMode: 'advantage',
+        });
+        expect(setSpell(blast, 'attack-1', 'custom').turn.attacks[0]).toMatchObject({
+            custom: { name: 'Custom spell', dice: 1, die: 'd10', damageType: 'force', attackRolls: 2 },
+        });
+    });
+
+    test('picking custom again keeps the numbers; a catalog spell drops them', () => {
+        const custom = updateCustomSpell(setSpell(addSpell(caster()), 'attack-1', 'custom'), 'attack-1', {
+            dice: 4,
+        });
+
+        expect(setSpell(custom, 'attack-1', 'custom')).toEqual(custom);
+        expect(setSpell(custom, 'attack-1', 'thorn_whip').turn.attacks[0]).toEqual({
+            id: 'attack-1',
+            kind: 'spell',
+            spellId: 'thorn_whip',
+            rollMode: 'normal',
+        });
+    });
+
+    test('editing changes only that custom cast', () => {
+        let build = addSpell(addAttack(caster(), 'main'));
+        build = addSpell(updateTurn(build, { actionSurge: true }));
+        build = setSpell(build, 'attack-2', 'custom');
+
+        const edited = updateCustomSpell(build, 'attack-2', { name: 'Witch Bolt', die: 'd12', attackRolls: 3 });
+
+        expect(edited.turn.attacks[1]).toMatchObject({
+            custom: { name: 'Witch Bolt', dice: 2, die: 'd12', damageType: 'fire', attackRolls: 3 },
+        });
+        expect(edited.turn.attacks[0]).toBe(build.turn.attacks[0]);
+        expect(edited.turn.attacks[2]).toBe(build.turn.attacks[2]);
+        // The weapon attack and the catalog cast ignore custom edits.
+        expect(updateCustomSpell(build, 'attack-1', { dice: 9 })).toEqual(build);
+        expect(updateCustomSpell(build, 'attack-3', { dice: 9 })).toEqual(build);
+    });
+
+    test('adding a spell after a custom one repeats its numbers, as a separate copy', () => {
+        const custom = updateCustomSpell(setSpell(addSpell(caster()), 'attack-1', 'custom'), 'attack-1', {
+            name: 'Lance',
+        });
+        const twice = addSpell(custom);
+        const [first, second] = twice.turn.attacks;
+
+        expect(second).toEqual({ ...first, id: 'attack-2' });
+        expect(updateCustomSpell(twice, 'attack-2', { dice: 7 }).turn.attacks[0]).toEqual(first);
+    });
+
+    test('a custom cast takes a whole action like any spell', () => {
+        const custom = setSpell(addSpell(caster()), 'attack-1', 'custom');
+
+        expect(turnResources(custom)).toEqual(turnResources(addSpell(caster())));
+        expect(canAddSpell(custom)).toBe(true);
+        expect(canAddSpell(addSpell(custom))).toBe(false);
     });
 });

@@ -198,14 +198,14 @@ export function TurnPanel({ build, scenario, issues, update }: TurnPanelProps) {
                     disabled={!canSpell}
                     onClick={() => update(addSpell)}
                 >
-                    + Cantrip <small>Action</small>
+                    + Spell <small>Action</small>
                 </button>
             </div>
             {!canMain ? (
                 <p className="hint">All actions are planned.</p>
             ) : !canSpell ? (
                 <p className="hint">
-                    A cantrip needs a whole action. What's left is {resources.extraAttacksLeft} Extra
+                    A spell needs a whole action. What's left is {resources.extraAttacksLeft} Extra
                     Attack{resources.extraAttacksLeft > 1 ? 's' : ''} in the Attack action you started.
                 </p>
             ) : null}

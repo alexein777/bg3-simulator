@@ -14,6 +14,12 @@ export const MAX_ATTACKS_PER_ACTION = 3;
 /** Lowest natural roll that crits: 20, 19 (Improved Critical Hit) or 18 (two crit-range effects). */
 export const CRIT_THRESHOLDS = [20, 19, 18] as const;
 export const MAX_ENCHANTMENT = 3;
+// Custom spell attacks (S9c). BG3's largest within level 12 (bg3.wiki, accessed
+// 2026-11-11): Inflict Wounds at slot 6 rolls 8d10 (3d10, +1d10 per slot above
+// 1st), and Scorching Ray at slot 6 makes 7 attack rolls (3, +1 per slot above
+// 2nd). The API allows up to 20 attack rolls per step.
+export const MAX_SPELL_DICE = 20;
+export const MAX_SPELL_ATTACK_ROLLS = 10;
 export const EXTRA_DAMAGE_DICE = ['1d4', '1d6', '1d8', '1d10', '1d12', '2d6'] as const;
 export const EXTRA_DAMAGE_TYPES: readonly DamageType[] = [
     'fire',

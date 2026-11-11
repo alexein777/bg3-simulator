@@ -497,7 +497,8 @@ button:disabled {
     border-radius: var(--radius-small);
 }
 
-.weapon-details {
+.weapon-details,
+.custom-spell {
     display: grid;
     gap: 0.6rem;
 }

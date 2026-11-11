@@ -3,7 +3,14 @@
 // into an API request, and validate.ts reports what blocks a run.
 import type { DamageType, RollMode } from '../../api/types';
 import { TARGET_DAMAGE_TYPES, type Ability } from './rules';
-import { DEFAULT_SPELL, spellById, type SpellId } from './spells';
+import {
+    CUSTOM_SPELL_NAME,
+    DEFAULT_SPELL,
+    spellAttackAt,
+    spellById,
+    type CustomSpell,
+    type SpellId,
+} from './spells';
 import { weaponById } from './weapons';
 
 export const FIGHTING_STYLES = [
@@ -81,13 +88,14 @@ export type WeaponAttack = {
     rollMode: RollMode;
 };
 
+/** What a spell card's select can pick: a catalog spell, or a custom spell attack. */
+export const CUSTOM_SPELL = 'custom';
+export type SpellChoice = SpellId | typeof CUSTOM_SPELL;
+
 /** A spell cast: it takes a whole action. */
-export type SpellCast = {
-    id: string;
-    kind: 'spell';
-    spellId: SpellId;
-    rollMode: RollMode;
-};
+export type SpellCast =
+    | { id: string; kind: 'spell'; spellId: SpellId; rollMode: RollMode }
+    | { id: string; kind: 'spell'; spellId: typeof CUSTOM_SPELL; custom: CustomSpell; rollMode: RollMode };
 
 export type PlannedAttack = WeaponAttack | SpellCast;
 
@@ -294,26 +302,57 @@ function lastRollMode(attacks: PlannedAttack[]): RollMode {
 }
 
 /**
- * Append a spell: the same one as the last spell planned, or the default
- * cantrip. Like addAttack it copies the last roll mode, and the caller checks
- * canAddSpell.
+ * Append a spell: the same one as the last spell planned (custom numbers
+ * included), or the default cantrip. Like addAttack it copies the last roll
+ * mode, and the caller checks canAddSpell.
  */
 export function addSpell(build: Build): Build {
     const { attacks } = build.turn;
     const spells = attacks.filter((a): a is SpellCast => a.kind === 'spell');
-    const spellId = spells.length > 0 ? spells[spells.length - 1].spellId : DEFAULT_SPELL;
-    return withAttacks(build, [
-        ...attacks,
-        { id: nextAttackId(attacks), kind: 'spell', spellId, rollMode: lastRollMode(attacks) },
-    ]);
+    const last = spells.length > 0 ? spells[spells.length - 1] : null;
+    const id = nextAttackId(attacks);
+    const rollMode = lastRollMode(attacks);
+    const cast: SpellCast =
+        last?.spellId === CUSTOM_SPELL
+            ? { id, kind: 'spell', spellId: CUSTOM_SPELL, custom: { ...last.custom }, rollMode }
+            : { id, kind: 'spell', spellId: last?.spellId ?? DEFAULT_SPELL, rollMode };
+    return withAttacks(build, [...attacks, cast]);
 }
 
-/** Change which spell a planned cast is (no-op for weapon attacks). */
-export function setSpell(build: Build, id: string, spellId: SpellId): Build {
-    spellById(spellId);
+/**
+ * Change which spell a planned cast is (no-op for weapon attacks). Picking
+ * custom starts from what the cast rolled before, at the character's level;
+ * picking a catalog spell drops any custom numbers.
+ */
+export function setSpell(build: Build, id: string, choice: SpellChoice): Build {
+    if (choice !== CUSTOM_SPELL) {
+        spellById(choice);
+    }
     return withAttacks(
         build,
-        build.turn.attacks.map((a) => (a.id === id && a.kind === 'spell' ? { ...a, spellId } : a)),
+        build.turn.attacks.map((a): PlannedAttack => {
+            if (a.id !== id || a.kind !== 'spell' || a.spellId === choice) {
+                return a;
+            }
+            const { rollMode } = a;
+            if (choice !== CUSTOM_SPELL) {
+                return { id, kind: 'spell', spellId: choice, rollMode };
+            }
+            const { agonisingBlast: _, ...rolls } = spellAttackAt(spellById(a.spellId), build.character.level);
+            return { id, kind: 'spell', spellId: CUSTOM_SPELL, custom: { ...rolls, name: CUSTOM_SPELL_NAME }, rollMode };
+        }),
+    );
+}
+
+/** Edit a custom spell attack's numbers (no-op for anything else). */
+export function updateCustomSpell(build: Build, id: string, changes: Partial<CustomSpell>): Build {
+    return withAttacks(
+        build,
+        build.turn.attacks.map((a) =>
+            a.id === id && a.kind === 'spell' && a.spellId === CUSTOM_SPELL
+                ? { ...a, custom: { ...a.custom, ...changes } }
+                : a,
+        ),
     );
 }
 

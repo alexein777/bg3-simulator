@@ -1,6 +1,7 @@
-import type { RollMode } from '../../../api/types';
+import type { DamageType, RollMode } from '../../../api/types';
+import { NumberStepper } from '../../../components/ui/NumberStepper';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
-import { SelectField } from '../../../components/ui/SelectField';
+import { SelectField, type SelectOption } from '../../../components/ui/SelectField';
 import {
     attackContext,
     attackRollsLabel,
@@ -11,9 +12,22 @@ import {
     summarizeStep,
     type SneakAttackStatus,
 } from '../compile';
-import type { Build, PlannedAttack, Scenario } from '../model';
-import { moveAttack, removeAttack, setRollMode, setSpell } from '../model';
-import { SPELLS, spellById, type SpellId } from '../spells';
+import type { Build, PlannedAttack, Scenario, SpellCast, SpellChoice } from '../model';
+import {
+    CUSTOM_SPELL,
+    moveAttack,
+    removeAttack,
+    setRollMode,
+    setSpell,
+    updateCustomSpell,
+} from '../model';
+import {
+    MAX_NAME_LENGTH,
+    MAX_SPELL_ATTACK_ROLLS,
+    MAX_SPELL_DICE,
+    TARGET_DAMAGE_TYPES,
+} from '../rules';
+import { CUSTOM_SPELL_NAME, DICE, SPELLS, spellById, type Die } from '../spells';
 import type { BuildIssue } from '../validate';
 import type { BuildUpdater } from './types';
 
@@ -34,9 +48,19 @@ export const DICE_MODIFIER_LABELS = {
     savage_attacker: 'Savage Attacker',
 } as const;
 
-const SPELL_OPTIONS = SPELLS.map((spell) => ({
-    value: spell.id,
-    label: `${spell.name} (${spell.damageType}, ${spell.range})`,
+const SPELL_OPTIONS: SelectOption[] = [
+    ...SPELLS.map((spell) => ({
+        value: spell.id,
+        label: `${spell.name} (${spell.damageType}, ${spell.range})`,
+        group: 'Cantrips',
+    })),
+    { value: CUSTOM_SPELL, label: 'Custom spell attack', group: 'Your own' },
+];
+
+const DIE_OPTIONS = DICE.map((die) => ({ value: die, label: die }));
+const DAMAGE_TYPE_OPTIONS = TARGET_DAMAGE_TYPES.map((type) => ({
+    value: type,
+    label: type[0].toUpperCase() + type.slice(1),
 }));
 
 type AttackCardProps = {
@@ -51,9 +75,10 @@ type AttackCardProps = {
 export function AttackCard({ build, scenario, attack, index, issues, update }: AttackCardProps) {
     const { attacks } = build.turn;
     const context = attackContext(build, attack);
-    const spell = attack.kind === 'spell' ? spellById(attack.spellId) : null;
+    const spell = attack.kind === 'spell' && attack.spellId !== CUSTOM_SPELL ? spellById(attack.spellId) : null;
+    const custom = attack.kind === 'spell' && attack.spellId === CUSTOM_SPELL ? attack : null;
     const summary =
-        context || spell ? summarizeStep(compileAttack(build, scenario, attack, index)) : null;
+        context || attack.kind === 'spell' ? summarizeStep(compileAttack(build, scenario, attack, index)) : null;
     const sneakAttackFirst = firstSneakAttackId(build, scenario) === attack.id;
     const sneakNote = context
         ? NO_SNEAK_ATTACK[sneakAttackStatus(build, scenario, attack, context.weapon)]
@@ -109,12 +134,13 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
             {attack.kind === 'spell' ? (
                 <SelectField
                     id={`spell-${attack.id}`}
-                    label="Cantrip"
+                    label="Spell"
                     value={attack.spellId}
                     options={SPELL_OPTIONS}
-                    onChange={(spellId) => update((b) => setSpell(b, attack.id, spellId as SpellId))}
+                    onChange={(choice) => update((b) => setSpell(b, attack.id, choice as SpellChoice))}
                 />
             ) : null}
+            {custom ? <CustomSpellFields cast={custom} update={update} /> : null}
             <SegmentedControl
                 name={`roll-mode-${attack.id}`}
                 label={`Roll for attack ${index + 1}`}
@@ -140,6 +166,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                                 {spell.delivery === 'melee' ? 'Melee' : 'Ranged'} spell attack
                             </li>
                         ) : null}
+                        {custom ? <li className="chip">Spell attack</li> : null}
                         {summary.sneakAttack ? (
                             <li className="chip chip-gold">
                                 Sneak Attack {summary.sneakAttack}{' '}
@@ -159,11 +186,76 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
             ) : null}
             {sneakNote ? <p className="hint">{sneakNote}</p> : null}
             {spell?.note ? <p className="hint">{spell.note}</p> : null}
+            {custom ? (
+                <p className="hint">
+                    Rolls exactly these numbers: it doesn't grow with level, and Agonising Blast
+                    doesn't apply.
+                </p>
+            ) : null}
             {issues.map((issue) => (
                 <p className="issue" key={issue.message}>
                     {issue.message}
                 </p>
             ))}
         </li>
+    );
+}
+
+type CustomSpellFieldsProps = {
+    cast: Extract<SpellCast, { spellId: typeof CUSTOM_SPELL }>;
+    update: BuildUpdater;
+};
+
+/** The numbers of a custom spell attack: what one cast rolls. */
+function CustomSpellFields({ cast, update }: CustomSpellFieldsProps) {
+    const { id, custom } = cast;
+    const set = (changes: Partial<typeof custom>) => update((b) => updateCustomSpell(b, id, changes));
+
+    return (
+        <div className="custom-spell">
+            <div className="field">
+                <label htmlFor={`spell-name-${id}`}>Spell name</label>
+                <input
+                    id={`spell-name-${id}`}
+                    type="text"
+                    value={custom.name}
+                    maxLength={MAX_NAME_LENGTH}
+                    placeholder={CUSTOM_SPELL_NAME}
+                    onChange={(event) => set({ name: event.target.value })}
+                />
+            </div>
+            <div className="grid-2">
+                <NumberStepper
+                    id={`spell-dice-${id}`}
+                    label="Damage dice"
+                    value={custom.dice}
+                    min={1}
+                    max={MAX_SPELL_DICE}
+                    onChange={(dice) => set({ dice })}
+                />
+                <SelectField
+                    id={`spell-die-${id}`}
+                    label="Die"
+                    value={custom.die}
+                    options={DIE_OPTIONS}
+                    onChange={(die) => set({ die: die as Die })}
+                />
+                <SelectField
+                    id={`spell-type-${id}`}
+                    label="Damage type"
+                    value={custom.damageType}
+                    options={DAMAGE_TYPE_OPTIONS}
+                    onChange={(damageType) => set({ damageType: damageType as DamageType })}
+                />
+                <NumberStepper
+                    id={`spell-rolls-${id}`}
+                    label="Attack rolls"
+                    value={custom.attackRolls}
+                    min={1}
+                    max={MAX_SPELL_ATTACK_ROLLS}
+                    onChange={(attackRolls) => set({ attackRolls })}
+                />
+            </div>
+        </div>
     );
 }

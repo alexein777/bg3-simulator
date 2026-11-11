@@ -9,6 +9,7 @@
 // dropped silently: the original text is copied to UNREADABLE_KEY first.
 import type { RollMode } from '../../api/types';
 import {
+    CUSTOM_SPELL,
     DEFAULT_RUN_SETTINGS,
     DEFAULT_SCENARIO,
     DEFENSES,
@@ -24,6 +25,7 @@ import {
     type PlannedAttack,
     type RunSettings,
     type Scenario,
+    type SpellCast,
     type TargetDefense,
     type Turn,
     type WeaponSlot,
@@ -40,13 +42,15 @@ import {
     MAX_LEVEL,
     MAX_NAME_LENGTH,
     MAX_SNEAK_ATTACK_DICE,
+    MAX_SPELL_ATTACK_ROLLS,
+    MAX_SPELL_DICE,
     MAX_TARGET_AC,
     MIN_ABILITY_SCORE,
     MIN_LEVEL,
     MIN_TARGET_AC,
     TARGET_DAMAGE_TYPES,
 } from './rules';
-import { SPELL_IDS } from './spells';
+import { DICE, SPELL_IDS } from './spells';
 import { WEAPONS } from './weapons';
 
 export const STORAGE_KEY = 'bg3-simulator';
@@ -218,7 +222,29 @@ function parseAttack(raw: unknown, path: string): PlannedAttack {
     const kind = oneOf(field(attack, 'kind', 'weapon'), `${path}.kind`, ['weapon', 'spell'] as const);
     return kind === 'weapon'
         ? { id, kind, hand: oneOf(attack.hand, `${path}.hand`, ['main', 'off'] as const), rollMode }
-        : { id, kind, spellId: oneOf(attack.spellId, `${path}.spellId`, SPELL_IDS), rollMode };
+        : parseSpellCast(attack, path, id, rollMode);
+}
+
+function parseSpellCast(cast: JsonObject, path: string, id: string, rollMode: RollMode): SpellCast {
+    const spellId = oneOf(cast.spellId, `${path}.spellId`, [...SPELL_IDS, CUSTOM_SPELL]);
+    if (spellId !== CUSTOM_SPELL) {
+        return { id, kind: 'spell', spellId, rollMode };
+    }
+    const custom = object(cast.custom, `${path}.custom`);
+    const at = (key: string) => `${path}.custom.${key}`;
+    return {
+        id,
+        kind: 'spell',
+        spellId,
+        custom: {
+            name: text(custom.name, at('name'), MAX_NAME_LENGTH),
+            dice: int(custom.dice, at('dice'), 1, MAX_SPELL_DICE),
+            die: oneOf(custom.die, at('die'), DICE),
+            damageType: oneOf(custom.damageType, at('damageType'), TARGET_DAMAGE_TYPES),
+            attackRolls: int(custom.attackRolls, at('attackRolls'), 1, MAX_SPELL_ATTACK_ROLLS),
+        },
+        rollMode,
+    };
 }
 
 function parseTurn(raw: unknown, path: string): Turn {

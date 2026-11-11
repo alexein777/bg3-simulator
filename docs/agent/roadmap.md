@@ -1,8 +1,8 @@
 # Roadmap
 
 Last updated 2026-11-11: P1, P2, S7, U2, D12 (margin), E1 (report), R1
-(target resistances), S8 (several attack rolls), S9a (cantrips) and S9g (a
-generic spell attack) done, P3 deferred. Read alongside
+(target resistances), S8 (several attack rolls), S9a (cantrips), S9g (a
+generic spell attack) and S9c (custom spell attacks) done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -102,6 +102,10 @@ the product owner's approval.
     for by the product owner ("build cantrips and spells on top of existing
     logic as predefined presets"). No behavior change: 864 compiled cases are
     byte-identical before and after.
+23. **S9c custom spell attacks (2026-11-11, `master`).** A spell card can be
+    "Custom spell attack": name, damage dice, die, damage type and attack
+    rolls, rolled exactly as typed (D16). It starts as a copy of the card's
+    spell. It's saved with the build and shown in the report.
 
 ## Uncommitted work (product owner's)
 
@@ -143,46 +147,49 @@ Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` ne
 ## Ordered slices
 
 Spells, planned 2026-11-09 at the product owner's request ("enable spell
-related attacks, not only attacks with weapons"). D15 is answered. One slice at
-a time, each tested thoroughly ("do not one-shot everything").
+related attacks, not only attacks with weapons"). One slice at a time, each
+tested thoroughly ("do not one-shot everything"). Engine first, presets after
+(product owner, 2026-11-11, D16): generic mechanisms and the UI to use them
+directly come before catalog entries built on them.
 
-1. **S9b: leveled attack spells with a slot level.** This is the rest of S9.
-   S9a (cantrips) and S9g (the generic shape) are done; see the milestones.
-   With S9g, a leveled spell is a catalog entry plus slot growth (`base`
-   slot, and what each slot above it adds, in the same `{dice, attackRolls}`
-   shape), and a slot selector on the card. The original S9 plan:
-   - The character gets a spellcasting ability (INT, WIS or CHA).
-   - Spell attack = d20 + modifier + proficiency, plus Bless and advantage.
-   - A data-driven spell catalog. Cantrips first: Fire Bolt, Ray of Frost,
-     Eldritch Blast, Shocking Grasp, Thorn Whip, Produce Flame. Then leveled
-     attack spells: Guiding Bolt, Inflict Wounds, Chromatic Orb, Scorching
-     Ray. Every number is checked against bg3.wiki as it's added.
-   - Cantrips gain a die at character level 5 and 10. Eldritch Blast gains
-     beams instead.
-   - Upcasting by slot level.
-   - "Cast a spell" cards in the turn, each costing a full action.
-   - Agonising Blast and Spell Sniper.
-   - Weapon-only features (Sneak Attack, GWF, Savage Attacker, GWM, enchantment)
-     don't apply to spells.
-   - A spell costs a whole action: `attacks per action` units in the
-     compiled budget, which is exact (S8). Beams and rays use
-     `attack_count`.
-   - `summarizeStep`, the attack cards and the report must show
-     `attack_count` (e.g. "3 beams").
-   - Improved Critical Hit applies to spells (product owner, 2026-11-09).
-     Done in S9a.
-2. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
-   1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex).
-3. **S11: saving-throw spells.** Proposed (D16): first the engine mechanism
-   (S11a: DC, the target's save bonus, half or no damage on a success, no
-   crits), tested in Python without any spell; then save spells as catalog
-   entries (S11b).
-   - Examples: Toll the Dead, Sacred Flame, Fireball.
-   - The target gets saving-throw bonuses. Spell save DC = 8 + proficiency +
-     modifier.
-   - Naturals don't auto-succeed (bg3.wiki).
-   - Half or no damage on a success, and no crits.
-   - This needs its own decisions; plan it after S9.
+1. **S11a: saving throws in the engine and API.** Needs D17 first.
+   - A turn step either makes attack rolls (`AttackProfile`) or forces a
+     save (a new `SaveProfile`): the DC, the save's ability, the damage (the
+     same `DamageProfile`), and what a success does (half or none).
+   - **Resolution:**
+     - the target rolls d20 + its bonus for that ability, with its own
+       advantage or disadvantage. Meeting the DC succeeds, and naturals 1
+       and 20 aren't special (bg3.wiki Saving throw);
+     - a failure takes full damage; a success takes half (rounded down) or
+       none;
+     - no crits, and no once-per-turn riders (Sneak Attack needs an attack
+       roll);
+     - then the target's resistances, as for attacks.
+   - **Target:** a save bonus per ability (API `target_saves`), 0 by
+     default.
+   - **Results:**
+     - the turn total and the damage breakdown simply add up;
+     - hit and crit rates stay about attack rolls, and a failed-save rate is
+       added;
+     - in the damage-vs-AC chart, save damage is flat.
+   - Tested in Python with no spell in sight, then through the API.
+2. **S11c: saves in the UI.**
+   - A custom save spell on a spell card: dice, damage type, save ability,
+     half or none. The DC comes from the character (8 + proficiency +
+     spellcasting modifier).
+   - The target's save bonuses go in the Target panel.
+3. **S9b: leveled attack spells with a slot level (presets).**
+   - Guiding Bolt, Inflict Wounds, Chromatic Orb and Scorching Ray, each a
+     catalog entry with slot growth (the base slot, and what each slot above
+     it adds, in the `{dice, attackRolls}` shape) and a slot selector on the
+     card.
+   - Slots aren't spent (D15).
+   - Every number is checked against bg3.wiki.
+4. **S11b: save spells as presets:** Toll the Dead, Sacred Flame and
+   Fireball, checked against bg3.wiki.
+5. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
+   1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex). It doesn't
+   apply to saves.
 
 **Backlog (unordered):**
 
@@ -296,13 +303,23 @@ a time, each tested thoroughly ("do not one-shot everything").
   - the UI offers Resistant, Vulnerable and Immune. The product owner
     confirmed keeping Immune on 2026-11-09, after first asking for only the
     other two.
-- **D16 (open, asked 2026-11-09): the generic spell shape.** The product
-  owner approved S9g (doing the generic shape first) on 2026-11-11. Still open:
-  1. Should the UI get a "Custom spell" option, with fields for the dice,
-     damage type and attack rolls? Until then the shape stays internal, and
-     the catalog is the only way to pick a spell.
-  2. Should S11 be split, with saving throws built into the engine first
-     (S11a) and save spells after (S11b)?
+- **D17 (open, asked 2026-11-11): saving-throw rules for S11a.** bg3.wiki
+  (Saving throw, Damage, Damage mechanics; accessed 2026-11-11) doesn't
+  settle these. The proposals:
+  1. **Order:** halve for the save first, then apply resistance,
+     vulnerability and immunity.
+     - Two halvings give the same result in either order. Only vulnerability
+       differs, by at most 1 per hit: 13 halved to 6 and doubled to 12,
+       against 13 doubled to 26 and halved to 13.
+  2. **Rounding:** a save halves each damage type's total, rounded down, the
+     same way resistance does.
+  3. Target save bonuses default to +0.
+  4. A "Failed save %" statistic is added next to Hit % and Crit %.
+- **D16 (answered 2026-11-11): the generic spell shape.** S9g first; then
+  "Engine-first approach. So, custom spells are available, and UI that
+  supports it. Same for saving throws: you could add custom saving throws to
+  a target." That gave S9c (custom spell attacks), and the S11 split: the
+  engine first (S11a), then the UI (S11c), then presets (S11b).
 - **D15 (answered 2026-11-09): spells.** The
   answers:
   1. yes;

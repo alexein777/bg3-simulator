@@ -25,7 +25,7 @@ import type {
     WeaponAttack,
     WeaponSlot,
 } from './model';
-import { offHandWeapon, turnResources, weaponSlotFor } from './model';
+import { CUSTOM_SPELL, offHandWeapon, turnResources, weaponSlotFor } from './model';
 import {
     ABILITY_NAMES,
     TARGET_DAMAGE_TYPES,
@@ -33,7 +33,7 @@ import {
     formatModifier,
     proficiencyBonus,
 } from './rules';
-import { spellAttackAt, spellById, type SpellAttack } from './spells';
+import { customSpellAttack, spellAttackAt, spellById, type SpellAttack } from './spells';
 import { isRanged, weaponById, type Weapon } from './weapons';
 
 export type AttackAbility = 'strength' | 'dexterity';
@@ -168,7 +168,7 @@ export function weaponLabel(weapon: Weapon, slot: WeaponSlot): string {
 /** A planned attack's card title: "Main hand: Dagger +1", "Off hand", or "Eldritch Blast". */
 export function plannedAttackTitle(build: Build, attack: PlannedAttack): string {
     if (attack.kind === 'spell') {
-        return spellById(attack.spellId).name;
+        return castSpellAttack(build, attack).name;
     }
     const hand = attack.hand === 'main' ? 'Main hand' : 'Off hand';
     const context = attackContext(build, attack);
@@ -180,7 +180,10 @@ export function attackRollsLabel(attack: PlannedAttack, attackRolls: number): st
     if (attackRolls <= 1) {
         return null;
     }
-    const rollsName = attack.kind === 'spell' ? spellById(attack.spellId).rollsName : 'attack rolls';
+    const rollsName =
+        attack.kind === 'spell' && attack.spellId !== CUSTOM_SPELL
+            ? spellById(attack.spellId).rollsName
+            : 'attack rolls';
     return `${attackRolls} ${rollsName}, each rolls to hit`;
 }
 
@@ -207,10 +210,18 @@ export function spellCritThreshold(character: Character): number {
     return character.critThreshold - (character.feats.spellSniper ? 1 : 0);
 }
 
-/** A planned cast: its catalog entry, in plain numbers at the character's level. */
+/**
+ * What a planned cast rolls, in plain numbers: a catalog spell at the
+ * character's level, or a custom spell attack as typed.
+ */
+export function castSpellAttack(build: Build, cast: SpellCast): SpellAttack {
+    return cast.spellId === CUSTOM_SPELL
+        ? customSpellAttack(cast.custom)
+        : spellAttackAt(spellById(cast.spellId), build.character.level);
+}
+
 function compileSpell(build: Build, cast: SpellCast, index: number): TurnStepRequest {
-    const spell = spellAttackAt(spellById(cast.spellId), build.character.level);
-    return compileSpellAttack(build, spell, cast.rollMode, index);
+    return compileSpellAttack(build, castSpellAttack(build, cast), cast.rollMode, index);
 }
 
 /**

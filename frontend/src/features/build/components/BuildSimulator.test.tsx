@@ -322,7 +322,7 @@ describe('BuildSimulator', () => {
             expect(within(card).getByText('1d10 + 4 force')).toBeInTheDocument();
             expect(within(card).getByText('2 beams, each rolls to hit')).toBeInTheDocument();
             expect(within(card).getByText('Ranged spell attack')).toBeInTheDocument();
-            expect(within(card).getByLabelText('Cantrip')).toHaveValue('eldritch_blast');
+            expect(within(card).getByLabelText('Spell')).toHaveValue('eldritch_blast');
             expect(screen.getByLabelText('Actions: 1 of 1 used')).toBeInTheDocument();
             expect(
                 screen.getByText('Spell attacks: +7 to hit (Charisma +4, proficiency +3).'),
@@ -340,7 +340,7 @@ describe('BuildSimulator', () => {
             stubApi();
             const user = userEvent.setup();
             render(<BuildSimulator />);
-            const addCantrip = screen.getByRole('button', { name: /Cantrip/ });
+            const addCantrip = screen.getByRole('button', { name: /^\+ Spell/ });
             expect(addCantrip).toBeDisabled();
 
             await user.click(screen.getByLabelText(/Action Surge/));
@@ -370,11 +370,11 @@ describe('BuildSimulator', () => {
 
             await user.selectOptions(screen.getByLabelText('Attacks per Attack action'), '2');
 
-            expect(screen.getByRole('button', { name: /Cantrip/ })).toBeDisabled();
+            expect(screen.getByRole('button', { name: /^\+ Spell/ })).toBeDisabled();
             expect(screen.getByRole('button', { name: /Main-hand attack/ })).toBeEnabled();
             expect(
                 screen.getByText(
-                    "A cantrip needs a whole action. What's left is 1 Extra Attack in the Attack action you started.",
+                    "A spell needs a whole action. What's left is 1 Extra Attack in the Attack action you started.",
                 ),
             ).toBeInTheDocument();
             expect(
@@ -387,10 +387,10 @@ describe('BuildSimulator', () => {
             const user = userEvent.setup();
             render(<BuildSimulator />);
             await user.click(screen.getByLabelText(/Action Surge/));
-            await user.click(screen.getByRole('button', { name: /Cantrip/ }));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
             const cast = attackCard(4);
 
-            await user.selectOptions(within(cast).getByLabelText('Cantrip'), 'shocking_grasp');
+            await user.selectOptions(within(cast).getByLabelText('Spell'), 'shocking_grasp');
             await user.selectOptions(screen.getByLabelText('Spellcasting ability'), 'wisdom');
 
             expect(within(cast).getByText('Shocking Grasp')).toBeInTheDocument();
@@ -411,6 +411,77 @@ describe('BuildSimulator', () => {
                 pool_label: '1d8',
                 damage_type: 'lightning',
             });
+        });
+    });
+
+    describe('custom spell attacks', () => {
+        test('a custom spell attack sends exactly the numbers typed in', async () => {
+            const fetchMock = stubApi({ ok: true, body: response(20) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByLabelText(/Action Surge/));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
+            const cast = attackCard(4);
+
+            await user.selectOptions(within(cast).getByLabelText('Spell'), 'custom');
+
+            // It starts from what the card rolled: Fire Bolt at level 4.
+            expect(within(cast).getByLabelText('Spell name')).toHaveValue('Custom spell');
+            expect(within(cast).getByLabelText('Damage dice')).toHaveValue(1);
+            expect(within(cast).getByLabelText('Die')).toHaveValue('d10');
+            expect(within(cast).getByLabelText('Damage type')).toHaveValue('fire');
+            expect(within(cast).getByLabelText('Attack rolls')).toHaveValue(1);
+            expect(within(cast).getByText('Spell attack')).toBeInTheDocument();
+            expect(within(cast).getByText(/doesn't grow with level/)).toBeInTheDocument();
+
+            const name = within(cast).getByLabelText('Spell name');
+            await user.clear(name);
+            await user.type(name, 'Witch Bolt');
+            await user.click(within(cast).getByRole('button', { name: 'Increase Damage dice' }));
+            await user.selectOptions(within(cast).getByLabelText('Die'), 'd12');
+            await user.selectOptions(within(cast).getByLabelText('Damage type'), 'lightning');
+            await user.click(within(cast).getByRole('button', { name: 'Increase Attack rolls' }));
+            await user.click(within(cast).getByRole('button', { name: 'Increase Attack rolls' }));
+
+            expect(within(cast).getByText('Witch Bolt')).toBeInTheDocument();
+            expect(within(cast).getByText('2d12 lightning')).toBeInTheDocument();
+            expect(within(cast).getByText('3 attack rolls, each rolls to hit')).toBeInTheDocument();
+            expect(screen.getByLabelText('Actions: 2 of 2 used')).toBeInTheDocument();
+            await runAndSettle(user);
+
+            const [sent] = sentRequests(fetchMock);
+            const step = sent.plan.steps[3];
+            expect(step.name).toBe('4. Witch Bolt');
+            expect(step.cost).toEqual({ kind: 'action', amount: 1 });
+            expect(step.attack_count).toBe(3);
+            expect(step.attack.damage.components).toEqual([
+                {
+                    source: { kind: 'spell', name: 'Witch Bolt' },
+                    flat_bonus: 0,
+                    pool_label: '2d12',
+                    damage_type: 'lightning',
+                    dice_modifiers: [],
+                },
+            ]);
+
+            await user.selectOptions(within(cast).getByLabelText('Spell'), 'bone_chill');
+            expect(within(cast).queryByLabelText('Spell name')).toBeNull();
+            expect(within(cast).getByText('1d8 necrotic')).toBeInTheDocument();
+        });
+
+        test("a custom copy of Eldritch Blast keeps its beams but not Agonising Blast", async () => {
+            stubApi();
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+            const cast = attackCard(1);
+
+            await user.selectOptions(within(cast).getByLabelText('Spell'), 'custom');
+
+            expect(within(cast).getByLabelText('Attack rolls')).toHaveValue(2);
+            expect(within(cast).getByText('1d10 force')).toBeInTheDocument();
+            expect(within(cast).getByText('2 attack rolls, each rolls to hit')).toBeInTheDocument();
+            expect(screen.getByLabelText(/Agonising Blast/)).toBeChecked();
         });
     });
 

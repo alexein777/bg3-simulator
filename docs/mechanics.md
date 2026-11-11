@@ -80,7 +80,7 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 [Damage types]: https://bg3.wiki/wiki/Damage_types
 [Damage mechanics]: https://bg3.wiki/wiki/Damage_mechanics
 
-## Spells (S9a: cantrips with attack rolls; S9g: one generic shape; `frontend/src/features/build/spells.ts`, `compile.ts`)
+## Spells (S9a: cantrips with attack rolls; S9g: one generic shape; S9c: custom spell attacks; `frontend/src/features/build/spells.ts`, `compile.ts`)
 
 Sources accessed 2026-11-09. The engine has no spell concept: a cast compiles to
 an ordinary attack step, and Eldritch Blast's beams use `attack_count` (S8).
@@ -105,6 +105,7 @@ that with no rule depending on which spell it is.
 | Weapon-only features don't apply to spells: Sneak Attack, GWF, Savage Attacker, GWM and Sharpshooter All In, Archery, Duelling, enchantment, extra weapon damage | `compileSpellAttack` adds none of them; tested | BG3-confirmed: each feature's text is about weapon attacks | Matches |
 | A cast takes a whole action. Extra Attack only extends the Attack action, for weapon and unarmed attacks | A cast costs attacks-per-action units in the compiled budget. That is exact: `m + a·c ≤ a·A ⟺ ⌈m/a⌉ + c ≤ A` | BG3-confirmed ([Extra Attack]) | Exact |
 | Spell slots | Not spent (cantrips need none; for leveled spells see S9b) | Project rule D15 | n/a |
+| Custom spell attack: the user types the name, damage dice (1–20 of d4–d12), damage type and attack rolls (1–10). It rolls exactly that, with the same spell attack roll, crit threshold, Bless and roll mode as catalog spells. It doesn't grow with level, and Agonising Blast doesn't apply | `CustomSpell`, `customSpellAttack`, `castSpellAttack`; a blank name compiles as "Custom spell" | Project rule (product owner, 2026-11-11, D16). Agonising Blast is for Eldritch Blast only (BG3-confirmed, [Agonising Blast]); a custom copy of Eldritch Blast doesn't get it | Project rule |
 | Not modeled: Produce Flame (the wiki doesn't say whether its throw is an attack roll); Shocking Grasp's advantage against metal armour (the card says so, and the user sets Advantage); Ray of Frost's double damage on a Wet target | | | Not modeled |
 
 [Spellcasting ability]: https://bg3.wiki/wiki/Spellcasting_ability

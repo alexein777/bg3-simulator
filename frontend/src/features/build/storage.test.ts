@@ -59,6 +59,12 @@ test('nothing saved yet gives the defaults', () => {
     expect(readStoredState(null, DEFAULTS)).toEqual({ state: DEFAULTS, problems: [] });
 });
 
+/** A custom spell cast with `changes` to its numbers. */
+function withCustom(changes: Record<string, unknown>): unknown {
+    const cast = { id: 'x', kind: 'spell', spellId: 'custom', custom: { name: 'Lance', dice: 2, die: 'd6', damageType: 'fire', attackRolls: 1 } };
+    return { ...cast, custom: { ...cast.custom, ...changes } };
+}
+
 describe('parseBuild', () => {
     test('accepts every preset', () => {
         for (const preset of PRESETS) {
@@ -76,6 +82,19 @@ describe('parseBuild', () => {
             spellcastingAbility: 'charisma',
             agonisingBlast: true,
         });
+    });
+
+    test('keeps a custom spell attack as typed', () => {
+        const cast = {
+            id: 'attack-1',
+            kind: 'spell',
+            spellId: 'custom',
+            custom: { name: '', dice: 20, die: 'd4', damageType: 'psychic', attackRolls: 10 },
+            rollMode: 'advantage',
+        } as const;
+        const build = { ...AGONISING_WARLOCK.build, turn: { ...AGONISING_WARLOCK.build.turn, attacks: [cast] } };
+
+        expect(parseBuild(structuredClone(build))).toEqual(build);
     });
 
     test('reads a save from before spells: attacks without a kind are weapon attacks', () => {
@@ -125,6 +144,14 @@ describe('parseBuild', () => {
         ['an unknown attack kind', (b) => (b.turn.attacks[0].kind = 'prayer'), 'build.turn.attacks[0].kind should be one of weapon, spell'],
         ['an unknown spell', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'wish' }), 'build.turn.attacks[0].spellId should be one of fire_bolt'],
         ['a spell without a spell', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell' }), 'build.turn.attacks[0].spellId'],
+        ['a custom spell without its numbers', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'custom' }), 'build.turn.attacks[0].custom should be an object'],
+        ['no custom dice', (b) => (b.turn.attacks[0] = withCustom({ dice: 0 })), 'build.turn.attacks[0].custom.dice should be a whole number from 1 to 20'],
+        ['too many custom dice', (b) => (b.turn.attacks[0] = withCustom({ dice: 21 })), 'build.turn.attacks[0].custom.dice should be a whole number from 1 to 20'],
+        ['an unknown custom die', (b) => (b.turn.attacks[0] = withCustom({ die: 'd20' })), 'build.turn.attacks[0].custom.die should be one of d4, d6, d8, d10, d12'],
+        ['an unknown custom damage type', (b) => (b.turn.attacks[0] = withCustom({ damageType: 'untyped' })), 'build.turn.attacks[0].custom.damageType should be one of'],
+        ['too many custom attack rolls', (b) => (b.turn.attacks[0] = withCustom({ attackRolls: 11 })), 'build.turn.attacks[0].custom.attackRolls should be a whole number from 1 to 10'],
+        ['a too-long custom name', (b) => (b.turn.attacks[0] = withCustom({ name: 'x'.repeat(61) })), 'build.turn.attacks[0].custom.name should be text of at most 60 characters'],
+        ['a missing custom name', (b) => (b.turn.attacks[0] = withCustom({ name: undefined })), 'build.turn.attacks[0].custom.name'],
         ['an unknown spellcasting ability', (b) => (b.character.spellcastingAbility = 'strength'), 'build.character.spellcastingAbility should be one of intelligence, wisdom, charisma'],
         ['a non-boolean Agonising Blast', (b) => (b.character.agonisingBlast = 1), 'build.character.agonisingBlast should be true or false'],
         ['repeated attack ids', (b) => (b.turn.attacks[2].id = 'attack-1'), 'build.turn.attacks should be attacks with unique ids'],
