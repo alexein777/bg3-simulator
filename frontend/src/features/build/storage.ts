@@ -46,7 +46,7 @@ import {
     MIN_TARGET_AC,
     TARGET_DAMAGE_TYPES,
 } from './rules';
-import { CANTRIP_IDS } from './spells';
+import { SPELL_IDS } from './spells';
 import { WEAPONS } from './weapons';
 
 export const STORAGE_KEY = 'bg3-simulator';
@@ -218,7 +218,7 @@ function parseAttack(raw: unknown, path: string): PlannedAttack {
     const kind = oneOf(field(attack, 'kind', 'weapon'), `${path}.kind`, ['weapon', 'spell'] as const);
     return kind === 'weapon'
         ? { id, kind, hand: oneOf(attack.hand, `${path}.hand`, ['main', 'off'] as const), rollMode }
-        : { id, kind, spellId: oneOf(attack.spellId, `${path}.spellId`, CANTRIP_IDS), rollMode };
+        : { id, kind, spellId: oneOf(attack.spellId, `${path}.spellId`, SPELL_IDS), rollMode };
 }
 
 function parseTurn(raw: unknown, path: string): Turn {

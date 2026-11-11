@@ -1,162 +1,83 @@
 # Current slice
 
-**S9a: cantrips with attack rolls**
+**S9g: a generic spell attack**
 
-**Status:** `verified` (2026-11-09). The commit follows this file.
+**Status:** `verified` (2026-11-11). The commit follows this file.
 
-S9 is split, so it isn't done in one go: S9a covers cantrips and S9b leveled
-spells with slot levels.
+**Goal:** a spell cast compiles from a spell attack in plain numbers (dice,
+die, damage type, attack rolls, Agonising Blast flag), with no rule keyed on a
+spell's id. The cantrips become data in one shape, and their results don't
+change.
 
-**Goal:** a turn can cast attack-roll cantrips alongside weapon attacks, and
-runs, charts, comparisons and reports include them.
-
-## Rules (bg3.wiki, accessed 2026-11-09)
-
-- **Spell attack:** d20 + spellcasting modifier + proficiency (Spellcasting
-  ability page). Bless, advantage and Halfling Luck apply.
-- **Cantrips:**
-
-  | Cantrip | Damage | Range | Attack |
-  |---|---|---|---|
-  | Fire Bolt | 1d10 fire | 18 m | |
-  | Ray of Frost | 1d8 cold | 18 m | |
-  | Bone Chill | 1d8 necrotic | 18 m | |
-  | Shocking Grasp | 1d8 lightning | 1.5 m | melee |
-  | Thorn Whip | 1d6 piercing | 9 m | melee |
-  | Eldritch Blast | 1d10 force per beam | 18 m | own attack roll per beam |
-
-  Each costs an action. They gain a die at **character** level 5 and 10;
-  Eldritch Blast gains a beam instead.
-- **Left out:**
-  - Produce Flame: the wiki doesn't say whether its throw is an attack roll;
-  - Shocking Grasp's advantage against metal armour, and Ray of Frost's
-    doubled damage on a Wet target. The card hints at these, and the user
-    sets advantage.
-- **Agonising Blast** (Warlock 2): adds the Charisma modifier, unless
-  negative, to each Eldritch Blast beam.
-- **Crits:**
-  - **Spell Sniper:** spell attacks crit one lower, and it stacks;
-  - **Improved Critical Hit:** applies to spells too. The product owner
-    decided this on 2026-11-09, from the wiki's wording "while attacking".
-- **Weapon-only, so not applied to spells:** Sneak Attack, Great Weapon
-  Fighting, Savage Attacker, GWM/Sharpshooter All In, Archery, Duelling,
-  enchantment, and extra weapon damage.
-- **Project rules:**
-  - one spellcasting ability per character, Intelligence by default. The
-    wiki gives Intelligence as the default for custom non-casters;
-  - slots aren't spent (D15).
+Asked for by the product owner on 2026-11-11 ("Shouldn't engine logic work
+independently and then you could build cantrips and spells on top of existing
+logic as predefined presets?", then "proceed with S9g first").
 
 ## Design
 
-- **Model:**
-  - `PlannedAttack` becomes a union: a weapon attack
-    `{kind: 'weapon', hand}` or a spell `{kind: 'spell', spellId}`. Saves
-    without `kind` read back as weapon attacks;
-  - new `Character` fields: `spellcastingAbility` and `agonisingBlast`;
-    `Feats` gets `spellSniper`.
-- **Catalog:** `spells.ts`, data-driven and pinned by tests.
-- **Compile:** a cast is one step costing a whole action (`attacks per
-  action` units, exact since S8). Eldritch Blast uses `attack_count = beams`.
-- **Actions meter:** "Actions used/available", with Extra Attacks left.
-  Add buttons: main hand, off hand, cantrip.
-- **Cards:** choose the cantrip on its card. The card shows to-hit, damage,
-  the number of beams, crits and hints.
-- **Character panel:** spellcasting ability (with the spell attack bonus),
-  Agonising Blast, and the Spell Sniper feat.
-- **Report:** spell cards, the spellcasting ability, features and feats.
-- **Preset:** Agonising Warlock 5 (Eldritch Blast, 2 beams).
-- **Contract:** a shared fixture for the Warlock, checked by the compile test
-  and the API test, with a seeded total and an analytic check.
+- **Engine:** no change. It has no spell concept (only `attack_count`, S8).
+- **`spells.ts`:**
+  - one `SpellDefinition` shape: `base` rolls (dice count, die, attack rolls),
+    `perCantripTier` growth (`{dice, attackRolls}`), the `agonisingBlast`
+    flag, `rollsName` (e.g. "beams"), and display fields;
+  - `spellAttackAt(definition, characterLevel)` gives a `SpellAttack`: plain
+    numbers, with no growth or catalog left in it;
+  - renamed for S9b's leveled spells: `SpellId`, `SPELLS`, `SPELL_IDS`,
+    `DEFAULT_SPELL`, `spellById`.
+- **`compile.ts`:**
+  - `compileSpellAttack(build, spellAttack, rollMode, index)` is the generic
+    step;
+  - `compileSpell` only looks up the definition and resolves its level;
+  - Agonising Blast reads the data flag, not `id === 'eldritch_blast'`;
+  - `attackRollsLabel` reads `rollsName`.
+- **Out of scope:**
+  - a "Custom spell" option in the UI. The product owner hasn't decided it
+    yet; the generic shape is internal for now;
+  - slot growth (S9b);
+  - cost as a field: every attack spell in scope costs an action.
 
 ## Acceptance criteria
 
-1. Catalog values and the scaling tiers are pinned.
-2. Model transitions:
-   - add or change a spell;
-   - room for an attack or a spell with Extra Attack and Action Surge;
-   - resources and validation messages.
-3. Compile:
-   - to-hit parts, dice per tier, beams, the cost in units;
-   - Agonising Blast (Eldritch Blast only, positive modifier only);
-   - Spell Sniper and Improved Critical Hit thresholds;
-   - Bless, Halfling Luck and roll mode;
-   - no weapon-only parts;
-   - a mixed plan's budget.
-4. Storage: old saves (no `kind`, no new fields), spell attacks, an unknown
-   spell rejected.
-5. UI test: add a cantrip, pick Eldritch Blast, set Charisma and Agonising
-   Blast, run. Check the request, the card text, the meter and removal.
-6. API contract: the Warlock fixture posts to the real API and gives the
-   pinned seeded total, close to the analytic expectation.
-7. Report shows spell cards. Gates are green, and a real Chrome run against
-   the live backend.
+1. The catalog is pinned in the new shape, with the same bg3.wiki numbers.
+2. Growth is generic: a hand-made definition growing dice and attack rolls
+   together resolves correctly.
+3. `compileSpellAttack` compiles a hand-made spell attack that isn't in the
+   catalog (dice, type, rolls, Agonising Blast on and off).
+4. No rule in `src/` checks a spell's id.
+5. **No behavior change:** a dump of 864 compiled cases (2 bases × 6
+   cantrips × 6 levels × Agonising on and off × 3 Charisma scores × Spell
+   Sniper and Bless on and off) is identical before and after. The Warlock
+   fixture is unchanged, so its backend total stays 118,723.
+6. All gates are green.
 
-## Acceptance evidence (2026-11-09)
+## Acceptance evidence (2026-11-11)
 
-1. `spells.test.ts`: the catalog is pinned to bg3.wiki values, the tiers at
-   levels 1, 4, 5, 9, 10 and 12, and dice versus beams.
-2. `model.test.ts`:
-   - `addSpell` and `setSpell`;
-   - `turnResources` with a spell;
-   - 9 cases of room for an attack or a spell (Extra Attack, Action Surge,
-     off hand);
-   - `fillTurn` around spells.
-
-   `validate.test.ts`: the "needs 3 actions" message, and a spells-only turn.
-3. `compile.test.ts`:
-   - the Warlock fixture equals the compiled request;
-   - the to-hit parts;
-   - no weapon parts, even with every weapon feat and style on;
-   - the modifier from the chosen ability (0, positive, negative);
-   - dice and beams by level;
-   - Agonising Blast: Eldritch Blast only, positive Charisma only, even when
-     casting with another ability;
-   - crit thresholds: 20, 19, Spell Sniper 19, 18 → 17, and a weapon
-     ignores Spell Sniper;
-   - Bless, Halfling Luck and roll mode;
-   - costs in units (1 and 2), budget 4;
-   - spells never carry Sneak Attack and are skipped for it;
-   - summaries and labels.
-4. `storage.test.ts`:
-   - every preset round-trips;
-   - pre-spell saves (no `kind`, no new fields) read back equal;
-   - 5 rejection cases.
-5. `BuildSimulator.test.tsx`, 4 tests:
-   - the Warlock example's card, meter, hint and Agonising Blast toggle, and
-     the request equals the fixture;
-   - adding a cantrip to the Rogue with Action Surge, then removing it;
-   - the Extra Attack hint;
-   - switching to Shocking Grasp and Wisdom, and the request sent.
-
-   `renderReport.test.ts`: the spell caster's facts and card.
-6. API contract (`test_frontend_contract.py`):
-   - the Warlock fixture totals 118,723 (11.87 per turn), against an
-     analytic 11.95, within the ±0.15 margin;
-   - hit rate 59.5% against 60%;
-   - the breakdown is Eldritch Blast plus Agonising Blast.
-7. **Gates:**
-   - pytest: 379 tests, 100% coverage; ruff; mypy strict;
-   - vitest: 304/304 in 18 files; `tsc -b`; `vite build` (main bundle
-     212.4 kB, up from 206.0).
-8. **Real Chrome against the live backend:**
-   - the Warlock with the Rogue pinned: 11.87, −4.34 vs A, and the chart and
-     breakdown work;
-   - Fighter 5 with Action Surge, an Attack action and Eldritch Blast: the
-     meter reads "2/2 · 2 attacks per Attack action · 1 Extra Attack left";
-     Eldritch Blast crits on 19–20; the main-hand button stays available;
-     the cantrip hint shows.
-   - Wording fixed after review: "Your weapon attacks use…", and the
-     cantrip hint now names the Extra Attack left.
-
-## Open points (minor)
-
-- Items that add to spell attack rolls (e.g. "+1 spell attack") aren't in
-  the build model.
-- Produce Flame, Ray of Frost's Wet doubling, and Shocking Grasp's automatic
-  advantage aren't modeled; the card says so for the last two.
-- The main bundle grew 6.4 kB, from the catalog and the cantrip UI.
+1. `spells.test.ts`: the catalog's base rolls, damage types, delivery and
+   range; each entry's growth, Agonising Blast flag and `rollsName`; an
+   unknown id is rejected ("Unknown spell: …").
+2. `spells.test.ts`, "spell growth is generic": `grow` with dice, with
+   attack rolls, and with zero steps. A hand-made "Test Lance" (2d6 × 2,
+   growing both) resolves to 3d6 × 3 at level 5 and 4d6 × 4 at level 10.
+3. `compile.test.ts`: `compileSpellAttack` compiles the Test Lance (radiant,
+   2d6, 3 rolls) to the full expected step, including Agonising Blast; with
+   the flag off it adds none, and with one roll there's no `attack_count`.
+4. Outside tests, spell ids appear only in the `SpellId` type, the catalog,
+   `DEFAULT_SPELL` and the Warlock preset (grep).
+5. **No behavior change:**
+   - a temporary test dumped 864 cases (compiled request, card title, rolls
+     label and summary) before and after; the files are byte-identical
+     (`cmp`). The dump covers Agonising Blast (24 cases), 2 and 3 beams, 9
+     dice pools, and crit thresholds 18–20. The temporary test is deleted;
+   - the fixtures are unchanged, so the backend contract (Warlock 118,723)
+     holds; `test_frontend_contract.py` passes.
+6. **Gates:**
+   - vitest 308/308 in 18 files; `tsc -b`; `vite build` (main bundle 212.5
+     kB, was 212.4);
+   - pytest 379 passed, 100% branch coverage; ruff; mypy strict.
+   - No Chrome check: nothing visible changed, and the UI tests for cantrips
+     pass.
 
 ## Immediate next action
 
-S9b, leveled attack spells with a slot level (Guiding Bolt, Inflict Wounds,
-Chromatic Orb, Scorching Ray), when the product owner says go.
+S9b (leveled attack spells with slot growth), when the product owner says go.
+D16 is still open: a "Custom spell" option in the UI, and the S11 split.

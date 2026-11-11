@@ -13,7 +13,7 @@ import {
 } from '../compile';
 import type { Build, PlannedAttack, Scenario } from '../model';
 import { moveAttack, removeAttack, setRollMode, setSpell } from '../model';
-import { CANTRIPS, cantripById, type CantripId } from '../spells';
+import { SPELLS, spellById, type SpellId } from '../spells';
 import type { BuildIssue } from '../validate';
 import type { BuildUpdater } from './types';
 
@@ -34,9 +34,9 @@ export const DICE_MODIFIER_LABELS = {
     savage_attacker: 'Savage Attacker',
 } as const;
 
-const CANTRIP_OPTIONS = CANTRIPS.map((cantrip) => ({
-    value: cantrip.id,
-    label: `${cantrip.name} (${cantrip.damageType}, ${cantrip.range})`,
+const SPELL_OPTIONS = SPELLS.map((spell) => ({
+    value: spell.id,
+    label: `${spell.name} (${spell.damageType}, ${spell.range})`,
 }));
 
 type AttackCardProps = {
@@ -51,9 +51,9 @@ type AttackCardProps = {
 export function AttackCard({ build, scenario, attack, index, issues, update }: AttackCardProps) {
     const { attacks } = build.turn;
     const context = attackContext(build, attack);
-    const cantrip = attack.kind === 'spell' ? cantripById(attack.spellId) : null;
+    const spell = attack.kind === 'spell' ? spellById(attack.spellId) : null;
     const summary =
-        context || cantrip ? summarizeStep(compileAttack(build, scenario, attack, index)) : null;
+        context || spell ? summarizeStep(compileAttack(build, scenario, attack, index)) : null;
     const sneakAttackFirst = firstSneakAttackId(build, scenario) === attack.id;
     const sneakNote = context
         ? NO_SNEAK_ATTACK[sneakAttackStatus(build, scenario, attack, context.weapon)]
@@ -111,8 +111,8 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                     id={`spell-${attack.id}`}
                     label="Cantrip"
                     value={attack.spellId}
-                    options={CANTRIP_OPTIONS}
-                    onChange={(spellId) => update((b) => setSpell(b, attack.id, spellId as CantripId))}
+                    options={SPELL_OPTIONS}
+                    onChange={(spellId) => update((b) => setSpell(b, attack.id, spellId as SpellId))}
                 />
             ) : null}
             <SegmentedControl
@@ -135,9 +135,9 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                     </p>
                     <ul className="chips" aria-label="Also applies">
                         {rolls ? <li className="chip chip-gold">{rolls}</li> : null}
-                        {cantrip ? (
+                        {spell ? (
                             <li className="chip">
-                                {cantrip.delivery === 'melee' ? 'Melee' : 'Ranged'} spell attack
+                                {spell.delivery === 'melee' ? 'Melee' : 'Ranged'} spell attack
                             </li>
                         ) : null}
                         {summary.sneakAttack ? (
@@ -158,7 +158,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                 </>
             ) : null}
             {sneakNote ? <p className="hint">{sneakNote}</p> : null}
-            {cantrip?.note ? <p className="hint">{cantrip.note}</p> : null}
+            {spell?.note ? <p className="hint">{spell.note}</p> : null}
             {issues.map((issue) => (
                 <p className="issue" key={issue.message}>
                     {issue.message}

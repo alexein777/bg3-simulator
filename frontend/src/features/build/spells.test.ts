@@ -1,25 +1,54 @@
 import { describe, expect, test } from 'vitest';
 
-import { CANTRIPS, CANTRIP_IDS, cantripById, cantripRolls, cantripTier } from './spells';
+import {
+    SPELLS,
+    SPELL_IDS,
+    cantripTier,
+    grow,
+    spellAttackAt,
+    spellById,
+    type SpellDefinition,
+    type SpellId,
+} from './spells';
 
-describe('cantrip catalog', () => {
+describe('spell catalog', () => {
     test('pins the BG3 numbers (bg3.wiki, accessed 2026-11-09)', () => {
         expect(
-            CANTRIPS.map((c) => [c.name, `1${c.die}`, c.damageType, c.delivery, c.range, c.scaling]),
+            SPELLS.map((s) => [
+                s.name,
+                `${s.base.dice}${s.base.die}`,
+                s.base.attackRolls,
+                s.damageType,
+                s.delivery,
+                s.range,
+            ]),
         ).toEqual([
-            ['Fire Bolt', '1d10', 'fire', 'ranged', '18 m', 'dice'],
-            ['Ray of Frost', '1d8', 'cold', 'ranged', '18 m', 'dice'],
-            ['Bone Chill', '1d8', 'necrotic', 'ranged', '18 m', 'dice'],
-            ['Shocking Grasp', '1d8', 'lightning', 'melee', '1.5 m', 'dice'],
-            ['Thorn Whip', '1d6', 'piercing', 'melee', '9 m', 'dice'],
-            ['Eldritch Blast', '1d10', 'force', 'ranged', '18 m', 'beams'],
+            ['Fire Bolt', '1d10', 1, 'fire', 'ranged', '18 m'],
+            ['Ray of Frost', '1d8', 1, 'cold', 'ranged', '18 m'],
+            ['Bone Chill', '1d8', 1, 'necrotic', 'ranged', '18 m'],
+            ['Shocking Grasp', '1d8', 1, 'lightning', 'melee', '1.5 m'],
+            ['Thorn Whip', '1d6', 1, 'piercing', 'melee', '9 m'],
+            ['Eldritch Blast', '1d10', 1, 'force', 'ranged', '18 m'],
         ]);
-        expect(new Set(CANTRIP_IDS).size).toBe(CANTRIPS.length);
+        expect(new Set(SPELL_IDS).size).toBe(SPELLS.length);
     });
 
-    test('looks cantrips up by id, and rejects unknown ones', () => {
-        expect(cantripById('eldritch_blast').name).toBe('Eldritch Blast');
-        expect(() => cantripById('produce_flame')).toThrow('Unknown cantrip: produce_flame');
+    test('Eldritch Blast alone grows beams and takes Agonising Blast; the rest grow dice', () => {
+        expect(
+            SPELLS.map((s) => [s.id, s.perCantripTier, s.agonisingBlast, s.rollsName]),
+        ).toEqual([
+            ['fire_bolt', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['ray_of_frost', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['bone_chill', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['shocking_grasp', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['thorn_whip', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['eldritch_blast', { dice: 0, attackRolls: 1 }, true, 'beams'],
+        ]);
+    });
+
+    test('looks spells up by id, and rejects unknown ones', () => {
+        expect(spellById('eldritch_blast').name).toBe('Eldritch Blast');
+        expect(() => spellById('produce_flame')).toThrow('Unknown spell: produce_flame');
     });
 });
 
@@ -36,18 +65,47 @@ describe('cantrip scaling', () => {
     });
 
     test('most cantrips gain a die; Eldritch Blast gains a beam', () => {
-        const fireBolt = cantripById('fire_bolt');
-        const blast = cantripById('eldritch_blast');
+        const at = (id: string, level: number) => spellAttackAt(spellById(id), level);
 
-        expect([4, 5, 10].map((level) => cantripRolls(fireBolt, level))).toEqual([
-            { dice: '1d10', attackRolls: 1 },
-            { dice: '2d10', attackRolls: 1 },
-            { dice: '3d10', attackRolls: 1 },
+        expect([4, 5, 10].map((level) => at('fire_bolt', level))).toEqual([
+            { name: 'Fire Bolt', damageType: 'fire', agonisingBlast: false, dice: 1, die: 'd10', attackRolls: 1 },
+            { name: 'Fire Bolt', damageType: 'fire', agonisingBlast: false, dice: 2, die: 'd10', attackRolls: 1 },
+            { name: 'Fire Bolt', damageType: 'fire', agonisingBlast: false, dice: 3, die: 'd10', attackRolls: 1 },
         ]);
-        expect([4, 5, 10].map((level) => cantripRolls(blast, level))).toEqual([
-            { dice: '1d10', attackRolls: 1 },
-            { dice: '1d10', attackRolls: 2 },
-            { dice: '1d10', attackRolls: 3 },
+        expect([4, 5, 10].map((level) => at('eldritch_blast', level))).toEqual([
+            { name: 'Eldritch Blast', damageType: 'force', agonisingBlast: true, dice: 1, die: 'd10', attackRolls: 1 },
+            { name: 'Eldritch Blast', damageType: 'force', agonisingBlast: true, dice: 1, die: 'd10', attackRolls: 2 },
+            { name: 'Eldritch Blast', damageType: 'force', agonisingBlast: true, dice: 1, die: 'd10', attackRolls: 3 },
+        ]);
+    });
+});
+
+describe('spell growth is generic', () => {
+    // Not a BG3 spell: it grows dice and attack rolls together, which no
+    // cantrip does, to show the shape isn't limited to the catalog's cases.
+    const lance: SpellDefinition = {
+        id: 'test_lance' as SpellId,
+        name: 'Test Lance',
+        damageType: 'radiant',
+        base: { dice: 2, die: 'd6', attackRolls: 2 },
+        perCantripTier: { dice: 1, attackRolls: 1 },
+        agonisingBlast: false,
+        rollsName: 'lances',
+        delivery: 'ranged',
+        range: '9 m',
+    };
+
+    test('each step adds its dice and attack rolls, and the die stays', () => {
+        expect(grow(lance.base, lance.perCantripTier, 0)).toEqual(lance.base);
+        expect(grow(lance.base, { dice: 3, attackRolls: 0 }, 2)).toEqual({ dice: 8, die: 'd6', attackRolls: 2 });
+        expect(grow(lance.base, { dice: 0, attackRolls: 2 }, 2)).toEqual({ dice: 2, die: 'd6', attackRolls: 6 });
+    });
+
+    test('a definition resolves at each cantrip tier', () => {
+        expect([1, 5, 10].map((level) => spellAttackAt(lance, level))).toEqual([
+            { name: 'Test Lance', damageType: 'radiant', agonisingBlast: false, dice: 2, die: 'd6', attackRolls: 2 },
+            { name: 'Test Lance', damageType: 'radiant', agonisingBlast: false, dice: 3, die: 'd6', attackRolls: 3 },
+            { name: 'Test Lance', damageType: 'radiant', agonisingBlast: false, dice: 4, die: 'd6', attackRolls: 4 },
         ]);
     });
 });

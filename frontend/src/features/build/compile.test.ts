@@ -9,6 +9,7 @@ import {
     compileAttack,
     compileBuild,
     compileDefenses,
+    compileSpellAttack,
     describeDefenses,
     parseSeed,
     plannedAttackTitle,
@@ -39,7 +40,7 @@ import {
     type Scenario,
 } from './model';
 import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
-import type { CantripId } from './spells';
+import type { SpellAttack, SpellId } from './spells';
 import { weaponById } from './weapons';
 
 const ROGUE = THIEF_ROGUE.build;
@@ -436,7 +437,7 @@ describe('cantrips', () => {
     const WARLOCK = AGONISING_WARLOCK.build;
 
     /** A level 4 fighter (INT 16) whose turn is one cast of `spellId`. */
-    function caster(spellId: CantripId, changes: Parameters<typeof updateCharacter>[1] = {}): Build {
+    function caster(spellId: SpellId, changes: Parameters<typeof updateCharacter>[1] = {}): Build {
         const base = updateCharacter(updateAbilities(FIGHTER, { intelligence: 16 }), {
             spellcastingAbility: 'intelligence',
             ...changes,
@@ -515,7 +516,7 @@ describe('cantrips', () => {
     });
 
     test('Agonising Blast adds a positive Charisma modifier to Eldritch Blast only', () => {
-        const charisma = (score: number, spellId: CantripId = 'eldritch_blast') =>
+        const charisma = (score: number, spellId: SpellId = 'eldritch_blast') =>
             step(
                 caster(spellId, {
                     agonisingBlast: true,
@@ -594,6 +595,60 @@ describe('cantrips', () => {
 
         expect(step(reordered).attack.once_per_turn_damage).toEqual([]);
         expect(firstSneakAttackId(reordered, DEFAULT_SCENARIO)).toBe('attack-1');
+    });
+
+    test('any spell attack compiles from its numbers alone, with no catalog entry', () => {
+        // Not a BG3 spell: a radiant attack with three rolls of 2d6 each.
+        const lance: SpellAttack = {
+            name: 'Test Lance',
+            damageType: 'radiant',
+            dice: 2,
+            die: 'd6',
+            attackRolls: 3,
+            agonisingBlast: true,
+        };
+
+        const s = compileSpellAttack(WARLOCK, lance, 'advantage', 2);
+
+        expect(s).toEqual({
+            name: '3. Test Lance',
+            cost: { kind: 'action', amount: 1 },
+            attack: {
+                name: '3. Test Lance',
+                attack_bonus: {
+                    components: [
+                        { source: { kind: 'attribute', name: 'Charisma' }, flat: 4, pool_label: null },
+                        { source: { kind: 'proficiency', name: 'Proficiency' }, flat: 3, pool_label: null },
+                    ],
+                },
+                damage: {
+                    components: [
+                        {
+                            source: { kind: 'spell', name: 'Test Lance' },
+                            flat_bonus: 0,
+                            pool_label: '2d6',
+                            damage_type: 'radiant',
+                            dice_modifiers: [],
+                        },
+                        {
+                            source: { kind: 'class_feature', name: 'Agonising Blast' },
+                            flat_bonus: 4,
+                            pool_label: null,
+                            damage_type: 'radiant',
+                            dice_modifiers: [],
+                        },
+                    ],
+                },
+                spec: { mode: 'advantage', halfling_luck: false },
+                crit_min: 20,
+                once_per_turn_damage: [],
+            },
+            attack_count: 3,
+        });
+        // Agonising Blast follows the spell's flag, whatever the spell is called.
+        const unflagged = compileSpellAttack(WARLOCK, { ...lance, agonisingBlast: false }, 'normal', 0);
+        expect(damageNamed(unflagged, 'Agonising Blast')).toBeUndefined();
+        expect(compileSpellAttack(WARLOCK, { ...lance, attackRolls: 1 }, 'normal', 0).attack_count).toBeUndefined();
     });
 
     test('summaries, titles and labels read the spell back', () => {

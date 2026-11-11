@@ -1,8 +1,8 @@
 # Roadmap
 
-Last updated 2026-11-09: P1, P2, S7, U2, D12 (margin), E1 (report), R1
-(target resistances), S8 (several attack rolls) and S9a (cantrips) done, P3
-deferred. Read alongside
+Last updated 2026-11-11: P1, P2, S7, U2, D12 (margin), E1 (report), R1
+(target resistances), S8 (several attack rolls), S9a (cantrips) and S9g (a
+generic spell attack) done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -95,6 +95,13 @@ the product owner's approval.
     - An "Actions" meter.
     - The Agonising Warlock 5 example, with a shared fixture pinned by the
       API.
+22. **S9g a generic spell attack (2026-11-11, `master`).** Every spell is
+    data in one shape: base rolls, growth per cantrip tier, an Agonising Blast
+    flag. A cast resolves into a `SpellAttack` in plain numbers, and
+    `compileSpellAttack` compiles it with no rule keyed on a spell's id. Asked
+    for by the product owner ("build cantrips and spells on top of existing
+    logic as predefined presets"). No behavior change: 864 compiled cases are
+    byte-identical before and after.
 
 ## Uncommitted work (product owner's)
 
@@ -140,7 +147,10 @@ related attacks, not only attacks with weapons"). D15 is answered. One slice at
 a time, each tested thoroughly ("do not one-shot everything").
 
 1. **S9b: leveled attack spells with a slot level.** This is the rest of S9.
-   S9a (cantrips) is done; see the milestones. The original S9 plan:
+   S9a (cantrips) and S9g (the generic shape) are done; see the milestones.
+   With S9g, a leveled spell is a catalog entry plus slot growth (`base`
+   slot, and what each slot above it adds, in the same `{dice, attackRolls}`
+   shape), and a slot selector on the card. The original S9 plan:
    - The character gets a spellcasting ability (INT, WIS or CHA).
    - Spell attack = d20 + modifier + proficiency, plus Bless and advantage.
    - A data-driven spell catalog. Cantrips first: Fire Bolt, Ray of Frost,
@@ -163,7 +173,10 @@ a time, each tested thoroughly ("do not one-shot everything").
      Done in S9a.
 2. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
    1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex).
-3. **S11: saving-throw spells.**
+3. **S11: saving-throw spells.** Proposed (D16): first the engine mechanism
+   (S11a: DC, the target's save bonus, half or no damage on a success, no
+   crits), tested in Python without any spell; then save spells as catalog
+   entries (S11b).
    - Examples: Toll the Dead, Sacred Flame, Fireball.
    - The target gets saving-throw bonuses. Spell save DC = 8 + proficiency +
      modifier.
@@ -283,6 +296,13 @@ a time, each tested thoroughly ("do not one-shot everything").
   - the UI offers Resistant, Vulnerable and Immune. The product owner
     confirmed keeping Immune on 2026-11-09, after first asking for only the
     other two.
+- **D16 (open, asked 2026-11-09): the generic spell shape.** The product
+  owner approved S9g (doing the generic shape first) on 2026-11-11. Still open:
+  1. Should the UI get a "Custom spell" option, with fields for the dice,
+     damage type and attack rolls? Until then the shape stays internal, and
+     the catalog is the only way to pick a spell.
+  2. Should S11 be split, with saving throws built into the engine first
+     (S11a) and save spells after (S11b)?
 - **D15 (answered 2026-11-09): spells.** The
   answers:
   1. yes;

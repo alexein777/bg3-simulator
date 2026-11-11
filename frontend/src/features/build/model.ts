@@ -3,7 +3,7 @@
 // into an API request, and validate.ts reports what blocks a run.
 import type { DamageType, RollMode } from '../../api/types';
 import { TARGET_DAMAGE_TYPES, type Ability } from './rules';
-import { DEFAULT_CANTRIP, cantripById, type CantripId } from './spells';
+import { DEFAULT_SPELL, spellById, type SpellId } from './spells';
 import { weaponById } from './weapons';
 
 export const FIGHTING_STYLES = [
@@ -85,7 +85,7 @@ export type WeaponAttack = {
 export type SpellCast = {
     id: string;
     kind: 'spell';
-    spellId: CantripId;
+    spellId: SpellId;
     rollMode: RollMode;
 };
 
@@ -301,7 +301,7 @@ function lastRollMode(attacks: PlannedAttack[]): RollMode {
 export function addSpell(build: Build): Build {
     const { attacks } = build.turn;
     const spells = attacks.filter((a): a is SpellCast => a.kind === 'spell');
-    const spellId = spells.length > 0 ? spells[spells.length - 1].spellId : DEFAULT_CANTRIP;
+    const spellId = spells.length > 0 ? spells[spells.length - 1].spellId : DEFAULT_SPELL;
     return withAttacks(build, [
         ...attacks,
         { id: nextAttackId(attacks), kind: 'spell', spellId, rollMode: lastRollMode(attacks) },
@@ -309,8 +309,8 @@ export function addSpell(build: Build): Build {
 }
 
 /** Change which spell a planned cast is (no-op for weapon attacks). */
-export function setSpell(build: Build, id: string, spellId: CantripId): Build {
-    cantripById(spellId);
+export function setSpell(build: Build, id: string, spellId: SpellId): Build {
+    spellById(spellId);
     return withAttacks(
         build,
         build.turn.attacks.map((a) => (a.id === id && a.kind === 'spell' ? { ...a, spellId } : a)),

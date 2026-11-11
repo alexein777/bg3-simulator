@@ -289,7 +289,7 @@ describe('spells in the turn', () => {
         expect(setSpell(build, 'attack-2', 'thorn_whip').turn.attacks[1]).toMatchObject({
             spellId: 'thorn_whip',
         });
-        expect(() => setSpell(build, 'attack-2', 'wish' as never)).toThrow('Unknown cantrip');
+        expect(() => setSpell(build, 'attack-2', 'wish' as never)).toThrow('Unknown spell: wish');
     });
 
     test('a spell takes a whole action, counted as attacks-per-action weapon attacks', () => {

@@ -1,8 +1,11 @@
 // Spells a turn can cast, from bg3.wiki (accessed 2026-11-09; see
-// docs/mechanics.md, "Spells"). S9a: cantrips that make a spell attack roll.
+// docs/mechanics.md, "Spells"). Every catalog entry is data in one shape: what
+// a cast rolls at its base, and what each growth step adds. spellAttackAt turns
+// an entry into a SpellAttack, plain numbers that compile.ts compiles without
+// knowing which spell it is. S9a: cantrips that make a spell attack roll.
 import type { DamageType } from '../../api/types';
 
-export type CantripId =
+export type SpellId =
     | 'fire_bolt'
     | 'ray_of_frost'
     | 'bone_chill'
@@ -10,90 +13,104 @@ export type CantripId =
     | 'thorn_whip'
     | 'eldritch_blast';
 
-export type Cantrip = {
-    id: CantripId;
+export type Die = 'd4' | 'd6' | 'd8' | 'd10' | 'd12';
+
+/** What one cast rolls: `dice` of `die` damage on each of `attackRolls` attack rolls. */
+export type SpellRolls = {
+    dice: number;
+    die: Die;
+    attackRolls: number;
+};
+
+/** What one growth step adds: dice to each attack roll, attack rolls, or both. */
+export type SpellGrowth = {
+    dice: number;
+    attackRolls: number;
+};
+
+export type SpellDefinition = {
+    id: SpellId;
     name: string;
-    /** The damage die; each tier adds one (or one beam). */
-    die: 'd6' | 'd8' | 'd10';
     damageType: DamageType;
+    /** What a cast rolls at character level 1. */
+    base: SpellRolls;
+    /** Added at each cantrip tier past the first: character level 5, then 10. */
+    perCantripTier: SpellGrowth;
+    /** Whether Agonising Blast adds Charisma to each attack roll's damage. */
+    agonisingBlast: boolean;
+    /** What several attack rolls are called on the card, e.g. "beams". */
+    rollsName: string;
     /** Melee or ranged spell attack, for display. */
     delivery: 'melee' | 'ranged';
     range: string;
-    /** 'dice': more dice per tier. 'beams': more beams (attack rolls) per tier. */
-    scaling: 'dice' | 'beams';
     /** Something the card should point out, e.g. when advantage applies. */
     note?: string;
 };
 
-export const CANTRIPS: readonly Cantrip[] = [
-    {
-        id: 'fire_bolt',
-        name: 'Fire Bolt',
-        die: 'd10',
-        damageType: 'fire',
-        delivery: 'ranged',
-        range: '18 m',
-        scaling: 'dice',
-    },
-    {
-        id: 'ray_of_frost',
-        name: 'Ray of Frost',
-        die: 'd8',
-        damageType: 'cold',
-        delivery: 'ranged',
-        range: '18 m',
-        scaling: 'dice',
+/**
+ * One cast in plain numbers: everything compiling it needs. Nothing in it
+ * refers back to the catalog, so any spell attack can be written as one.
+ */
+export type SpellAttack = SpellRolls & {
+    name: string;
+    damageType: DamageType;
+    agonisingBlast: boolean;
+};
+
+const MORE_DICE: SpellGrowth = { dice: 1, attackRolls: 0 };
+
+/** A cantrip with one attack roll of one die, gaining a die per tier. */
+function cantrip(
+    id: SpellId,
+    name: string,
+    die: Die,
+    damageType: DamageType,
+    delivery: SpellDefinition['delivery'],
+    range: string,
+    changes: Partial<SpellDefinition> = {},
+): SpellDefinition {
+    return {
+        id,
+        name,
+        damageType,
+        base: { dice: 1, die, attackRolls: 1 },
+        perCantripTier: MORE_DICE,
+        agonisingBlast: false,
+        rollsName: 'attack rolls',
+        delivery,
+        range,
+        ...changes,
+    };
+}
+
+export const SPELLS: readonly SpellDefinition[] = [
+    cantrip('fire_bolt', 'Fire Bolt', 'd10', 'fire', 'ranged', '18 m'),
+    cantrip('ray_of_frost', 'Ray of Frost', 'd8', 'cold', 'ranged', '18 m', {
         note: 'Double damage against a Wet target is not modeled.',
-    },
-    {
-        id: 'bone_chill',
-        name: 'Bone Chill',
-        die: 'd8',
-        damageType: 'necrotic',
-        delivery: 'ranged',
-        range: '18 m',
-        scaling: 'dice',
-    },
-    {
-        id: 'shocking_grasp',
-        name: 'Shocking Grasp',
-        die: 'd8',
-        damageType: 'lightning',
-        delivery: 'melee',
-        range: '1.5 m',
-        scaling: 'dice',
+    }),
+    cantrip('bone_chill', 'Bone Chill', 'd8', 'necrotic', 'ranged', '18 m'),
+    cantrip('shocking_grasp', 'Shocking Grasp', 'd8', 'lightning', 'melee', '1.5 m', {
         note: 'Has advantage against a target in metal armour: set Advantage if yours wears it.',
-    },
-    {
-        id: 'thorn_whip',
-        name: 'Thorn Whip',
-        die: 'd6',
-        damageType: 'piercing',
-        delivery: 'melee',
-        range: '9 m',
-        scaling: 'dice',
-    },
-    {
-        id: 'eldritch_blast',
-        name: 'Eldritch Blast',
-        die: 'd10',
-        damageType: 'force',
-        delivery: 'ranged',
-        range: '18 m',
-        scaling: 'beams',
-    },
+    }),
+    cantrip('thorn_whip', 'Thorn Whip', 'd6', 'piercing', 'melee', '9 m'),
+    // A beam per tier instead of a die; each beam is its own attack roll.
+    cantrip('eldritch_blast', 'Eldritch Blast', 'd10', 'force', 'ranged', '18 m', {
+        perCantripTier: { dice: 0, attackRolls: 1 },
+        agonisingBlast: true,
+        rollsName: 'beams',
+    }),
 ];
 
-export const CANTRIP_IDS: readonly CantripId[] = CANTRIPS.map((cantrip) => cantrip.id);
+export const SPELL_IDS: readonly SpellId[] = SPELLS.map((spell) => spell.id);
 
-export const DEFAULT_CANTRIP: CantripId = 'fire_bolt';
+export const DEFAULT_SPELL: SpellId = 'fire_bolt';
 
-export function cantripById(id: string): Cantrip {
-    const cantrip = CANTRIPS.find((c) => c.id === id);
-    if (cantrip === undefined) {
-        throw new RangeError(`Unknown cantrip: ${id}`);
+export function spellById(id: string): SpellDefinition {
+    const spell = SPELLS.find((s) => s.id === id);
+    if (spell === undefined) {
+        throw new RangeError(`Unknown spell: ${id}`);
     }
-    return cantrip;
+    return spell;
 }
 
 /** BG3: cantrips gain a die (Eldritch Blast a beam) at character level 5 and 10. */
@@ -101,10 +118,21 @@ export function cantripTier(characterLevel: number): number {
     return 1 + (characterLevel >= 5 ? 1 : 0) + (characterLevel >= 10 ? 1 : 0);
 }
 
-/** What one cast rolls at a character level: the dice per attack roll, and how many attack rolls. */
-export function cantripRolls(cantrip: Cantrip, characterLevel: number): { dice: string; attackRolls: number } {
-    const tier = cantripTier(characterLevel);
-    return cantrip.scaling === 'beams'
-        ? { dice: `1${cantrip.die}`, attackRolls: tier }
-        : { dice: `${tier}${cantrip.die}`, attackRolls: 1 };
+/** `rolls` after `steps` growth steps. */
+export function grow(rolls: SpellRolls, growth: SpellGrowth, steps: number): SpellRolls {
+    return {
+        dice: rolls.dice + growth.dice * steps,
+        die: rolls.die,
+        attackRolls: rolls.attackRolls + growth.attackRolls * steps,
+    };
+}
+
+/** What one cast of `spell` rolls at a character level, in plain numbers. */
+export function spellAttackAt(spell: SpellDefinition, characterLevel: number): SpellAttack {
+    return {
+        name: spell.name,
+        damageType: spell.damageType,
+        agonisingBlast: spell.agonisingBlast,
+        ...grow(spell.base, spell.perCantripTier, cantripTier(characterLevel) - 1),
+    };
 }

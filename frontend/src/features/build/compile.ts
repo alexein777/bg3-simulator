@@ -5,6 +5,7 @@ import type {
     AttackBonusComponentRequest,
     DamageComponentRequest,
     DamageDiceModifier,
+    RollMode,
     SourceRefRequest,
     TargetDefensesRequest,
     TurnBudgetSpecRequest,
@@ -32,7 +33,7 @@ import {
     formatModifier,
     proficiencyBonus,
 } from './rules';
-import { cantripById, cantripRolls } from './spells';
+import { spellAttackAt, spellById, type SpellAttack } from './spells';
 import { isRanged, weaponById, type Weapon } from './weapons';
 
 export type AttackAbility = 'strength' | 'dexterity';
@@ -167,20 +168,20 @@ export function weaponLabel(weapon: Weapon, slot: WeaponSlot): string {
 /** A planned attack's card title: "Main hand: Dagger +1", "Off hand", or "Eldritch Blast". */
 export function plannedAttackTitle(build: Build, attack: PlannedAttack): string {
     if (attack.kind === 'spell') {
-        return cantripById(attack.spellId).name;
+        return spellById(attack.spellId).name;
     }
     const hand = attack.hand === 'main' ? 'Main hand' : 'Off hand';
     const context = attackContext(build, attack);
     return context ? `${hand}: ${weaponLabel(context.weapon, context.slot)}` : hand;
 }
 
-/** "2 beams" for Eldritch Blast, "3 attack rolls" otherwise; null for a single roll. */
+/** "2 beams" for Eldritch Blast (its `rollsName`), "3 attack rolls" otherwise; null for a single roll. */
 export function attackRollsLabel(attack: PlannedAttack, attackRolls: number): string | null {
     if (attackRolls <= 1) {
         return null;
     }
-    const beams = attack.kind === 'spell' && cantripById(attack.spellId).scaling === 'beams';
-    return `${attackRolls} ${beams ? 'beams' : 'attack rolls'}, each rolls to hit`;
+    const rollsName = attack.kind === 'spell' ? spellById(attack.spellId).rollsName : 'attack rolls';
+    return `${attackRolls} ${rollsName}, each rolls to hit`;
 }
 
 /** One planned attack or spell as an engine turn step. */
@@ -206,16 +207,26 @@ export function spellCritThreshold(character: Character): number {
     return character.critThreshold - (character.feats.spellSniper ? 1 : 0);
 }
 
+/** A planned cast: its catalog entry, in plain numbers at the character's level. */
+function compileSpell(build: Build, cast: SpellCast, index: number): TurnStepRequest {
+    const spell = spellAttackAt(spellById(cast.spellId), build.character.level);
+    return compileSpellAttack(build, spell, cast.rollMode, index);
+}
+
 /**
- * A cantrip cast: it takes a whole action, i.e. attacks-per-action of the
+ * Any spell attack, from its numbers alone: no rule here depends on which
+ * spell it is. A cast takes a whole action, i.e. attacks-per-action of the
  * compiled budget's attack-sized actions (exact, see turnResources). Weapon
  * features (Sneak Attack, fighting styles, GWM, Savage Attacker, enchantment)
  * don't apply to spells.
  */
-function compileSpell(build: Build, cast: SpellCast, index: number): TurnStepRequest {
+export function compileSpellAttack(
+    build: Build,
+    spell: SpellAttack,
+    rollMode: RollMode,
+    index: number,
+): TurnStepRequest {
     const { character } = build;
-    const cantrip = cantripById(cast.spellId);
-    const { dice, attackRolls } = cantripRolls(cantrip, character.level);
     const { modifier } = spellAttack(character);
 
     const attackBonus: AttackBonusComponentRequest[] = [];
@@ -233,25 +244,25 @@ function compileSpell(build: Build, cast: SpellCast, index: number): TurnStepReq
 
     const damage: DamageComponentRequest[] = [
         {
-            source: { kind: 'spell', name: cantrip.name },
+            source: { kind: 'spell', name: spell.name },
             flat_bonus: 0,
-            pool_label: dice,
-            damage_type: cantrip.damageType,
+            pool_label: `${spell.dice}${spell.die}`,
+            damage_type: spell.damageType,
             dice_modifiers: [],
         },
     ];
     const charisma = abilityModifier(character.abilities.charisma);
-    if (cantrip.id === 'eldritch_blast' && character.agonisingBlast && charisma > 0) {
+    if (spell.agonisingBlast && character.agonisingBlast && charisma > 0) {
         damage.push({
             source: AGONISING_BLAST,
             flat_bonus: charisma,
             pool_label: null,
-            damage_type: cantrip.damageType,
+            damage_type: spell.damageType,
             dice_modifiers: [],
         });
     }
 
-    const name = `${index + 1}. ${cantrip.name}`;
+    const name = `${index + 1}. ${spell.name}`;
     return {
         name,
         cost: { kind: 'action', amount: character.attacksPerAction },
@@ -259,11 +270,11 @@ function compileSpell(build: Build, cast: SpellCast, index: number): TurnStepReq
             name,
             attack_bonus: { components: attackBonus },
             damage: { components: damage },
-            spec: { mode: cast.rollMode, halfling_luck: character.halflingLuck },
+            spec: { mode: rollMode, halfling_luck: character.halflingLuck },
             crit_min: spellCritThreshold(character),
             once_per_turn_damage: [],
         },
-        ...(attackRolls > 1 ? { attack_count: attackRolls } : {}),
+        ...(spell.attackRolls > 1 ? { attack_count: spell.attackRolls } : {}),
     };
 }
 
