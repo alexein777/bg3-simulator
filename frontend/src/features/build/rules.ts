@@ -52,6 +52,10 @@ export const TARGET_DAMAGE_TYPES: readonly DamageType[] = [
     'radiant',
     'psychic',
 ];
+// A target's whole bonus to one saving throw: the API's bounds, generous for
+// BG3 creatures.
+export const MIN_SAVE_BONUS = -10;
+export const MAX_SAVE_BONUS = 30;
 // Project rule (product owner, 2026-11-08): targets go up to AC 36.
 export const MIN_TARGET_AC = 1;
 export const MAX_TARGET_AC = 36;

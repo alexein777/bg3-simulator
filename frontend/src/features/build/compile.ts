@@ -4,10 +4,13 @@
 import type {
     AttackBonusComponentRequest,
     DamageComponentRequest,
+    AttackStepRequest,
     DamageDiceModifier,
     RollMode,
+    SaveStepRequest,
     SourceRefRequest,
     TargetDefensesRequest,
+    TargetSavesRequest,
     TurnBudgetSpecRequest,
     TurnPlanRequest,
     TurnSimulationRequest,
@@ -18,22 +21,42 @@ import type {
     Character,
     Defense,
     PlannedAttack,
+    AttackRollItem,
     RunSettings,
+    SaveBonuses,
     Scenario,
+    SpellAttackCast,
     SpellCast,
     TargetDefense,
     WeaponAttack,
     WeaponSlot,
 } from './model';
-import { CUSTOM_SPELL, offHandWeapon, turnResources, weaponSlotFor } from './model';
 import {
+    CUSTOM_SAVE,
+    CUSTOM_SPELL,
+    isSaveCast,
+    isWeaponAttack,
+    offHandWeapon,
+    turnResources,
+    weaponSlotFor,
+} from './model';
+import {
+    ABILITIES,
     ABILITY_NAMES,
     TARGET_DAMAGE_TYPES,
     abilityModifier,
     formatModifier,
     proficiencyBonus,
 } from './rules';
-import { customSpellAttack, spellAttackAt, spellById, type SpellAttack } from './spells';
+import {
+    customSpellAttack,
+    customSpellSave,
+    spellAttackAt,
+    spellById,
+    type SaveOutcome,
+    type SpellAttack,
+    type SpellSave,
+} from './spells';
 import { isRanged, weaponById, type Weapon } from './weapons';
 
 export type AttackAbility = 'strength' | 'dexterity';
@@ -126,7 +149,7 @@ export type SneakAttackStatus =
 export function sneakAttackStatus(
     build: Build,
     scenario: Scenario,
-    attack: PlannedAttack,
+    attack: WeaponAttack,
     weapon: Weapon,
 ): SneakAttackStatus {
     if (build.character.sneakAttackDice === 0) {
@@ -150,7 +173,7 @@ export function sneakAttackStatus(
  * attack gets it on any hit; later eligible attacks only if it's still unused.
  */
 export function firstSneakAttackId(build: Build, scenario: Scenario): string | null {
-    const first = build.turn.attacks.find((attack) => {
+    const first = build.turn.attacks.filter(isWeaponAttack).find((attack) => {
         const context = attackContext(build, attack);
         return (
             context !== null &&
@@ -165,8 +188,11 @@ export function weaponLabel(weapon: Weapon, slot: WeaponSlot): string {
     return slot.enchantment > 0 ? `${weapon.name} +${slot.enchantment}` : weapon.name;
 }
 
-/** A planned attack's card title: "Main hand: Dagger +1", "Off hand", or "Eldritch Blast". */
+/** A planned attack's card title: "Main hand: Dagger +1", "Off hand", "Eldritch Blast" or a save's name. */
 export function plannedAttackTitle(build: Build, attack: PlannedAttack): string {
+    if (isSaveCast(attack)) {
+        return customSpellSave(attack.save).name;
+    }
     if (attack.kind === 'spell') {
         return castSpellAttack(build, attack).name;
     }
@@ -176,7 +202,7 @@ export function plannedAttackTitle(build: Build, attack: PlannedAttack): string 
 }
 
 /** "2 beams" for Eldritch Blast (its `rollsName`), "3 attack rolls" otherwise; null for a single roll. */
-export function attackRollsLabel(attack: PlannedAttack, attackRolls: number): string | null {
+export function attackRollsLabel(attack: AttackRollItem, attackRolls: number): string | null {
     if (attackRolls <= 1) {
         return null;
     }
@@ -199,6 +225,11 @@ export function compileAttack(
         : compileSpell(build, attack, index);
 }
 
+/** BG3 (bg3.wiki, Saving throw): spell save DC = 8 + proficiency + spellcasting modifier. */
+export function spellSaveDc(character: Character): number {
+    return 8 + proficiencyBonus(character.level) + spellAttack(character).modifier;
+}
+
 /** The spell attack roll's parts: d20 + spellcasting modifier + proficiency. */
 export function spellAttack(character: Character): { modifier: number; bonus: number } {
     const modifier = abilityModifier(character.abilities[character.spellcastingAbility]);
@@ -214,14 +245,51 @@ export function spellCritThreshold(character: Character): number {
  * What a planned cast rolls, in plain numbers: a catalog spell at the
  * character's level, or a custom spell attack as typed.
  */
-export function castSpellAttack(build: Build, cast: SpellCast): SpellAttack {
+export function castSpellAttack(build: Build, cast: SpellAttackCast): SpellAttack {
     return cast.spellId === CUSTOM_SPELL
         ? customSpellAttack(cast.custom)
         : spellAttackAt(spellById(cast.spellId), build.character.level);
 }
 
 function compileSpell(build: Build, cast: SpellCast, index: number): TurnStepRequest {
-    return compileSpellAttack(build, castSpellAttack(build, cast), cast.rollMode, index);
+    return cast.spellId === CUSTOM_SAVE
+        ? compileSpellSave(build, customSpellSave(cast.save), index)
+        : compileSpellAttack(build, castSpellAttack(build, cast), cast.rollMode, index);
+}
+
+/**
+ * Any saving-throw spell, from its numbers alone: the target saves against your
+ * spell save DC, taking the damage on a failure and half or none on a success.
+ * It takes a whole action, like a spell attack. The target rolls normally:
+ * where its advantage comes from (e.g. Magic Resistance) is the target's, and
+ * isn't modeled yet. Saves never crit, and nothing of yours adds to the
+ * damage (S11a).
+ */
+export function compileSpellSave(build: Build, save: SpellSave, index: number): SaveStepRequest {
+    const { character } = build;
+    const name = `${index + 1}. ${save.name}`;
+    return {
+        name,
+        cost: { kind: 'action', amount: character.attacksPerAction },
+        save: {
+            name,
+            dc: spellSaveDc(character),
+            ability: save.ability,
+            damage: {
+                components: [
+                    {
+                        source: { kind: 'spell', name: save.name },
+                        flat_bonus: 0,
+                        pool_label: `${save.dice}${save.die}`,
+                        damage_type: save.damageType,
+                        dice_modifiers: [],
+                    },
+                ],
+            },
+            on_success: save.onSuccess,
+            spec: { mode: 'normal', halfling_luck: false },
+        },
+    };
 }
 
 /**
@@ -236,7 +304,7 @@ export function compileSpellAttack(
     spell: SpellAttack,
     rollMode: RollMode,
     index: number,
-): TurnStepRequest {
+): AttackStepRequest {
     const { character } = build;
     const { modifier } = spellAttack(character);
 
@@ -294,7 +362,7 @@ function compileWeaponAttack(
     scenario: Scenario,
     attack: WeaponAttack,
     index: number,
-): TurnStepRequest {
+): AttackStepRequest {
     const context = attackContext(build, attack);
     if (context === null) {
         throw new Error(`Attack ${attack.id} has no weapon in its hand`);
@@ -480,6 +548,18 @@ export function compileDefenses(defenses: readonly TargetDefense[]): TargetDefen
     return request;
 }
 
+/** The target's save bonuses as the API takes them, in ability order. */
+export function compileSaves(saves: SaveBonuses): TargetSavesRequest {
+    return {
+        strength: saves.strength,
+        dexterity: saves.dexterity,
+        constitution: saves.constitution,
+        intelligence: saves.intelligence,
+        wisdom: saves.wisdom,
+        charisma: saves.charisma,
+    };
+}
+
 export function buildRequest(
     build: Build,
     scenario: Scenario,
@@ -491,6 +571,7 @@ export function buildRequest(
         target_ac: scenario.targetAc,
         ...compileBuild(build, scenario),
         target_defenses: compileDefenses(scenario.defenses),
+        target_saves: compileSaves(scenario.saves),
     };
 }
 
@@ -514,6 +595,24 @@ export function describeDefenses(defenses: TargetDefensesRequest): string | null
     return parts.length > 0 ? parts.join('; ') : null;
 }
 
+/** "STR", "DEX" and so on. */
+export const ABILITY_SHORT_NAMES = {
+    strength: 'STR',
+    dexterity: 'DEX',
+    constitution: 'CON',
+    intelligence: 'INT',
+    wisdom: 'WIS',
+    charisma: 'CHA',
+} as const;
+
+/** The target's non-zero save bonuses in words, e.g. "saves DEX +3, WIS −1", or null. */
+export function describeSaves(saves: TargetSavesRequest): string | null {
+    const parts = ABILITIES.filter((ability) => saves[ability] !== 0).map(
+        (ability) => `${ABILITY_SHORT_NAMES[ability]} ${formatModifier(saves[ability])}`,
+    );
+    return parts.length > 0 ? `saves ${parts.join(', ')}` : null;
+}
+
 // --- Plain-language summary of a compiled attack ---------------------------------
 
 export type AttackSummary = {
@@ -531,7 +630,7 @@ export type AttackSummary = {
 };
 
 /** Describe what the engine will roll, read back from the compiled step. */
-export function summarizeStep(step: TurnStepRequest): AttackSummary {
+export function summarizeStep(step: AttackStepRequest): AttackSummary {
     const { attack } = step;
     const bonusFlat = attack.attack_bonus.components.reduce((sum, c) => sum + c.flat, 0);
     const bonusDice = attack.attack_bonus.components.flatMap((c) =>
@@ -558,4 +657,31 @@ export function summarizeStep(step: TurnStepRequest): AttackSummary {
         diceModifiers: weaponDamage.dice_modifiers,
         attackRolls: step.attack_count ?? 1,
     };
+}
+
+export type SaveSummary = {
+    dc: number;
+    /** e.g. "Dexterity". */
+    ability: string;
+    /** e.g. "8d6 fire". */
+    damage: string;
+    onSuccess: SaveOutcome;
+};
+
+/** Describe a save step, read back from the compiled step. */
+export function summarizeSaveStep(step: SaveStepRequest): SaveSummary {
+    const { save } = step;
+    return {
+        dc: save.dc,
+        ability: ABILITY_NAMES[save.ability],
+        damage: save.damage.components
+            .map((c) => `${c.pool_label} ${c.damage_type}`)
+            .join(' + '),
+        onSuccess: save.on_success,
+    };
+}
+
+/** Whether a compiled step makes attack rolls (rather than forcing a save). */
+export function isAttackStep(step: TurnStepRequest): step is AttackStepRequest {
+    return 'attack' in step;
 }

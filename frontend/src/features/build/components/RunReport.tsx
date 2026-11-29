@@ -1,7 +1,7 @@
 // The downloadable report of a run (E1): a static HTML document, rendered once
 // by renderReport.tsx. It has no JavaScript. The chart tabs switch with CSS
 // alone (report.css), so the file works offline in any browser and prints.
-import type { TurnStepRequest } from '../../../api/types';
+import type { AttackStepRequest, SaveStepRequest, TurnStepRequest } from '../../../api/types';
 import { Panel } from '../../../components/ui/Panel';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import {
@@ -19,12 +19,23 @@ import {
     attackAbilityNote,
     attackRollsLabel,
     describeDefenses,
+    describeSaves,
+    isAttackStep,
     plannedAttackTitle,
     spellAttack,
+    spellSaveDc,
+    summarizeSaveStep,
     summarizeStep,
     weaponLabel,
 } from '../compile';
-import { CUSTOM_SPELL, offHandWeapon, type Build, type WeaponSlot } from '../model';
+import {
+    CUSTOM_SPELL,
+    makesAttackRolls,
+    offHandWeapon,
+    type Build,
+    type PlannedAttack,
+    type WeaponSlot,
+} from '../model';
 import {
     REPORT_DATA_ID,
     formatGeneratedAt,
@@ -43,7 +54,7 @@ import {
 import type { RunRecord } from '../runs';
 import { weaponById, weaponProperties } from '../weapons';
 import { STAT_TABS } from './AcChart';
-import { DICE_MODIFIER_LABELS, ROLL_MODE_OPTIONS } from './AttackCard';
+import { DICE_MODIFIER_LABELS, ROLL_MODE_OPTIONS, SAVE_OUTCOME_LABELS } from './AttackCard';
 import {
     ATTACKS_PER_ACTION_LABELS,
     CRIT_LABELS,
@@ -60,13 +71,18 @@ const NARROW: ChartSize = { width: 340, height: 210 };
 const turns = (count: number) => count.toLocaleString('en-US');
 
 function conditions(run: RunRecord): string {
+    const saves = run.request.plan.steps.some((step) => !isAttackStep(step));
     return [
         `vs AC ${run.targetAc}`,
         describeDefenses(run.request.target_defenses) ?? 'no resistances',
+        // Save bonuses matter only to a turn with saves; non-zero ones are always named.
+        describeSaves(run.request.target_saves) ?? (saves ? 'save bonuses +0' : null),
         run.allyNextToTarget ? 'an ally next to the target' : 'no ally next to the target',
         `${turns(run.response.sample_size)} turns`,
         run.seed === null ? 'random seed' : `seed ${run.seed}`,
-    ].join(' · ');
+    ]
+        .filter((part): part is string => part !== null)
+        .join(' · ');
 }
 
 export type RunReportProps = {
@@ -429,7 +445,7 @@ function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
                         <dt>Spellcasting ability</dt>
                         <dd>
                             {`${ABILITY_NAMES[character.spellcastingAbility]}: spell attacks ` +
-                                `${formatModifier(spell.bonus)} to hit`}
+                                `${formatModifier(spell.bonus)} to hit, spell save DC ${spellSaveDc(character)}`}
                         </dd>
                     </>
                 ) : null}
@@ -473,7 +489,9 @@ function TurnAttacks({ record }: { record: RunRecord }) {
     if (steps.length !== build.turn.attacks.length) {
         throw new Error("The run's build and request list different attacks");
     }
-    const firstSneakAttack = steps.findIndex((step) => step.attack.once_per_turn_damage.length > 0);
+    const firstSneakAttack = steps.findIndex(
+        (step) => isAttackStep(step) && step.attack.once_per_turn_damage.length > 0,
+    );
     if (steps.length === 0) {
         return <p className="empty-state">No attacks.</p>;
     }
@@ -485,47 +503,84 @@ function TurnAttacks({ record }: { record: RunRecord }) {
             <ol className="attack-list">
                 {steps.map((step, index) => {
                     const attack = build.turn.attacks[index];
-                    const summary = summarizeStep(step);
-                    const isMain = step.cost.kind === 'action';
-                    const mode = step.attack.spec.mode;
-                    const rolls = attackRollsLabel(attack, summary.attackRolls);
                     return (
                         <li className="attack-card" key={attack.id}>
                             <div className="attack-card-header">
                                 <span className="attack-index">{index + 1}</span>
                                 <div className="attack-title">
                                     <strong>{plannedAttackTitle(build, attack)}</strong>
-                                    <span className={isMain ? 'cost cost-action' : 'cost cost-bonus'}>
-                                        {isMain ? 'Action' : 'Bonus action'}
+                                    <span className={step.cost.kind === 'action' ? 'cost cost-action' : 'cost cost-bonus'}>
+                                        {step.cost.kind === 'action' ? 'Action' : 'Bonus action'}
                                     </span>
                                 </div>
                             </div>
-                            <p className="attack-summary">
-                                <strong>{summary.toHit}</strong> to hit · {summary.damage}
-                            </p>
-                            <ul className="chips">
-                                {rolls ? <li className="chip chip-gold">{rolls}</li> : null}
-                                {attack.kind === 'spell' && attack.spellId === CUSTOM_SPELL ? (
-                                    <li className="chip">Custom spell attack</li>
-                                ) : null}
-                                {mode !== 'normal' ? <li className="chip">{ROLL_MODE_LABELS[mode]}</li> : null}
-                                {summary.sneakAttack ? (
-                                    <li className="chip chip-gold">
-                                        Sneak Attack {summary.sneakAttack}{' '}
-                                        {index === firstSneakAttack ? 'on a hit' : 'if not used yet'}
-                                    </li>
-                                ) : null}
-                                {summary.critRange ? <li className="chip">Crits on {summary.critRange}</li> : null}
-                                {summary.diceModifiers.map((modifier) => (
-                                    <li className="chip" key={modifier}>
-                                        {DICE_MODIFIER_LABELS[modifier]}
-                                    </li>
-                                ))}
-                            </ul>
+                            {isAttackStep(step) ? (
+                                <AttackStepText
+                                    step={step}
+                                    attack={attack}
+                                    sneakAttackFirst={index === firstSneakAttack}
+                                />
+                            ) : (
+                                <SaveStepText step={step} />
+                            )}
                         </li>
                     );
                 })}
             </ol>
+        </>
+    );
+}
+
+function AttackStepText({
+    step,
+    attack,
+    sneakAttackFirst,
+}: {
+    step: AttackStepRequest;
+    attack: PlannedAttack;
+    sneakAttackFirst: boolean;
+}) {
+    const summary = summarizeStep(step);
+    const mode = step.attack.spec.mode;
+    const rolls = makesAttackRolls(attack) ? attackRollsLabel(attack, summary.attackRolls) : null;
+    return (
+        <>
+            <p className="attack-summary">
+                <strong>{summary.toHit}</strong> to hit · {summary.damage}
+            </p>
+            <ul className="chips">
+                {rolls ? <li className="chip chip-gold">{rolls}</li> : null}
+                {attack.kind === 'spell' && attack.spellId === CUSTOM_SPELL ? (
+                    <li className="chip">Custom spell attack</li>
+                ) : null}
+                {mode !== 'normal' ? <li className="chip">{ROLL_MODE_LABELS[mode]}</li> : null}
+                {summary.sneakAttack ? (
+                    <li className="chip chip-gold">
+                        Sneak Attack {summary.sneakAttack} {sneakAttackFirst ? 'on a hit' : 'if not used yet'}
+                    </li>
+                ) : null}
+                {summary.critRange ? <li className="chip">Crits on {summary.critRange}</li> : null}
+                {summary.diceModifiers.map((modifier) => (
+                    <li className="chip" key={modifier}>
+                        {DICE_MODIFIER_LABELS[modifier]}
+                    </li>
+                ))}
+            </ul>
+        </>
+    );
+}
+
+function SaveStepText({ step }: { step: SaveStepRequest }) {
+    const summary = summarizeSaveStep(step);
+    return (
+        <>
+            <p className="attack-summary">
+                <strong>DC {summary.dc}</strong> {summary.ability} save · {summary.damage}
+            </p>
+            <ul className="chips">
+                <li className="chip">Custom saving throw spell</li>
+                <li className="chip">{SAVE_OUTCOME_LABELS[summary.onSuccess]} on a success</li>
+            </ul>
         </>
     );
 }

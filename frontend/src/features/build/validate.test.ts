@@ -6,6 +6,8 @@ import {
     addAttack,
     addSpell,
     setOffHand,
+    setSpell,
+    updateTargetSave,
     updateTurn,
     updateAbilities,
     updateCharacter,
@@ -127,6 +129,33 @@ describe('spells in the turn', () => {
         const warlock = PRESETS.find((preset) => preset.id === 'agonising-warlock-5');
 
         expect(warlock && issues(warlock.build)).toEqual([]);
+    });
+});
+
+describe('saving-throw spells in the turn', () => {
+    const WARLOCK = PRESETS.find((preset) => preset.id === 'agonising-warlock-5')!.build;
+
+    test('a turn of only saves is blocked for now; a save next to an attack runs', () => {
+        const saveOnly = setSpell(WARLOCK, 'attack-1', 'custom_save');
+        const mixed = setSpell(addSpell(updateTurn(WARLOCK, { actionSurge: true })), 'attack-2', 'custom_save');
+
+        expect(messages(issues(saveOnly))).toEqual([
+            'Add a weapon attack or a spell attack too: results for turns of only saving throws ' +
+                'are coming in the next update.',
+        ]);
+        expect(issues(mixed)).toEqual([]);
+    });
+
+    test("the target's save bonuses must be from -10 to +30", () => {
+        const scenario = updateTargetSave(updateTargetSave(DEFAULT_SCENARIO, 'dexterity', 31), 'charisma', -11);
+
+        expect(messages(issues(ROGUE, scenario))).toEqual([
+            "The target's Dexterity save bonus must be from -10 to +30.",
+            "The target's Charisma save bonus must be from -10 to +30.",
+        ]);
+        const limits = updateTargetSave(updateTargetSave(DEFAULT_SCENARIO, 'strength', 30), 'wisdom', -10);
+        expect(issues(ROGUE, limits)).toEqual([]);
+        expect(messages(issues(ROGUE, updateTargetSave(DEFAULT_SCENARIO, 'wisdom', 1.5)))).toHaveLength(1);
     });
 });
 

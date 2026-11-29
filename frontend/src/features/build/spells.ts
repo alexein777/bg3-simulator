@@ -4,6 +4,7 @@
 // an entry into a SpellAttack, plain numbers that compile.ts compiles without
 // knowing which spell it is. S9a: cantrips that make a spell attack roll.
 import type { DamageType } from '../../api/types';
+import type { Ability } from './rules';
 
 export type SpellId =
     | 'fire_bolt'
@@ -74,6 +75,34 @@ export function customSpellAttack(custom: CustomSpell): SpellAttack {
         name: custom.name.trim() || CUSTOM_SPELL_NAME,
         agonisingBlast: false,
     };
+}
+
+/** What a successful save does to the damage: halves it, or negates it. */
+export const SAVE_OUTCOMES = ['half', 'none'] as const;
+export type SaveOutcome = (typeof SAVE_OUTCOMES)[number];
+
+/**
+ * One cast that the target saves against, in plain numbers (S11c): `dice` of
+ * `die` damage, taken in full on a failed `ability` save, and halved or
+ * negated on a success. The DC comes from the caster (spellSaveDc).
+ */
+export type SpellSave = {
+    name: string;
+    dice: number;
+    die: Die;
+    damageType: DamageType;
+    ability: Ability;
+    onSuccess: SaveOutcome;
+};
+
+/** A saving-throw spell typed in by hand: what it rolls, as is. */
+export type CustomSave = SpellSave;
+
+/** The name a custom save spell compiles under when its name is left blank. */
+export const CUSTOM_SAVE_NAME = 'Custom save spell';
+
+export function customSpellSave(custom: CustomSave): SpellSave {
+    return { ...custom, name: custom.name.trim() || CUSTOM_SAVE_NAME };
 }
 
 const MORE_DICE: SpellGrowth = { dice: 1, attackRolls: 0 };

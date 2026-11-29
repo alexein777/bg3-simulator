@@ -1,16 +1,18 @@
 // Everything that blocks a run, in plain language. An issue with an attackId
 // is shown on that attack's card as well as in the run panel.
 import type { Build, RunSettings, Scenario } from './model';
-import { offHandWeapon, turnResources } from './model';
+import { makesAttackRolls, offHandWeapon, turnResources } from './model';
 import { parseSeed } from './compile';
 import {
     ABILITIES,
     ABILITY_NAMES,
     MAX_ABILITY_SCORE,
     MAX_LEVEL,
+    MAX_SAVE_BONUS,
     MAX_TARGET_AC,
     MIN_ABILITY_SCORE,
     MIN_LEVEL,
+    MIN_SAVE_BONUS,
     MIN_TARGET_AC,
 } from './rules';
 import { weaponById } from './weapons';
@@ -74,6 +76,15 @@ function turnIssues(build: Build): BuildIssue[] {
     }
 
     const issues: BuildIssue[] = [];
+    // Temporary (S11c): a turn of only saves has no attack rolls, so its hit
+    // and crit rates are empty, which the results can't show until S11d.
+    if (!attacks.some(makesAttackRolls)) {
+        issues.push({
+            message:
+                'Add a weapon attack or a spell attack too: results for turns of only ' +
+                'saving throws are coming in the next update.',
+        });
+    }
     if (offHandWeapon(build) === null) {
         for (const attack of attacks.filter((a) => a.kind === 'weapon' && a.hand === 'off')) {
             issues.push({
@@ -106,6 +117,13 @@ function runIssues(scenario: Scenario, settings: RunSettings): BuildIssue[] {
     const issues: BuildIssue[] = [];
     if (!inRange(scenario.targetAc, MIN_TARGET_AC, MAX_TARGET_AC)) {
         issues.push({ message: `Target AC must be from ${MIN_TARGET_AC} to ${MAX_TARGET_AC}.` });
+    }
+    for (const ability of ABILITIES) {
+        if (!inRange(scenario.saves[ability], MIN_SAVE_BONUS, MAX_SAVE_BONUS)) {
+            issues.push({
+                message: `The target's ${ABILITY_NAMES[ability]} save bonus must be from ${MIN_SAVE_BONUS} to +${MAX_SAVE_BONUS}.`,
+            });
+        }
     }
     try {
         parseSeed(settings.seed);

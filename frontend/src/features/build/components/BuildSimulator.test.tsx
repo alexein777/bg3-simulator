@@ -4,11 +4,14 @@ import { describe, expect, test, vi } from 'vitest';
 
 import type {
     AcSweepRequest,
+    AttackStepRequest,
     TurnSimulationRequest,
     TurnSimulationResponse,
+    TurnStepRequest,
 } from '../../../api/types';
 import { blobText } from '../../../test/blobText';
 import warlockFixture from '../fixtures/agonising-warlock-5.request.json';
+import fireballFixture from '../fixtures/warlock-fireball.request.json';
 import fixture from '../fixtures/thief-rogue-4.request.json';
 import { BuildSimulator } from './BuildSimulator';
 
@@ -91,6 +94,13 @@ function sentBodies<T>(fetchMock: ReturnType<typeof stubApi>, path: string): T[]
 
 const sentRequests = (fetchMock: ReturnType<typeof stubApi>) =>
     sentBodies<TurnSimulationRequest>(fetchMock, '/simulations/turns');
+/** A sent step that must make attack rolls. */
+function attackStep(step: TurnStepRequest): AttackStepRequest {
+    if (!('attack' in step)) {
+        throw new Error(`${step.name} forces a save`);
+    }
+    return step;
+}
 const sentSweeps = (fetchMock: ReturnType<typeof stubApi>) =>
     sentBodies<AcSweepRequest>(fetchMock, '/sweep/ac');
 
@@ -165,7 +175,7 @@ describe('BuildSimulator', () => {
             screen.getByText('−7.14 vs previous run (Thief Rogue 4: 16.21 at AC 16)'),
         ).toBeInTheDocument();
         const second = sentRequests(fetchMock)[1];
-        expect(second.plan.steps.every((s) => s.attack.once_per_turn_damage.length === 0)).toBe(true);
+        expect(second.plan.steps.every((s) => attackStep(s).attack.once_per_turn_damage.length === 0)).toBe(true);
         delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     });
 
@@ -188,6 +198,7 @@ describe('BuildSimulator', () => {
                 plan: fixture.plan,
                 budget_spec: fixture.budget_spec,
                 target_defenses: fixture.target_defenses,
+                target_saves: fixture.target_saves,
             },
         ]);
         expect(chart).toHaveAttribute('aria-valuetext', 'AC 16: 16.21 damage per turn');
@@ -325,7 +336,7 @@ describe('BuildSimulator', () => {
             expect(within(card).getByLabelText('Spell')).toHaveValue('eldritch_blast');
             expect(screen.getByLabelText('Actions: 1 of 1 used')).toBeInTheDocument();
             expect(
-                screen.getByText('Spell attacks: +7 to hit (Charisma +4, proficiency +3).'),
+                screen.getByText('Spell attacks: +7 to hit (Charisma +4, proficiency +3). Spell save DC 15.'),
             ).toBeInTheDocument();
             expect(screen.getByLabelText(/Agonising Blast/)).toBeChecked();
 
@@ -407,7 +418,7 @@ describe('BuildSimulator', () => {
                 '3. Off hand: Dagger +1',
                 '4. Shocking Grasp',
             ]);
-            expect(sent.plan.steps[3].attack.damage.components[0]).toMatchObject({
+            expect(attackStep(sent.plan.steps[3]).attack.damage.components[0]).toMatchObject({
                 pool_label: '1d8',
                 damage_type: 'lightning',
             });
@@ -450,7 +461,7 @@ describe('BuildSimulator', () => {
             await runAndSettle(user);
 
             const [sent] = sentRequests(fetchMock);
-            const step = sent.plan.steps[3];
+            const step = attackStep(sent.plan.steps[3]);
             expect(step.name).toBe('4. Witch Bolt');
             expect(step.cost).toEqual({ kind: 'action', amount: 1 });
             expect(step.attack_count).toBe(3);
@@ -482,6 +493,96 @@ describe('BuildSimulator', () => {
             expect(within(cast).getByText('1d10 force')).toBeInTheDocument();
             expect(within(cast).getByText('2 attack rolls, each rolls to hit')).toBeInTheDocument();
             expect(screen.getByLabelText(/Agonising Blast/)).toBeChecked();
+        });
+    });
+
+    describe('saving-throw spells', () => {
+        test('a custom save spell and the target save bonus reach the request', async () => {
+            const fetchMock = stubApi({ ok: true, body: response(34.33) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+            await user.click(screen.getByLabelText(/Action Surge/));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
+            const cast = attackCard(2);
+
+            await user.selectOptions(within(cast).getByLabelText('Spell'), 'custom_save');
+
+            // It starts from the Eldritch Blast it copied: one roll of 1d10 force.
+            expect(within(cast).getByLabelText('Spell name')).toHaveValue('Custom save spell');
+            expect(within(cast).getByLabelText('Damage dice')).toHaveValue(1);
+            expect(within(cast).getByLabelText('Saving throw')).toHaveValue('dexterity');
+            expect(within(cast).getByLabelText('On a successful save')).toHaveValue('half');
+            // The target rolls a save, so the card has no roll mode of yours.
+            expect(within(cast).queryByRole('group', { name: 'Roll for attack 2' })).toBeNull();
+            expect(within(attackCard(1)).getByRole('group', { name: 'Roll for attack 1' })).toBeInTheDocument();
+
+            const name = within(cast).getByLabelText('Spell name');
+            await user.clear(name);
+            await user.type(name, 'Fireball');
+            const dice = within(cast).getByLabelText('Damage dice');
+            await user.clear(dice);
+            await user.type(dice, '8');
+            await user.selectOptions(within(cast).getByLabelText('Die'), 'd6');
+            await user.selectOptions(within(cast).getByLabelText('Damage type'), 'fire');
+            await user.click(screen.getByRole('button', { name: 'Increase DEX save' }));
+            await user.click(screen.getByRole('button', { name: 'Increase DEX save' }));
+
+            expect(within(cast).getByText('Fireball')).toBeInTheDocument();
+            expect(cast.querySelector('.attack-summary')).toHaveTextContent('DC 15 Dexterity save · 8d6 fire');
+            expect(within(cast).getByText('Saving throw', { selector: '.chip' })).toBeInTheDocument();
+            expect(within(cast).getByText('Half damage on a success')).toBeInTheDocument();
+            expect(screen.getByLabelText('DEX save')).toHaveValue(2);
+            expect(screen.getByLabelText('Actions: 2 of 2 used')).toBeInTheDocument();
+            await runAndSettle(user);
+
+            expect(sentRequests(fetchMock)).toEqual([fireballFixture]);
+            expect(screen.getByText(/· saves DEX \+2 ·/)).toBeInTheDocument();
+        });
+
+        test('what a success does and which save it is change the request', async () => {
+            const fetchMock = stubApi({ ok: true, body: response(20) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+            await user.click(screen.getByLabelText(/Action Surge/));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
+            const cast = attackCard(2);
+            await user.selectOptions(within(cast).getByLabelText('Spell'), 'custom_save');
+
+            await user.selectOptions(within(cast).getByLabelText('Saving throw'), 'wisdom');
+            await user.selectOptions(within(cast).getByLabelText('On a successful save'), 'none');
+            await user.click(screen.getByRole('button', { name: 'Decrease WIS save' }));
+
+            expect(cast.querySelector('.attack-summary')).toHaveTextContent('DC 15 Wisdom save · 1d10 force');
+            expect(within(cast).getByText('No damage on a success')).toBeInTheDocument();
+            await runAndSettle(user);
+            const [sent] = sentRequests(fetchMock);
+            const step = sent.plan.steps[1];
+            expect('save' in step && step.save).toMatchObject({ ability: 'wisdom', on_success: 'none', dc: 15 });
+            expect(sent.target_saves).toMatchObject({ wisdom: -1, dexterity: 0 });
+
+            await user.selectOptions(within(cast).getByLabelText('Spell'), 'fire_bolt');
+            expect(within(cast).queryByLabelText('Saving throw')).toBeNull();
+            expect(within(cast).getByText('2d10 fire')).toBeInTheDocument();
+            expect(within(cast).getByRole('group', { name: 'Roll for attack 2' })).toBeInTheDocument();
+        });
+
+        test('a turn of only saves waits for the next update, and says so', async () => {
+            stubApi();
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+
+            await user.selectOptions(within(attackCard(1)).getByLabelText('Spell'), 'custom_save');
+
+            expect(runButton()).toBeDisabled();
+            expect(
+                screen.getByText(
+                    'Add a weapon attack or a spell attack too: results for turns of only saving ' +
+                        'throws are coming in the next update.',
+                ),
+            ).toBeInTheDocument();
         });
     });
 

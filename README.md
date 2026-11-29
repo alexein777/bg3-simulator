@@ -93,10 +93,16 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
    - Or it picks **Custom spell attack**: type its name, damage dice, damage
      type and number of attack rolls, and the run rolls exactly that. It
      starts as a copy of the spell the card had.
-5. **Target:** set the AC (1–36, slider or stepper), and under
+   - Or **Custom saving throw spell**: its name, damage dice, damage type,
+     which save the target makes, and whether a success takes half or no
+     damage. The target saves against your spell save DC (8 + proficiency +
+     spellcasting modifier, shown under Spellcasting). For now a turn needs an
+     attack too.
+5. **Target:** set the AC (1–36, slider or stepper); under
    **Resistances** any damage types the target is resistant to (half,
-   rounded down), vulnerable to (double) or immune to. Then press **Run
-   simulation**. Results show:
+   rounded down), vulnerable to (double) or immune to; and under **Saving
+   throws** the target's bonus to each save (+0 by default). Then press
+   **Run simulation**. Results show:
    - the average damage per turn, and the change since the previous run. The
      ± after it is the 95% margin from dice luck: the true average is very
      likely within it. More turns shrink it; a fixed seed only makes it

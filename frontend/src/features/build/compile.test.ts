@@ -1,17 +1,23 @@
 import { describe, expect, test } from 'vitest';
 
-import type { DamageComponentRequest, TurnStepRequest } from '../../api/types';
+import type { AttackStepRequest, DamageComponentRequest } from '../../api/types';
 import {
     attackAbility,
     attackAbilityNote,
     attackRollsLabel,
     buildRequest,
     castSpellAttack,
+    compileSaves,
+    compileSpellSave,
+    describeSaves,
+    spellSaveDc,
+    summarizeSaveStep,
     compileAttack,
     compileBuild,
     compileDefenses,
     compileSpellAttack,
     describeDefenses,
+    isAttackStep,
     parseSeed,
     plannedAttackTitle,
     firstSneakAttackId,
@@ -20,6 +26,7 @@ import {
     summarizeStep,
 } from './compile';
 import warlockFixture from './fixtures/agonising-warlock-5.request.json';
+import fireballFixture from './fixtures/warlock-fireball.request.json';
 import fixture from './fixtures/thief-rogue-4.request.json';
 import {
     DEFAULT_RUN_SETTINGS,
@@ -32,18 +39,22 @@ import {
     setSpell,
     updateAbilities,
     updateCharacter,
+    updateCustomSave,
     updateCustomSpell,
     updateFeats,
+    updateTargetSave,
     updateMainHand,
     updateTurn,
+    makesAttackRolls,
     type Build,
     type Hand,
     type OffHand,
     type Scenario,
-    type SpellCast,
+    type SpellAttackCast,
+    type WeaponAttack,
 } from './model';
 import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
-import type { CustomSpell, SpellAttack, SpellId } from './spells';
+import type { CustomSave, CustomSpell, SpellAttack, SpellId } from './spells';
 import { weaponById } from './weapons';
 
 const ROGUE = THIEF_ROGUE.build;
@@ -78,15 +89,20 @@ function soldier(
     };
 }
 
-function step(build: Build, scenario: Scenario = DEFAULT_SCENARIO, index = 0): TurnStepRequest {
-    return compileAttack(build, scenario, build.turn.attacks[index], index);
+/** The compiled step of an attack (weapon or spell), which must make attack rolls. */
+function step(build: Build, scenario: Scenario = DEFAULT_SCENARIO, index = 0): AttackStepRequest {
+    const compiled = compileAttack(build, scenario, build.turn.attacks[index], index);
+    if (!isAttackStep(compiled)) {
+        throw new Error(`Step ${index} forces a save`);
+    }
+    return compiled;
 }
 
-function bonusTotal(s: TurnStepRequest): number {
+function bonusTotal(s: AttackStepRequest): number {
     return s.attack.attack_bonus.components.reduce((sum, c) => sum + c.flat, 0);
 }
 
-function damageNamed(s: TurnStepRequest, name: string): DamageComponentRequest | undefined {
+function damageNamed(s: AttackStepRequest, name: string): DamageComponentRequest | undefined {
     return s.attack.damage.components.find((c) => c.source.name === name);
 }
 
@@ -96,7 +112,7 @@ describe('the Thief Rogue example', () => {
     });
 
     test('summarizes like the old hand-built quickstart: +7 to hit, 1d4 + 5 and 1d4 + 1', () => {
-        const [main, off] = compileBuild(ROGUE, DEFAULT_SCENARIO).plan.steps.map(summarizeStep);
+        const [main, off] = compileBuild(ROGUE, DEFAULT_SCENARIO).plan.steps.filter(isAttackStep).map(summarizeStep);
         expect(main).toEqual({
             toHit: '+7',
             damage: '1d4 + 5 piercing',
@@ -325,7 +341,7 @@ describe('roll settings', () => {
 });
 
 describe('Sneak Attack', () => {
-    const attack = ROGUE.turn.attacks[0];
+    const attack = ROGUE.turn.attacks[0] as WeaponAttack;
     const dagger = weaponById('dagger');
 
     test('needs the feature, a finesse or ranged weapon, and no disadvantage', () => {
@@ -666,11 +682,14 @@ describe('cantrips', () => {
             diceModifiers: [],
             attackRolls: 2,
         });
+        if (!makesAttackRolls(cast)) {
+            throw new Error('The Warlock casts Eldritch Blast');
+        }
         expect(plannedAttackTitle(WARLOCK, cast)).toBe('Eldritch Blast');
         expect(attackRollsLabel(cast, 2)).toBe('2 beams, each rolls to hit');
         expect(attackRollsLabel(cast, 1)).toBeNull();
         expect(plannedAttackTitle(ROGUE, ROGUE.turn.attacks[1])).toBe('Off hand: Dagger +1');
-        expect(attackRollsLabel(ROGUE.turn.attacks[0], 3)).toBe('3 attack rolls, each rolls to hit');
+        expect(attackRollsLabel(ROGUE.turn.attacks[0] as WeaponAttack, 3)).toBe('3 attack rolls, each rolls to hit');
     });
 });
 
@@ -715,7 +734,7 @@ describe('custom spell attacks', () => {
         expect(step(custom(5, { name: '   ' })).name).toBe('1. Custom spell');
         expect(step(custom(5, { name: ' Lance ' })).attack.damage.components[0].source.name).toBe('Lance');
         const blank = custom(5, { name: '' });
-        expect(castSpellAttack(blank, blank.turn.attacks[0] as SpellCast)).toEqual({
+        expect(castSpellAttack(blank, blank.turn.attacks[0] as SpellAttackCast)).toEqual({
             name: 'Custom spell',
             dice: 2,
             die: 'd12',
@@ -727,11 +746,128 @@ describe('custom spell attacks', () => {
 
     test('titles and labels read the custom spell back', () => {
         const build = custom();
-        const cast = build.turn.attacks[0];
+        const cast = build.turn.attacks[0] as SpellAttackCast;
 
         expect(plannedAttackTitle(build, cast)).toBe('Witch Bolt');
         expect(attackRollsLabel(cast, 3)).toBe('3 attack rolls, each rolls to hit');
         expect(summarizeStep(step(build))).toMatchObject({ toHit: '+7', damage: '2d12 lightning', attackRolls: 3 });
+    });
+});
+
+describe('custom saving-throw spells', () => {
+    const WARLOCK = AGONISING_WARLOCK.build;
+    const FIREBALL: CustomSave = {
+        name: 'Fireball',
+        dice: 8,
+        die: 'd6',
+        damageType: 'fire',
+        ability: 'dexterity',
+        onSuccess: 'half',
+    };
+
+    /** The Warlock with Action Surge: Eldritch Blast, then `save`. */
+    function withSave(build: Build = WARLOCK, save: Partial<CustomSave> = {}): Build {
+        const cast = setSpell(addSpell(updateTurn(build, { actionSurge: true })), 'attack-2', 'custom_save');
+        return updateCustomSave(cast, 'attack-2', { ...FIREBALL, ...save });
+    }
+
+    function saveStep(build: Build) {
+        const compiled = compileAttack(build, DEFAULT_SCENARIO, build.turn.attacks[1], 1);
+        if (isAttackStep(compiled)) {
+            throw new Error('Expected a save step');
+        }
+        return compiled;
+    }
+
+    test('the spell save DC is 8 + proficiency + the spellcasting modifier', () => {
+        expect(spellSaveDc(WARLOCK.character)).toBe(8 + 3 + 4);
+        // The Champion: INT 8 at level 4.
+        expect(spellSaveDc(FIGHTER.character)).toBe(8 + 2 - 1);
+        const wise = updateCharacter(updateAbilities(FIGHTER, { wisdom: 8 }), {
+            spellcastingAbility: 'wisdom',
+            level: 9,
+        });
+        expect(spellSaveDc(wise.character)).toBe(8 + 4 - 1);
+    });
+
+    test('the Warlock and Fireball compile to the shared fixture the backend also tests', () => {
+        const scenario = updateTargetSave(DEFAULT_SCENARIO, 'dexterity', 2);
+
+        expect(buildRequest(withSave(), scenario, DEFAULT_RUN_SETTINGS)).toEqual(fireballFixture);
+    });
+
+    test('a save step is the DC, the ability, the damage and what a success does: nothing of yours adds to it', () => {
+        // Bless, Agonising Blast, Spell Sniper and a crit range are for attack rolls.
+        const busy = updateTurn(
+            updateCharacter(WARLOCK, {
+                critThreshold: 19,
+                feats: { ...WARLOCK.character.feats, spellSniper: true },
+            }),
+            { blessed: true },
+        );
+
+        expect(saveStep(withSave(busy, { onSuccess: 'none', ability: 'wisdom' }))).toEqual({
+            name: '2. Fireball',
+            cost: { kind: 'action', amount: 1 },
+            save: {
+                name: '2. Fireball',
+                dc: 15,
+                ability: 'wisdom',
+                damage: {
+                    components: [
+                        {
+                            source: { kind: 'spell', name: 'Fireball' },
+                            flat_bonus: 0,
+                            pool_label: '8d6',
+                            damage_type: 'fire',
+                            dice_modifiers: [],
+                        },
+                    ],
+                },
+                on_success: 'none',
+                spec: { mode: 'normal', halfling_luck: false },
+            },
+        });
+    });
+
+    test('a save takes a whole action in attack-sized units, and its blank name falls back', () => {
+        const fighter = updateCharacter(updateTurn(FIGHTER, { actionSurge: true }), { attacksPerAction: 2 });
+        const build = setSpell(addSpell(fighter), 'attack-2', 'custom_save');
+
+        expect(saveStep(build).cost).toEqual({ kind: 'action', amount: 2 });
+        expect(saveStep(withSave(WARLOCK, { name: ' ' })).name).toBe('2. Custom save spell');
+        expect(compileSpellSave(WARLOCK, { ...FIREBALL, name: 'Lance' }, 4).name).toBe('5. Lance');
+    });
+
+    test('summaries and titles read the save back', () => {
+        const build = withSave(WARLOCK, { name: 'Fireball', dice: 3, die: 'd8', damageType: 'cold' });
+
+        expect(summarizeSaveStep(saveStep(build))).toEqual({
+            dc: 15,
+            ability: 'Dexterity',
+            damage: '3d8 cold',
+            onSuccess: 'half',
+        });
+        expect(plannedAttackTitle(build, build.turn.attacks[1])).toBe('Fireball');
+        expect(plannedAttackTitle(withSave(WARLOCK, { name: '' }), withSave(WARLOCK, { name: '' }).turn.attacks[1])).toBe(
+            'Custom save spell',
+        );
+    });
+
+    test("the target's save bonuses go in every request, and are described when not +0", () => {
+        const scenario = updateTargetSave(updateTargetSave(DEFAULT_SCENARIO, 'wisdom', -1), 'dexterity', 3);
+
+        expect(buildRequest(ROGUE, scenario, DEFAULT_RUN_SETTINGS).target_saves).toEqual(compileSaves(scenario.saves));
+        expect(compileSaves(scenario.saves)).toEqual({
+            strength: 0,
+            dexterity: 3,
+            constitution: 0,
+            intelligence: 0,
+            wisdom: -1,
+            charisma: 0,
+        });
+        expect(describeSaves(compileSaves(scenario.saves))).toBe('saves DEX +3, WIS −1');
+        expect(describeSaves(compileSaves(DEFAULT_SCENARIO.saves))).toBeNull();
     });
 });
 

@@ -3,7 +3,8 @@
 Last updated 2026-11-11: P1, P2, S7, U2, D12 (margin), E1 (report), R1
 (target resistances), S8 (several attack rolls), S9a (cantrips), S9g (a
 generic spell attack), S9c (custom spell attacks), S11a (saving throws in
-the engine) and S11s (save statistics) done, P3 deferred. Read alongside
+the engine), S11s (save statistics) and S11c (custom save spells and target
+save bonuses in the UI) done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -118,7 +119,13 @@ the product owner's approval.
     `failed_save_rate` and `mean_damage_per_save` sit apart from the attack
     rates, which are now null when a run made no attack rolls. A plan of
     only saves runs, which lifts the S11a rule. API only; the UI shows them
-    with S11c.
+    with S11d.
+26. **S11c custom save spells and target save bonuses (2026-11-29,
+    `master`).** A spell card can be a custom saving-throw spell (dice,
+    type, save ability, half or none) against the spell save DC; the Target
+    panel sets six save bonuses. A shared fixture (Warlock + Fireball vs DEX
+    +2) is posted to the real API: 34.33 against an analytic 34.25. For now,
+    a turn of only saves is blocked until S11d.
 
 ## Uncommitted work (product owner's)
 
@@ -165,18 +172,13 @@ tested thoroughly ("do not one-shot everything"). Engine first, presets after
 (product owner, 2026-11-11, D16): generic mechanisms and the UI to use them
 directly come before catalog entries built on them.
 
-1. **S11c: saves in the UI.**
-   - A custom save spell on a spell card: dice, damage type, save ability,
-     half or none. The DC comes from the character (8 + proficiency +
-     spellcasting modifier).
-   - The target's save bonuses go in the Target panel.
-   - **Statistics:**
-     - `types.ts` gets `save`, `target_saves` and the two save statistics;
-       the attack rates become `number | null`;
-     - the tiles, the chart tabs and readout, and the report handle a null
-       rate (a turn of only saves);
-     - the save statistics show as their own group (S11s).
-   - It may need splitting: the save card first, then the statistics display.
+1. **S11d: save statistics in the results.**
+   - `TurnMetrics` gets `failed_save_rate` and `mean_damage_per_save`, and
+     the attack rates become `number | null`.
+   - The save statistics show as their own group: tiles, chart tabs and
+     readout, and the report.
+   - A null attack rate (a turn of only saves) shows as empty, not 0%.
+   - This lifts S11c's temporary block on turns of only saves.
 2. **S9b: leveled attack spells with a slot level (presets).**
    - Guiding Bolt, Inflict Wounds, Chromatic Orb and Scorching Ray, each a
      catalog entry with slot growth (the base slot, and what each slot above

@@ -10,6 +10,7 @@ import {
     equipMainHand,
     equipOffHand,
     fillTurn,
+    makesAttackRolls,
     moveAttack,
     nextUndefendedType,
     removeAttack,
@@ -21,11 +22,13 @@ import {
     turnResources,
     updateAbilities,
     updateCharacter,
+    updateCustomSave,
     updateCustomSpell,
     updateDefense,
     updateFeats,
     updateMainHand,
     updateOffHandWeapon,
+    updateTargetSave,
     updateTurn,
     type Build,
     type Scenario,
@@ -38,6 +41,11 @@ const FIGHTER = CHAMPION_FIGHTER.build;
 
 function withoutAttacks(build: Build): Build {
     return { ...build, turn: { ...build.turn, attacks: [] } };
+}
+
+/** Each item's roll mode; a save has none. */
+function rollModes(build: Build): (string | null)[] {
+    return build.turn.attacks.map((a) => (makesAttackRolls(a) ? a.rollMode : null));
 }
 
 function hands(build: Build): string[] {
@@ -124,13 +132,13 @@ describe('attack list transitions', () => {
 
     test('setRollMode changes one attack and setAllRollModes changes every attack', () => {
         const one = setRollMode(ROGUE, 'attack-2', 'disadvantage');
-        expect(one.turn.attacks.map((a) => a.rollMode)).toEqual([
+        expect(rollModes(one)).toEqual([
             'normal',
             'disadvantage',
             'normal',
         ]);
         const all = setAllRollModes(one, 'advantage');
-        expect(all.turn.attacks.map((a) => a.rollMode)).toEqual([
+        expect(rollModes(all)).toEqual([
             'advantage',
             'advantage',
             'advantage',
@@ -410,5 +418,127 @@ describe('custom spell attacks', () => {
         expect(turnResources(custom)).toEqual(turnResources(addSpell(caster())));
         expect(canAddSpell(custom)).toBe(true);
         expect(canAddSpell(addSpell(custom))).toBe(false);
+    });
+});
+
+describe('custom saving-throw spells', () => {
+    // Fighter 5 with Action Surge: two actions, two attacks per Attack action.
+    const caster = () =>
+        updateTurn(updateCharacter(withoutAttacks(FIGHTER), { level: 5, attacksPerAction: 2 }), {
+            actionSurge: true,
+        });
+    const FIREBALL = {
+        name: 'Fireball',
+        dice: 8,
+        die: 'd6',
+        damageType: 'fire',
+        ability: 'dexterity',
+        onSuccess: 'half',
+    } as const;
+
+    test('picking a save starts from the dice and type the cast rolled, with no roll mode', () => {
+        const fireBolt = setRollMode(addSpell(caster()), 'attack-1', 'advantage');
+        const blast = setSpell(fireBolt, 'attack-1', 'eldritch_blast');
+
+        expect(setSpell(fireBolt, 'attack-1', 'custom_save').turn.attacks[0]).toEqual({
+            id: 'attack-1',
+            kind: 'spell',
+            spellId: 'custom_save',
+            save: {
+                name: 'Custom save spell',
+                dice: 2,
+                die: 'd10',
+                damageType: 'fire',
+                ability: 'dexterity',
+                onSuccess: 'half',
+            },
+        });
+        // A save has no attack rolls: Eldritch Blast's two beams become one roll of damage.
+        expect(setSpell(blast, 'attack-1', 'custom_save').turn.attacks[0]).toMatchObject({
+            save: { dice: 1, die: 'd10', damageType: 'force' },
+        });
+    });
+
+    test('a save turned back into a spell attack takes the last attack roll mode', () => {
+        let build = setRollMode(addAttack(caster(), 'main'), 'attack-1', 'advantage');
+        build = updateCustomSave(setSpell(addSpell(build), 'attack-2', 'custom_save'), 'attack-2', FIREBALL);
+
+        expect(setSpell(build, 'attack-2', 'custom').turn.attacks[1]).toEqual({
+            id: 'attack-2',
+            kind: 'spell',
+            spellId: 'custom',
+            custom: { name: 'Custom spell', dice: 8, die: 'd6', damageType: 'fire', attackRolls: 1 },
+            rollMode: 'advantage',
+        });
+        expect(setSpell(build, 'attack-2', 'ray_of_frost').turn.attacks[1]).toEqual({
+            id: 'attack-2',
+            kind: 'spell',
+            spellId: 'ray_of_frost',
+            rollMode: 'advantage',
+        });
+        expect(setSpell(build, 'attack-2', 'custom_save')).toEqual(build);
+        // From a custom attack, the save copies its dice too.
+        const witchBolt = updateCustomSpell(setSpell(build, 'attack-2', 'custom'), 'attack-2', { dice: 3 });
+        expect(setSpell(witchBolt, 'attack-2', 'custom_save').turn.attacks[1]).toMatchObject({
+            save: { name: 'Custom save spell', dice: 3, die: 'd6', damageType: 'fire' },
+        });
+    });
+
+    test('editing changes only that save', () => {
+        let build = addSpell(addAttack(caster(), 'main'));
+        build = setSpell(build, 'attack-2', 'custom_save');
+
+        const edited = updateCustomSave(build, 'attack-2', { ability: 'wisdom', onSuccess: 'none' });
+
+        expect(edited.turn.attacks[1]).toMatchObject({ save: { ability: 'wisdom', onSuccess: 'none' } });
+        expect(edited.turn.attacks[0]).toBe(build.turn.attacks[0]);
+        expect(updateCustomSave(build, 'attack-1', { dice: 9 })).toEqual(build);
+        expect(updateCustomSave(setSpell(build, 'attack-2', 'custom'), 'attack-2', { dice: 9 })).toEqual(
+            setSpell(build, 'attack-2', 'custom'),
+        );
+    });
+
+    test('adding a spell after a save repeats it, as a separate copy', () => {
+        const save = updateCustomSave(setSpell(addSpell(caster()), 'attack-1', 'custom_save'), 'attack-1', FIREBALL);
+        const twice = addSpell(save);
+
+        expect(twice.turn.attacks[1]).toEqual({ ...twice.turn.attacks[0], id: 'attack-2' });
+        expect(updateCustomSave(twice, 'attack-2', { dice: 1 }).turn.attacks[0]).toEqual(save.turn.attacks[0]);
+    });
+
+    test('roll modes leave saves alone, and new attacks copy the last attack roll mode', () => {
+        let build = setRollMode(addAttack(caster(), 'main'), 'attack-1', 'disadvantage');
+        build = setSpell(addSpell(build), 'attack-2', 'custom_save');
+
+        expect(setRollMode(build, 'attack-2', 'advantage')).toEqual(build);
+        expect(rollModes(setAllRollModes(build, 'advantage'))).toEqual(['advantage', null]);
+        expect(addAttack(build, 'main').turn.attacks[2]).toMatchObject({ rollMode: 'disadvantage' });
+        const onlySave = setSpell(addSpell(caster()), 'attack-1', 'custom_save');
+        expect(addAttack(onlySave, 'main').turn.attacks[1]).toMatchObject({ rollMode: 'normal' });
+    });
+
+    test('a save takes a whole action like any spell', () => {
+        const save = setSpell(addSpell(caster()), 'attack-1', 'custom_save');
+
+        expect(turnResources(save)).toEqual(turnResources(addSpell(caster())));
+        expect(canAddSpell(addSpell(save))).toBe(false);
+    });
+});
+
+describe("the target's save bonuses", () => {
+    test('start at +0, and each changes on its own', () => {
+        const scenario = updateTargetSave(DEFAULT_SCENARIO, 'dexterity', 4);
+
+        expect(DEFAULT_SCENARIO.saves).toEqual({
+            strength: 0,
+            dexterity: 0,
+            constitution: 0,
+            intelligence: 0,
+            wisdom: 0,
+            charisma: 0,
+        });
+        expect(scenario.saves).toEqual({ ...DEFAULT_SCENARIO.saves, dexterity: 4 });
+        expect(updateTargetSave(scenario, 'wisdom', -2).saves).toMatchObject({ dexterity: 4, wisdom: -2 });
+        expect(DEFAULT_SCENARIO.saves.dexterity).toBe(0);
     });
 });

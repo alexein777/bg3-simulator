@@ -4,10 +4,12 @@
 import type { DamageType, RollMode } from '../../api/types';
 import { TARGET_DAMAGE_TYPES, type Ability } from './rules';
 import {
+    CUSTOM_SAVE_NAME,
     CUSTOM_SPELL_NAME,
     DEFAULT_SPELL,
     spellAttackAt,
     spellById,
+    type CustomSave,
     type CustomSpell,
     type SpellId,
 } from './spells';
@@ -88,16 +90,34 @@ export type WeaponAttack = {
     rollMode: RollMode;
 };
 
-/** What a spell card's select can pick: a catalog spell, or a custom spell attack. */
+/**
+ * What a spell card's select can pick: a catalog spell, a custom spell
+ * attack, or a custom saving-throw spell.
+ */
 export const CUSTOM_SPELL = 'custom';
-export type SpellChoice = SpellId | typeof CUSTOM_SPELL;
+export const CUSTOM_SAVE = 'custom_save';
+export type SpellChoice = SpellId | typeof CUSTOM_SPELL | typeof CUSTOM_SAVE;
 
-/** A spell cast: it takes a whole action. */
-export type SpellCast =
+/** A spell the target saves against. The target rolls, so it has no roll mode of yours. */
+export type SaveCast = {
+    id: string;
+    kind: 'spell';
+    spellId: typeof CUSTOM_SAVE;
+    save: CustomSave;
+};
+
+/** A spell that makes attack rolls, with the roll mode of your attack rolls. */
+export type SpellAttackCast =
     | { id: string; kind: 'spell'; spellId: SpellId; rollMode: RollMode }
     | { id: string; kind: 'spell'; spellId: typeof CUSTOM_SPELL; custom: CustomSpell; rollMode: RollMode };
 
+/** A spell cast: it takes a whole action. */
+export type SpellCast = SpellAttackCast | SaveCast;
+
 export type PlannedAttack = WeaponAttack | SpellCast;
+
+/** Everything in the turn that makes attack rolls: weapon attacks and spell attacks. */
+export type AttackRollItem = WeaponAttack | SpellAttackCast;
 
 export type Turn = {
     attacks: PlannedAttack[];
@@ -122,6 +142,21 @@ export type TargetDefense = {
     defense: Defense;
 };
 
+/**
+ * What the target adds to its d20 for each saving throw: its ability
+ * modifier, proficiency and anything else, as one number.
+ */
+export type SaveBonuses = Record<Ability, number>;
+
+export const NO_SAVE_BONUSES: SaveBonuses = {
+    strength: 0,
+    dexterity: 0,
+    constitution: 0,
+    intelligence: 0,
+    wisdom: 0,
+    charisma: 0,
+};
+
 /** The situation a build is tested in. */
 export type Scenario = {
     targetAc: number;
@@ -129,6 +164,8 @@ export type Scenario = {
     allyNextToTarget: boolean;
     /** At most one per damage type, in the order the user added them. */
     defenses: TargetDefense[];
+    /** +0 to each by default (decision D17). */
+    saves: SaveBonuses;
 };
 
 export type RunSettings = {
@@ -143,7 +180,12 @@ export const ITERATION_PRESETS = [
     { value: 100_000, label: 'Precise (100,000 turns)' },
 ] as const;
 
-export const DEFAULT_SCENARIO: Scenario = { targetAc: 16, allyNextToTarget: true, defenses: [] };
+export const DEFAULT_SCENARIO: Scenario = {
+    targetAc: 16,
+    allyNextToTarget: true,
+    defenses: [],
+    saves: NO_SAVE_BONUSES,
+};
 export const DEFAULT_RUN_SETTINGS: RunSettings = { iterations: 10_000, seed: '42' };
 
 // --- Derived values ----------------------------------------------------------
@@ -158,6 +200,15 @@ export function weaponSlotFor(build: Build, hand: Hand): WeaponSlot | null {
 
 export function isWeaponAttack(attack: PlannedAttack): attack is WeaponAttack {
     return attack.kind === 'weapon';
+}
+
+export function isSaveCast(attack: PlannedAttack): attack is SaveCast {
+    return attack.kind === 'spell' && attack.spellId === CUSTOM_SAVE;
+}
+
+/** Whether this item makes attack rolls (a weapon attack or a spell attack), not a save. */
+export function makesAttackRolls(attack: PlannedAttack): attack is AttackRollItem {
+    return !isSaveCast(attack);
 }
 
 /**
@@ -297,8 +348,10 @@ export function addAttack(build: Build, hand: Hand): Build {
     ]);
 }
 
+/** The roll mode of the last item that makes attack rolls (saves have none). */
 function lastRollMode(attacks: PlannedAttack[]): RollMode {
-    return attacks.length > 0 ? attacks[attacks.length - 1].rollMode : 'normal';
+    const rolling = attacks.filter(makesAttackRolls);
+    return rolling.length > 0 ? rolling[rolling.length - 1].rollMode : 'normal';
 }
 
 /**
@@ -312,35 +365,89 @@ export function addSpell(build: Build): Build {
     const last = spells.length > 0 ? spells[spells.length - 1] : null;
     const id = nextAttackId(attacks);
     const rollMode = lastRollMode(attacks);
-    const cast: SpellCast =
-        last?.spellId === CUSTOM_SPELL
-            ? { id, kind: 'spell', spellId: CUSTOM_SPELL, custom: { ...last.custom }, rollMode }
-            : { id, kind: 'spell', spellId: last?.spellId ?? DEFAULT_SPELL, rollMode };
+    let cast: SpellCast;
+    if (last?.spellId === CUSTOM_SAVE) {
+        cast = { id, kind: 'spell', spellId: CUSTOM_SAVE, save: { ...last.save } };
+    } else if (last?.spellId === CUSTOM_SPELL) {
+        cast = { id, kind: 'spell', spellId: CUSTOM_SPELL, custom: { ...last.custom }, rollMode };
+    } else {
+        cast = { id, kind: 'spell', spellId: last?.spellId ?? DEFAULT_SPELL, rollMode };
+    }
     return withAttacks(build, [...attacks, cast]);
 }
 
+/** What a cast rolls per hit or save, whichever kind it is, as a starting point for a custom one. */
+function castRolls(build: Build, cast: SpellCast): Omit<CustomSpell, 'name'> {
+    switch (cast.spellId) {
+        case CUSTOM_SAVE: {
+            const { dice, die, damageType } = cast.save;
+            return { dice, die, damageType, attackRolls: 1 };
+        }
+        case CUSTOM_SPELL: {
+            const { name: _, ...rolls } = cast.custom;
+            return rolls;
+        }
+        default: {
+            const { name: _, agonisingBlast: __, ...rolls } = spellAttackAt(
+                spellById(cast.spellId),
+                build.character.level,
+            );
+            return rolls;
+        }
+    }
+}
+
 /**
- * Change which spell a planned cast is (no-op for weapon attacks). Picking
- * custom starts from what the cast rolled before, at the character's level;
- * picking a catalog spell drops any custom numbers.
+ * Change which spell a planned cast is (no-op for weapon attacks). Picking a
+ * custom spell attack or save starts from what the cast rolled before, at the
+ * character's level (a save from its dice and damage type: a Dexterity save,
+ * halved on a success). Picking a catalog spell drops any custom numbers.
+ * A save has no roll mode, so a cast that stops being one takes the roll mode
+ * of the turn's last attack.
  */
 export function setSpell(build: Build, id: string, choice: SpellChoice): Build {
-    if (choice !== CUSTOM_SPELL) {
+    if (choice !== CUSTOM_SPELL && choice !== CUSTOM_SAVE) {
         spellById(choice);
     }
+    const { attacks } = build.turn;
     return withAttacks(
         build,
-        build.turn.attacks.map((a): PlannedAttack => {
+        attacks.map((a): PlannedAttack => {
             if (a.id !== id || a.kind !== 'spell' || a.spellId === choice) {
                 return a;
             }
-            const { rollMode } = a;
-            if (choice !== CUSTOM_SPELL) {
-                return { id, kind: 'spell', spellId: choice, rollMode };
+            const rolls = castRolls(build, a);
+            if (choice === CUSTOM_SAVE) {
+                const { dice, die, damageType } = rolls;
+                return {
+                    id,
+                    kind: 'spell',
+                    spellId: CUSTOM_SAVE,
+                    save: {
+                        name: CUSTOM_SAVE_NAME,
+                        dice,
+                        die,
+                        damageType,
+                        ability: 'dexterity',
+                        onSuccess: 'half',
+                    },
+                };
             }
-            const { agonisingBlast: _, ...rolls } = spellAttackAt(spellById(a.spellId), build.character.level);
-            return { id, kind: 'spell', spellId: CUSTOM_SPELL, custom: { ...rolls, name: CUSTOM_SPELL_NAME }, rollMode };
+            const rollMode = isSaveCast(a) ? lastRollMode(attacks) : a.rollMode;
+            return choice === CUSTOM_SPELL
+                ? { id, kind: 'spell', spellId: CUSTOM_SPELL, custom: { ...rolls, name: CUSTOM_SPELL_NAME }, rollMode }
+                : { id, kind: 'spell', spellId: choice, rollMode };
         }),
+    );
+}
+
+/** Edit a custom save spell's numbers (no-op for anything else). */
+export function updateCustomSave(build: Build, id: string, changes: Partial<CustomSave>): Build {
+    return withAttacks(
+        build,
+        build.turn.attacks.map((a) =>
+            a.id === id && isSaveCast(a) ? { ...a, save: { ...a.save, ...changes } } : a,
+        ),
     );
 }
 
@@ -375,17 +482,19 @@ export function moveAttack(build: Build, id: string, offset: -1 | 1): Build {
     return withAttacks(build, attacks);
 }
 
+/** Set one attack's roll mode (no-op for a save: the target rolls it). */
 export function setRollMode(build: Build, id: string, rollMode: RollMode): Build {
     return withAttacks(
         build,
-        build.turn.attacks.map((a) => (a.id === id ? { ...a, rollMode } : a)),
+        build.turn.attacks.map((a) => (a.id === id && makesAttackRolls(a) ? { ...a, rollMode } : a)),
     );
 }
 
+/** Set the roll mode of every attack roll in the turn; saves are left alone. */
 export function setAllRollModes(build: Build, rollMode: RollMode): Build {
     return withAttacks(
         build,
-        build.turn.attacks.map((a) => ({ ...a, rollMode })),
+        build.turn.attacks.map((a) => (makesAttackRolls(a) ? { ...a, rollMode } : a)),
     );
 }
 
@@ -398,6 +507,13 @@ export function fillTurn(build: Build): Build {
         }
     }
     return filled;
+}
+
+// --- The target (pure: each returns a new scenario) ----------------------------
+
+/** Set the target's bonus to one saving throw. */
+export function updateTargetSave(scenario: Scenario, ability: Ability, bonus: number): Scenario {
+    return { ...scenario, saves: { ...scenario.saves, [ability]: bonus } };
 }
 
 // --- Target defenses (pure: each returns a new scenario) ----------------------

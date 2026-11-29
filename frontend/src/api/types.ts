@@ -11,7 +11,19 @@ export type TurnSimulationRequest = {
     plan: TurnPlanRequest;
     budget_spec: TurnBudgetSpecRequest;
     target_defenses: TargetDefensesRequest;
+    target_saves: TargetSavesRequest;
 };
+
+export type Ability =
+    | 'strength'
+    | 'dexterity'
+    | 'constitution'
+    | 'intelligence'
+    | 'wisdom'
+    | 'charisma';
+
+/** The target's whole bonus to each saving throw (-10 to +30); 0 by default. */
+export type TargetSavesRequest = Record<Ability, number>;
 
 /**
  * Damage types the target resists, is vulnerable to, or is immune to. Never
@@ -105,16 +117,36 @@ export type ActionCostRequest = {
     amount: number;
 };
 
-export type TurnStepRequest = {
+/** An effect the target saves against: full damage on a failure, half or none on a success. */
+export type SaveProfileRequest = {
+    name: string;
+    /** 1-50. */
+    dc: number;
+    ability: Ability;
+    damage: DamageProfileRequest;
+    on_success: 'half' | 'none';
+    /** The target's roll. */
+    spec: D20TestSpecRequest;
+};
+
+/** A step that makes attack rolls. */
+export type AttackStepRequest = {
     name: string;
     cost: ActionCostRequest;
     attack: AttackProfileRequest;
-    /**
-     * Attack rolls made with `attack` for the one cost, 1-20 (default 1), e.g.
-     * Eldritch Blast's beams. The build compiler doesn't use it yet.
-     */
+    /** Attack rolls made with `attack` for the one cost, 1-20 (default 1), e.g. Eldritch Blast's beams. */
     attack_count?: number;
 };
+
+/** A step that makes the target roll a saving throw. */
+export type SaveStepRequest = {
+    name: string;
+    cost: ActionCostRequest;
+    save: SaveProfileRequest;
+};
+
+/** A turn step makes attack rolls or forces a save, never both. */
+export type TurnStepRequest = AttackStepRequest | SaveStepRequest;
 
 export type TurnPlanRequest = {
     steps: TurnStepRequest[];
@@ -165,6 +197,7 @@ export type AcSweepRequest = {
     plan: TurnPlanRequest;
     budget_spec: TurnBudgetSpecRequest;
     target_defenses: TargetDefensesRequest;
+    target_saves: TargetSavesRequest;
 };
 
 export type AcSweepRow = {

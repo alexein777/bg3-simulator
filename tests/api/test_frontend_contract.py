@@ -19,6 +19,7 @@ from bg3sim.api.app import create_app
 FIXTURES = Path(__file__).resolve().parents[2] / 'frontend/src/features/build/fixtures'
 FIXTURE = FIXTURES / 'thief-rogue-4.request.json'
 WARLOCK_FIXTURE = FIXTURES / 'agonising-warlock-5.request.json'
+FIREBALL_FIXTURE = FIXTURES / 'warlock-fireball.request.json'
 TURNS_URL = '/api/v1/simulations/turns'
 SWEEP_URL = '/api/v1/simulations/sweep/ac'
 
@@ -155,4 +156,36 @@ def test_warlock_example_casts_two_beams_with_agonising_blast() -> None:
     assert {row['name'] for row in body['damage_by_source']} == {
         'Eldritch Blast',
         'Agonising Blast',
+    }
+
+
+# Seed 42, 10,000 turns: the Warlock example with Action Surge, then a custom
+# saving-throw spell from the UI: 8d6 fire, a DEX save against DC 15 (8 +
+# proficiency 3 + Charisma 4), half on a success, against DEX +2. Analytic
+# check: Eldritch Blast 11.95 as above; the target fails on a natural 1-12
+# (60%), and 8d6 averages 28, halved (rounding down) to 13.75, so the save
+# deals 0.6 x 28 + 0.4 x 13.75 = 22.30. Together 34.25.
+EXPECTED_FIREBALL_TOTAL = 343_295
+
+
+def test_a_custom_save_spell_from_the_ui_runs_against_the_targets_save() -> None:
+    request: dict[str, Any] = json.loads(FIREBALL_FIXTURE.read_text())
+    assert request['plan']['steps'][1]['save']['dc'] == 15
+    assert request['target_saves']['dexterity'] == 2
+
+    body = _simulate(request)
+
+    metrics = body['metrics']
+    assert metrics['total_damage'] == EXPECTED_FIREBALL_TOTAL
+    # Within the 95% margin: 1.96 x 11.2 / sqrt(10,000) = 0.22.
+    assert abs(metrics['mean_damage'] - 34.25) < 0.22
+    assert abs(metrics['failed_save_rate'] - 0.60) < 0.015
+    assert abs(metrics['mean_damage_per_save'] - 22.30) < 0.2
+    # The hit rate stays about the beams' attack rolls.
+    assert abs(metrics['hit_rate'] - 0.60) < 0.01
+    assert {(row['kind'], row['name']) for row in body['damage_by_source']} == {
+        ('spell', 'Eldritch Blast'),
+        ('class_feature', 'Agonising Blast'),
+        ('spell', 'Fireball'),
+        ('condition', 'Successful save: fire'),
     }

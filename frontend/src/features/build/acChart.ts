@@ -40,6 +40,7 @@ export function sweepRequestFor(run: TurnSimulationRequest): AcSweepRequest {
         plan: run.plan,
         budget_spec: run.budget_spec,
         target_defenses: run.target_defenses,
+        target_saves: run.target_saves,
     };
 }
 

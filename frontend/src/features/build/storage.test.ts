@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { DEFAULT_RUN_SETTINGS, DEFAULT_SCENARIO, type Build } from './model';
+import { DEFAULT_RUN_SETTINGS, DEFAULT_SCENARIO, NO_SAVE_BONUSES, type Build } from './model';
 import { AGONISING_WARLOCK, CHAMPION_FIGHTER, PRESETS, THIEF_ROGUE } from './presets';
 import {
     STORAGE_KEY,
@@ -32,6 +32,7 @@ const STATE: StoredState = {
     scenario: {
         targetAc: 21,
         allyNextToTarget: false,
+        saves: { ...NO_SAVE_BONUSES, dexterity: 4, wisdom: -1 },
         defenses: [
             { damageType: 'fire', defense: 'immune' },
             { damageType: 'slashing', defense: 'resistant' },
@@ -63,6 +64,12 @@ test('nothing saved yet gives the defaults', () => {
 function withCustom(changes: Record<string, unknown>): unknown {
     const cast = { id: 'x', kind: 'spell', spellId: 'custom', custom: { name: 'Lance', dice: 2, die: 'd6', damageType: 'fire', attackRolls: 1 } };
     return { ...cast, custom: { ...cast.custom, ...changes } };
+}
+
+/** A custom save spell cast with `changes` to its numbers. */
+function withSave(changes: Record<string, unknown>): unknown {
+    const save = { name: 'Fireball', dice: 8, die: 'd6', damageType: 'fire', ability: 'dexterity', onSuccess: 'half' };
+    return { id: 'x', kind: 'spell', spellId: 'custom_save', save: { ...save, ...changes } };
 }
 
 describe('parseBuild', () => {
@@ -97,6 +104,21 @@ describe('parseBuild', () => {
         expect(parseBuild(structuredClone(build))).toEqual(build);
     });
 
+    test('keeps a custom saving-throw spell as typed, with no roll mode', () => {
+        const cast = {
+            id: 'attack-2',
+            kind: 'spell',
+            spellId: 'custom_save',
+            save: { name: '', dice: 20, die: 'd12', damageType: 'psychic', ability: 'charisma', onSuccess: 'none' },
+        } as const;
+        const warlock = AGONISING_WARLOCK.build;
+        const build = { ...warlock, turn: { ...warlock.turn, attacks: [...warlock.turn.attacks, cast] } };
+
+        expect(parseBuild(structuredClone(build))).toEqual(build);
+        // A stray roll mode on a save is dropped: the target rolls it.
+        expect(parseBuild(edited(build, (b) => (b.turn.attacks[1].rollMode = 'advantage')))).toEqual(build);
+    });
+
     test('reads a save from before spells: attacks without a kind are weapon attacks', () => {
         const older = edited(ROGUE, (b) => {
             for (const attack of b.turn.attacks) {
@@ -127,7 +149,7 @@ describe('parseBuild', () => {
         expect(build.character.feats.dualWielder).toBe(false);
         expect(build.mainHand.extraDamage).toEqual([]);
         expect(build.turn.blessed).toBe(false);
-        expect(build.turn.attacks[0].rollMode).toBe('normal');
+        expect(build.turn.attacks[0]).toMatchObject({ rollMode: 'normal' });
     });
 
     test.each<[string, (b: any) => void, string]>([
@@ -144,6 +166,13 @@ describe('parseBuild', () => {
         ['an unknown attack kind', (b) => (b.turn.attacks[0].kind = 'prayer'), 'build.turn.attacks[0].kind should be one of weapon, spell'],
         ['an unknown spell', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'wish' }), 'build.turn.attacks[0].spellId should be one of fire_bolt'],
         ['a spell without a spell', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell' }), 'build.turn.attacks[0].spellId'],
+        ['a save spell without its numbers', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'custom_save' }), 'build.turn.attacks[0].save should be an object'],
+        ['an unknown save ability', (b) => (b.turn.attacks[0] = withSave({ ability: 'luck' })), 'build.turn.attacks[0].save.ability should be one of strength, dexterity'],
+        ['an unknown save outcome', (b) => (b.turn.attacks[0] = withSave({ onSuccess: 'quarter' })), 'build.turn.attacks[0].save.onSuccess should be one of half, none'],
+        ['too many save dice', (b) => (b.turn.attacks[0] = withSave({ dice: 21 })), 'build.turn.attacks[0].save.dice should be a whole number from 1 to 20'],
+        ['an unknown save die', (b) => (b.turn.attacks[0] = withSave({ die: 'd3' })), 'build.turn.attacks[0].save.die'],
+        ['an untyped save', (b) => (b.turn.attacks[0] = withSave({ damageType: 'untyped' })), 'build.turn.attacks[0].save.damageType'],
+        ['a save without a name', (b) => (b.turn.attacks[0] = withSave({ name: 7 })), 'build.turn.attacks[0].save.name'],
         ['a custom spell without its numbers', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'custom' }), 'build.turn.attacks[0].custom should be an object'],
         ['no custom dice', (b) => (b.turn.attacks[0] = withCustom({ dice: 0 })), 'build.turn.attacks[0].custom.dice should be a whole number from 1 to 20'],
         ['too many custom dice', (b) => (b.turn.attacks[0] = withCustom({ dice: 21 })), 'build.turn.attacks[0].custom.dice should be a whole number from 1 to 20'],
@@ -229,6 +258,13 @@ describe('recovering what can be read', () => {
             'scenario.defenses should be at most one defense per damage type',
         ],
         ['defenses that are not a list', (s) => (s.scenario.defenses = 'fire'), 'scenario.defenses should be a list'],
+        [
+            'a save bonus out of range',
+            (s) => (s.scenario.saves.dexterity = 31),
+            'scenario.saves.dexterity should be a whole number from -10 to 30',
+        ],
+        ['a fractional save bonus', (s) => (s.scenario.saves.wisdom = 1.5), 'scenario.saves.wisdom'],
+        ['save bonuses that are not an object', (s) => (s.scenario.saves = [1, 2]), 'scenario.saves should be an object'],
     ])("a scenario with %s falls back to the default target", (_, change, problem) => {
         const result = readStoredState(stored(edited(STATE, change)), DEFAULTS);
 
@@ -243,6 +279,20 @@ describe('recovering what can be read', () => {
         expect(readStoredState(stored(older), DEFAULTS)).toEqual({
             state: { ...STATE, scenario: { ...STATE.scenario, defenses: [] } },
             problems: [],
+        });
+    });
+
+    test('a save from before target save bonuses reads back with +0 to each', () => {
+        const older = edited(STATE, (s) => delete s.scenario.saves);
+        const partial = edited(STATE, (s) => delete s.scenario.saves.wisdom);
+
+        expect(readStoredState(stored(older), DEFAULTS)).toEqual({
+            state: { ...STATE, scenario: { ...STATE.scenario, saves: NO_SAVE_BONUSES } },
+            problems: [],
+        });
+        expect(readStoredState(stored(partial), DEFAULTS).state.scenario.saves).toEqual({
+            ...STATE.scenario.saves,
+            wisdom: 0,
         });
     });
 

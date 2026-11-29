@@ -1,0 +1,118 @@
+{
+    "iterations": 10000,
+    "seed": 42,
+    "target_ac": 16,
+    "plan": {
+        "steps": [
+            {
+                "name": "1. Eldritch Blast",
+                "cost": {
+                    "kind": "action",
+                    "amount": 1
+                },
+                "attack": {
+                    "name": "1. Eldritch Blast",
+                    "attack_bonus": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "attribute",
+                                    "name": "Charisma"
+                                },
+                                "flat": 4,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "proficiency",
+                                    "name": "Proficiency"
+                                },
+                                "flat": 3,
+                                "pool_label": null
+                            }
+                        ]
+                    },
+                    "damage": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "spell",
+                                    "name": "Eldritch Blast"
+                                },
+                                "flat_bonus": 0,
+                                "pool_label": "1d10",
+                                "damage_type": "force",
+                                "dice_modifiers": []
+                            },
+                            {
+                                "source": {
+                                    "kind": "class_feature",
+                                    "name": "Agonising Blast"
+                                },
+                                "flat_bonus": 4,
+                                "pool_label": null,
+                                "damage_type": "force",
+                                "dice_modifiers": []
+                            }
+                        ]
+                    },
+                    "spec": {
+                        "mode": "normal",
+                        "halfling_luck": false
+                    },
+                    "crit_min": 20,
+                    "once_per_turn_damage": []
+                },
+                "attack_count": 2
+            },
+            {
+                "name": "2. Fireball",
+                "cost": {
+                    "kind": "action",
+                    "amount": 1
+                },
+                "save": {
+                    "name": "2. Fireball",
+                    "dc": 15,
+                    "ability": "dexterity",
+                    "damage": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "spell",
+                                    "name": "Fireball"
+                                },
+                                "flat_bonus": 0,
+                                "pool_label": "8d6",
+                                "damage_type": "fire",
+                                "dice_modifiers": []
+                            }
+                        ]
+                    },
+                    "on_success": "half",
+                    "spec": {
+                        "mode": "normal",
+                        "halfling_luck": false
+                    }
+                }
+            }
+        ]
+    },
+    "budget_spec": {
+        "actions": 2,
+        "bonus_actions": 1
+    },
+    "target_defenses": {
+        "resistances": [],
+        "vulnerabilities": [],
+        "immunities": []
+    },
+    "target_saves": {
+        "strength": 0,
+        "dexterity": 2,
+        "constitution": 0,
+        "intelligence": 0,
+        "wisdom": 0,
+        "charisma": 0
+    }
+}

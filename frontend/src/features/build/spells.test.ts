@@ -4,6 +4,7 @@ import {
     SPELLS,
     SPELL_IDS,
     cantripTier,
+    customSpellSave,
     grow,
     spellAttackAt,
     spellById,
@@ -107,5 +108,21 @@ describe('spell growth is generic', () => {
             { name: 'Test Lance', damageType: 'radiant', agonisingBlast: false, dice: 3, die: 'd6', attackRolls: 3 },
             { name: 'Test Lance', damageType: 'radiant', agonisingBlast: false, dice: 4, die: 'd6', attackRolls: 4 },
         ]);
+    });
+});
+
+describe('custom save spells', () => {
+    test('keep their numbers, and a blank name falls back', () => {
+        const save = {
+            name: ' Fireball ',
+            dice: 8,
+            die: 'd6',
+            damageType: 'fire',
+            ability: 'dexterity',
+            onSuccess: 'half',
+        } as const;
+
+        expect(customSpellSave(save)).toEqual({ ...save, name: 'Fireball' });
+        expect(customSpellSave({ ...save, name: '  ' }).name).toBe('Custom save spell');
     });
 });

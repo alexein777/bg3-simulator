@@ -6,9 +6,13 @@ import { buildRequest } from './compile';
 import {
     DEFAULT_RUN_SETTINGS,
     DEFAULT_SCENARIO,
+    addSpell,
     setSpell,
     updateCharacter,
+    updateCustomSave,
     updateCustomSpell,
+    updateTargetSave,
+    updateTurn,
     type Build,
 } from './model';
 import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
@@ -133,6 +137,35 @@ test("the conditions name the target's defenses", () => {
     expect(text(doc.querySelector('.report-conditions'))).toBe(
         'vs AC 16 · resists piercing; vulnerable to fire · an ally next to the target · 10,000 turns · seed 42',
     );
+});
+
+test('a save spell reports its DC, and the conditions name the save bonuses', () => {
+    let build = addSpell(updateTurn(AGONISING_WARLOCK.build, { actionSurge: true }));
+    build = updateCustomSave(setSpell(build, 'attack-2', 'custom_save'), 'attack-2', {
+        name: 'Fireball',
+        dice: 8,
+        die: 'd6',
+        damageType: 'fire',
+    });
+    const withSaves = (scenario: typeof DEFAULT_SCENARIO) =>
+        newRunRecord(1, build, scenario, buildRequest(build, scenario, DEFAULT_RUN_SETTINGS), ROGUE.response);
+
+    const { doc } = render({ run: withSaves(updateTargetSave(DEFAULT_SCENARIO, 'dexterity', 2)), baseline: null, generatedAt: AT });
+
+    const section = doc.querySelector('section[aria-label="Build: Agonising Warlock 5"]');
+    const cards = [...(section?.querySelectorAll('.attack-card') ?? [])].map(text);
+    expect(cards[1]).toBe(
+        '2 Fireball Action DC 15 Dexterity save · 8d6 fire Custom saving throw spell Half damage on a success',
+    );
+    expect(text(section?.querySelector('.report-facts'))).toContain(
+        'Spellcasting ability Charisma: spell attacks +7 to hit, spell save DC 15',
+    );
+    expect(text(doc.querySelector('.report-conditions'))).toBe(
+        'vs AC 16 · no resistances · saves DEX +2 · an ally next to the target · 10,000 turns · seed 42',
+    );
+    // A turn with saves says so even when every bonus is +0.
+    const plain = render({ run: withSaves(DEFAULT_SCENARIO), baseline: null, generatedAt: AT });
+    expect(text(plain.doc.querySelector('.report-conditions'))).toContain('no resistances · save bonuses +0 ·');
 });
 
 describe('a report with A', () => {

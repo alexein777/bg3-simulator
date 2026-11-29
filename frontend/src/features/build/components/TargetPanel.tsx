@@ -3,15 +3,24 @@ import { NumberStepper } from '../../../components/ui/NumberStepper';
 import { Panel } from '../../../components/ui/Panel';
 import { SelectField } from '../../../components/ui/SelectField';
 import { ToggleField } from '../../../components/ui/ToggleField';
+import { ABILITY_SHORT_NAMES } from '../compile';
 import {
     addDefense,
     nextUndefendedType,
     removeDefense,
     updateDefense,
+    updateTargetSave,
     type Defense,
     type Scenario,
 } from '../model';
-import { MAX_TARGET_AC, MIN_TARGET_AC, TARGET_DAMAGE_TYPES } from '../rules';
+import {
+    ABILITIES,
+    MAX_SAVE_BONUS,
+    MAX_TARGET_AC,
+    MIN_SAVE_BONUS,
+    MIN_TARGET_AC,
+    TARGET_DAMAGE_TYPES,
+} from '../rules';
 
 const SCALE = [MIN_TARGET_AC, 10, 20, 30, MAX_TARGET_AC];
 
@@ -95,6 +104,32 @@ function DefenseList({ scenario, onChange }: TargetPanelProps) {
     );
 }
 
+/** The target's six saving throw bonuses. */
+function SaveBonusList({ scenario, onChange }: TargetPanelProps) {
+    return (
+        <div className="target-saves">
+            <h3 className="section-title">Saving throws</h3>
+            <div className="save-grid">
+                {ABILITIES.map((ability) => (
+                    <NumberStepper
+                        key={ability}
+                        id={`target-save-${ability}`}
+                        label={`${ABILITY_SHORT_NAMES[ability]} save`}
+                        value={scenario.saves[ability]}
+                        min={MIN_SAVE_BONUS}
+                        max={MAX_SAVE_BONUS}
+                        onChange={(bonus) => onChange(updateTargetSave(scenario, ability, bonus))}
+                    />
+                ))}
+            </div>
+            <p className="hint">
+                What the target adds to its d20 against your spells: ability modifier,
+                proficiency and anything else, as one number. Meeting your DC is a success.
+            </p>
+        </div>
+    );
+}
+
 type TargetPanelProps = {
     scenario: Scenario;
     onChange: (scenario: Scenario) => void;
@@ -138,6 +173,7 @@ export function TargetPanel({ scenario, onChange }: TargetPanelProps) {
                 onChange={(allyNextToTarget) => onChange({ ...scenario, allyNextToTarget })}
             />
             <DefenseList scenario={scenario} onChange={onChange} />
+            <SaveBonusList scenario={scenario} onChange={onChange} />
         </Panel>
     );
 }

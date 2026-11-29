@@ -9,6 +9,7 @@
 // dropped silently: the original text is copied to UNREADABLE_KEY first.
 import type { RollMode } from '../../api/types';
 import {
+    CUSTOM_SAVE,
     CUSTOM_SPELL,
     DEFAULT_RUN_SETTINGS,
     DEFAULT_SCENARIO,
@@ -24,8 +25,9 @@ import {
     type OffHand,
     type PlannedAttack,
     type RunSettings,
+    type SaveBonuses,
     type Scenario,
-    type SpellCast,
+    type SpellAttackCast,
     type TargetDefense,
     type Turn,
     type WeaponSlot,
@@ -41,16 +43,19 @@ import {
     MAX_ENCHANTMENT,
     MAX_LEVEL,
     MAX_NAME_LENGTH,
+    MAX_SAVE_BONUS,
     MAX_SNEAK_ATTACK_DICE,
     MAX_SPELL_ATTACK_ROLLS,
     MAX_SPELL_DICE,
     MAX_TARGET_AC,
     MIN_ABILITY_SCORE,
     MIN_LEVEL,
+    MIN_SAVE_BONUS,
     MIN_TARGET_AC,
     TARGET_DAMAGE_TYPES,
+    type Ability,
 } from './rules';
-import { DICE, SPELL_IDS } from './spells';
+import { DICE, SAVE_OUTCOMES, SPELL_IDS, type CustomSave } from './spells';
 import { WEAPONS } from './weapons';
 
 export const STORAGE_KEY = 'bg3-simulator';
@@ -217,16 +222,42 @@ function parseAttack(raw: unknown, path: string): PlannedAttack {
     if (id === '') {
         fail(`${path}.id`, 'non-empty');
     }
-    const rollMode = oneOf(field(attack, 'rollMode', 'normal'), `${path}.rollMode`, ROLL_MODES);
     // Saves from before spells have no kind: they were all weapon attacks.
     const kind = oneOf(field(attack, 'kind', 'weapon'), `${path}.kind`, ['weapon', 'spell'] as const);
-    return kind === 'weapon'
-        ? { id, kind, hand: oneOf(attack.hand, `${path}.hand`, ['main', 'off'] as const), rollMode }
-        : parseSpellCast(attack, path, id, rollMode);
+    const spellId =
+        kind === 'spell'
+            ? oneOf(attack.spellId, `${path}.spellId`, [...SPELL_IDS, CUSTOM_SPELL, CUSTOM_SAVE])
+            : null;
+    if (spellId === CUSTOM_SAVE) {
+        // The target rolls a save: there's no roll mode of yours to keep.
+        return { id, kind: 'spell', spellId, save: parseCustomSave(attack.save, `${path}.save`) };
+    }
+    const rollMode = oneOf(field(attack, 'rollMode', 'normal'), `${path}.rollMode`, ROLL_MODES);
+    return spellId === null
+        ? { id, kind: 'weapon', hand: oneOf(attack.hand, `${path}.hand`, ['main', 'off'] as const), rollMode }
+        : parseSpellCast(attack, path, id, spellId, rollMode);
 }
 
-function parseSpellCast(cast: JsonObject, path: string, id: string, rollMode: RollMode): SpellCast {
-    const spellId = oneOf(cast.spellId, `${path}.spellId`, [...SPELL_IDS, CUSTOM_SPELL]);
+function parseCustomSave(raw: unknown, path: string): CustomSave {
+    const save = object(raw, path);
+    const at = (key: string) => `${path}.${key}`;
+    return {
+        name: text(save.name, at('name'), MAX_NAME_LENGTH),
+        dice: int(save.dice, at('dice'), 1, MAX_SPELL_DICE),
+        die: oneOf(save.die, at('die'), DICE),
+        damageType: oneOf(save.damageType, at('damageType'), TARGET_DAMAGE_TYPES),
+        ability: oneOf(save.ability, at('ability'), ABILITIES),
+        onSuccess: oneOf(save.onSuccess, at('onSuccess'), SAVE_OUTCOMES),
+    };
+}
+
+function parseSpellCast(
+    cast: JsonObject,
+    path: string,
+    id: string,
+    spellId: SpellAttackCast['spellId'],
+    rollMode: RollMode,
+): SpellAttackCast {
     if (spellId !== CUSTOM_SPELL) {
         return { id, kind: 'spell', spellId, rollMode };
     }
@@ -287,6 +318,21 @@ function parseScenario(raw: unknown, path: string): Scenario {
             `${path}.allyNextToTarget`,
         ),
         defenses: parseDefenses(field(scenario, 'defenses', DEFAULT_SCENARIO.defenses), `${path}.defenses`),
+        saves: parseSaveBonuses(field(scenario, 'saves', DEFAULT_SCENARIO.saves), `${path}.saves`),
+    };
+}
+
+function parseSaveBonuses(raw: unknown, path: string): SaveBonuses {
+    const saves = object(raw, path);
+    const bonus = (ability: Ability) =>
+        int(field(saves, ability, 0), `${path}.${ability}`, MIN_SAVE_BONUS, MAX_SAVE_BONUS);
+    return {
+        strength: bonus('strength'),
+        dexterity: bonus('dexterity'),
+        constitution: bonus('constitution'),
+        intelligence: bonus('intelligence'),
+        wisdom: bonus('wisdom'),
+        charisma: bonus('charisma'),
     };
 }
 

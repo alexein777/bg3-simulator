@@ -73,15 +73,18 @@ test('sweepRequestFor sends the run plan for every charted AC but the target', (
         plan: run.plan,
         budget_spec: run.budget_spec,
         target_defenses: run.target_defenses,
+        target_saves: run.target_saves,
     });
 });
 
-test("sweepRequestFor keeps the target's defenses at every AC", () => {
+test("sweepRequestFor keeps the target's defenses and save bonuses at every AC", () => {
     const target_defenses = { resistances: ['piercing' as const], vulnerabilities: [], immunities: ['fire' as const] };
+    const target_saves = { ...fixture.target_saves, dexterity: 5, charisma: -2 };
 
-    expect(sweepRequestFor({ ...(fixture as TurnSimulationRequest), target_defenses }).target_defenses).toEqual(
-        target_defenses,
-    );
+    const sweep = sweepRequestFor({ ...(fixture as TurnSimulationRequest), target_defenses, target_saves });
+
+    expect(sweep.target_defenses).toEqual(target_defenses);
+    expect(sweep.target_saves).toEqual(target_saves);
 });
 
 describe('chartPoints', () => {
