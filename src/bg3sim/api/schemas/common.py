@@ -18,10 +18,14 @@ class TurnMetricsResponse(StrictModel):
     max_damage: int
     total_damage: int
     zero_damage_rate: float
-    hit_rate: float
-    crit_rate: float
-    miss_rate: float
-    nat1_rate: float
+    # Per attack roll; null when the run made none.
+    hit_rate: float | None
+    crit_rate: float | None
+    miss_rate: float | None
+    nat1_rate: float | None
+    # Per saving throw the target made; null when it made none.
+    failed_save_rate: float | None
+    mean_damage_per_save: float | None
 
     @classmethod
     def from_metrics(cls, metrics: TurnSimulationMetrics) -> 'TurnMetricsResponse':
@@ -38,4 +42,6 @@ class TurnMetricsResponse(StrictModel):
             crit_rate=metrics.crit_rate,
             miss_rate=metrics.miss_rate,
             nat1_rate=metrics.nat1_rate,
+            failed_save_rate=metrics.failed_save_rate,
+            mean_damage_per_save=metrics.mean_damage_per_save,
         )

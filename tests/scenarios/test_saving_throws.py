@@ -164,6 +164,7 @@ def test_runs_and_sweeps_pass_the_save_bonuses_on() -> None:
 
 
 def _saved(damage: int, halved_by: int = 0) -> SaveResult:
+    """A DC 15 save: failed for full ``damage``, or made and halved."""
     contributions = [DamageContribution(source=SPELL, damage_type=FIRE, amount=damage)]
     if halved_by:
         contributions.append(
@@ -172,7 +173,7 @@ def _saved(damage: int, halved_by: int = 0) -> SaveResult:
             )
         )
     return SaveResult(
-        natural_roll=10,
+        natural_roll=15 if halved_by else 10,
         bonus=0,
         dc=15,
         damage_result=DamageResult(contributions=contributions),
@@ -193,6 +194,9 @@ def test_statistics_count_save_damage_but_rates_count_attack_rolls() -> None:
     assert metrics.mean_damage == 23 / 2
     assert metrics.max_damage == 15
     assert (metrics.hit_rate, metrics.miss_rate) == (0.5, 0.5)
+    # One save made (halved to 6), one failed (8).
+    assert metrics.failed_save_rate == 0.5
+    assert metrics.mean_damage_per_save == (6 + 8) / 2
     assert stats.mean_damage_by_source() == {
         source('Weapon', SourceKind.WEAPON): 4.5,
         SPELL: 10.0,
@@ -210,3 +214,43 @@ def test_aggregates_count_save_damage() -> None:
     }
     assert max_single_turn_damage_by_source(sim)[SPELL] == 12
     assert total_damage_by_type(sim) == {DamageType.SLASHING: 9, FIRE: 14}
+
+
+def test_a_run_of_only_saves_has_save_statistics_and_no_attack_rates() -> None:
+    metrics = TurnStats.of(
+        [TurnResult(saves=[_saved(8), _saved(10, halved_by=5)]), TurnResult()]
+    ).metrics()
+
+    assert (metrics.hit_rate, metrics.crit_rate) == (None, None)
+    assert (metrics.miss_rate, metrics.nat1_rate) == (None, None)
+    assert metrics.failed_save_rate == 0.5
+    assert metrics.mean_damage_per_save == (8 + 5) / 2
+    assert metrics.mean_damage == 13 / 2
+    assert metrics.zero_damage_rate == 0.5
+    summary = metrics.summary.splitlines()
+    assert summary[7].startswith('Hit rate') and summary[7].endswith('n/a')
+    assert summary[11].startswith('Failed save rate') and summary[11].endswith('50.00%')
+    assert summary[12].startswith('Mean damage per save') and summary[12].endswith(
+        '6.50'
+    )
+
+
+def test_a_run_without_saves_has_no_save_statistics() -> None:
+    metrics = TurnStats.of([TurnResult(attacks=[attack_result(4)])]).metrics()
+
+    assert (metrics.failed_save_rate, metrics.mean_damage_per_save) == (None, None)
+    assert metrics.summary.splitlines()[12].endswith('n/a')
+
+
+def test_the_failed_save_rate_converges_on_the_exact_odds() -> None:
+    # DC 15 against +2 fails on a natural 1-12: 60%.
+    plan = TurnPlan(steps=[TurnStep(cost=ACTION, save=FIRE_SAVE)])
+
+    run = simulate_turns(
+        RNG(seed=9), plan, 14, 20_000, ONE_EACH, save_bonuses=SaveBonuses(dexterity=2)
+    )
+    metrics = TurnStats.of(run.turns).metrics()
+
+    assert metrics.failed_save_rate == pytest.approx(0.60, abs=0.01)
+    # 2d6: 0.6 * 7 + 0.4 * 13/4 = 5.5 per save (exact odds in test_saves.py).
+    assert metrics.mean_damage_per_save == pytest.approx(5.5, abs=0.06)

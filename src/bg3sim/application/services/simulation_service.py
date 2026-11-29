@@ -46,7 +46,6 @@ class SimulationService:
         if request.target_ac <= 0:
             raise UseCaseValidationError('target_ac must be positive')
         _validate_plan_fits_budget(request.plan, request.budget_spec)
-        _validate_plan_has_attack(request.plan)
 
         try:
             # Folded turn by turn: the run's results are never all in memory.
@@ -77,7 +76,6 @@ class SimulationService:
         _validate_n_turns(request.n_turns)
         _validate_ac_values(request.ac_values)
         _validate_plan_fits_budget(request.plan, request.budget_spec)
-        _validate_plan_has_attack(request.plan)
 
         try:
             # One fresh RNG(seed) per AC (D4): a row equals simulate_turns at
@@ -117,16 +115,6 @@ def _validate_ac_values(ac_values: Sequence[int]) -> None:
         raise UseCaseValidationError('ac_values cannot be empty')
     if any(ac <= 0 for ac in ac_values):
         raise UseCaseValidationError('ac_values must all be positive')
-
-
-def _validate_plan_has_attack(plan: TurnPlan) -> None:
-    # The statistics (hit rate, crit rate...) are per attack roll. Statistics
-    # for saving throws are a later slice; until then a plan needs an attack.
-    if not any(step.attack is not None for step in plan.steps):
-        raise UseCaseValidationError(
-            'The plan needs at least one attack: statistics for turns of only '
-            'saving throws are not available yet'
-        )
 
 
 def _validate_plan_fits_budget(plan: TurnPlan, budget_spec: TurnBudgetSpec) -> None:

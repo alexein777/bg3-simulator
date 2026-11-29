@@ -41,6 +41,9 @@ def test_metrics_of_a_small_run() -> None:
             'crit_rate': 0.25,
             'miss_rate': 0.5,
             'nat1_rate': 0.25,
+            # No saves were made.
+            'failed_save_rate': None,
+            'mean_damage_per_save': None,
         }
     )
 
@@ -65,10 +68,11 @@ def test_zero_damage_rate_is_per_turn_and_counts_turns_without_attacks() -> None
     assert metrics.miss_rate == 0.5  # rates are per attack: one hit, one miss
 
 
-def test_metrics_require_at_least_one_attack() -> None:
+def test_metrics_require_at_least_one_attack_roll_or_save() -> None:
     with pytest.raises(
         ReportingValidationError,
-        match='TurnSimulationMetrics requires at least one attack across all turns',
+        match='TurnSimulationMetrics requires at least one attack roll or saving '
+        'throw across all turns',
     ):
         _metrics(TurnResult(), TurnResult())
 
@@ -78,7 +82,7 @@ def test_summary_is_an_aligned_table() -> None:
         TurnResult(attacks=[attack_result(3), MISS_NAT3])
     ).summary.splitlines()
 
-    assert len(lines) == 11
+    assert len(lines) == 13
     assert len({line.index(':') for line in lines}) == 1  # labels left-aligned
     assert len({len(line) for line in lines}) == 1  # values right-aligned
     assert lines[0].startswith('DPR/DPT (Mean damage)')

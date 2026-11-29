@@ -80,7 +80,7 @@ Sources accessed 2026-11-07. Unless a page says otherwise, game version means
 [Damage types]: https://bg3.wiki/wiki/Damage_types
 [Damage mechanics]: https://bg3.wiki/wiki/Damage_mechanics
 
-## Saving throws (S11a: engine and API; `domain/saves.py`, `engine/saves.py`)
+## Saving throws (S11a: engine and API; S11s: statistics; `domain/saves.py`, `engine/saves.py`)
 
 Sources accessed 2026-11-11. The UI doesn't send save steps yet (S11c).
 
@@ -96,7 +96,7 @@ Sources accessed 2026-11-11. The UI doesn't send save steps yet (S11c).
 | Once-per-turn riders (Sneak Attack) don't apply to saves, and a failed save isn't a hit | A save step has no riders; `had_hit` and conditions look at attacks only | BG3-confirmed for Sneak Attack (it needs an attack); project rule for conditions | Matches |
 | The target's advantage, disadvantage and Halfling Luck on its save | `SaveProfile.spec`, per save step | BG3: Halfling Luck covers saving throws ([Halfling Luck]); where advantage comes from is up to the client | Engine and API |
 | Target save bonuses default to +0 | `SaveBonuses()` | Project rule D17 | Project rule |
-| Statistics: hit, crit, miss and nat-1 rates count attack rolls only. Damage statistics and the breakdown include saves | `TurnStats` | Project rule D17: save statistics are a later slice. Until then a plan needs at least one attack step (422 otherwise) | Partial |
+| Statistics, kept apart (S11s): the hit, crit, miss and nat-1 rates count attack rolls only, and are null without any. `failed_save_rate` (saves failed out of saves made) and `mean_damage_per_save` (damage taken from saves, after halving and defenses, per save) are null without saves. Damage statistics and the breakdown include both | `TurnStats`, `TurnMetricsResponse` | Project rule D17 (product owner, 2026-11-29: "keep save statistics as separate") | Engine and API. The UI shows them with S11c |
 
 [Damage]: https://bg3.wiki/wiki/Damage
 

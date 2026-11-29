@@ -55,6 +55,8 @@ METRICS = TurnSimulationMetrics(
     crit_rate=0.08,
     miss_rate=0.24,
     nat1_rate=0.05,
+    failed_save_rate=0.6,
+    mean_damage_per_save=22.3,
 )
 METRICS_JSON = {
     'mean_damage': 18.5,
@@ -69,6 +71,8 @@ METRICS_JSON = {
     'crit_rate': 0.08,
     'miss_rate': 0.24,
     'nat1_rate': 0.05,
+    'failed_save_rate': 0.6,
+    'mean_damage_per_save': 22.3,
 }
 
 
@@ -857,20 +861,57 @@ def test_malformed_target_saves_are_rejected(
     assert message in response.text
 
 
-@pytest.mark.parametrize('url', [TURNS_URL, SWEEP_URL])
-def test_a_plan_of_only_saves_waits_for_save_statistics(url: str) -> None:
-    payload = _ui_payload(plan={'steps': [_save_step()]})
-    if url == SWEEP_URL:
-        payload['ac_values'] = [16]
-        del payload['target_ac']
+ATTACK_RATES = ('hit_rate', 'crit_rate', 'miss_rate', 'nat1_rate')
+SAVE_STATISTICS = ('failed_save_rate', 'mean_damage_per_save')
 
-    response = _client().post(url, json=payload)
 
-    assert response.status_code == 422
-    assert response.json() == {
-        'error': {
-            'code': 'use_case_validation_error',
-            'message': 'The plan needs at least one attack: statistics for turns '
-            'of only saving throws are not available yet',
-        }
+def test_a_plan_of_only_saves_reports_save_statistics_and_no_attack_rates() -> None:
+    # 8d6 fire, DC 15 against DEX +2: failed 60% of the time, 22.30 per save
+    # (see test_a_save_step_simulates_end_to_end_with_the_expected_damage).
+    payload = _ui_payload(
+        plan={'steps': [_save_step()]},
+        iterations=50_000,
+        seed=11,
+        target_saves={'dexterity': 2},
+    )
+
+    response = _client().post(TURNS_URL, json=payload)
+
+    assert response.status_code == 200
+    metrics = response.json()['metrics']
+    assert all(metrics[rate] is None for rate in ATTACK_RATES)
+    assert metrics['failed_save_rate'] == pytest.approx(0.60, abs=0.01)
+    assert metrics['mean_damage_per_save'] == pytest.approx(22.30, abs=0.15)
+    # One save per turn: the damage per save is the damage per turn.
+    assert metrics['mean_damage_per_save'] == pytest.approx(metrics['mean_damage'])
+
+
+def test_a_save_only_sweep_is_the_same_at_every_ac() -> None:
+    payload = {
+        **_ui_payload(plan={'steps': [_save_step()]}, iterations=2_000, seed=5),
+        'ac_values': [5, 20, 35],
     }
+    del payload['target_ac']
+
+    response = _client().post(SWEEP_URL, json=payload)
+
+    assert response.status_code == 200
+    rows = response.json()['rows']
+    assert rows[0]['metrics'] == rows[1]['metrics'] == rows[2]['metrics']
+    assert rows[0]['metrics']['hit_rate'] is None
+    assert rows[0]['metrics']['failed_save_rate'] is not None
+
+
+def test_a_plan_without_saves_has_no_save_statistics() -> None:
+    metrics = _client().post(TURNS_URL, json=_ui_payload()).json()['metrics']
+
+    assert all(metrics[name] is None for name in SAVE_STATISTICS)
+    assert all(metrics[rate] is not None for rate in ATTACK_RATES)
+
+
+def test_a_plan_with_attacks_and_saves_reports_both() -> None:
+    payload = _attack_and_save_payload(target_saves={'dexterity': 2})
+
+    metrics = _client().post(TURNS_URL, json=payload).json()['metrics']
+
+    assert all(metrics[name] is not None for name in (*ATTACK_RATES, *SAVE_STATISTICS))

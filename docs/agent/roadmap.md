@@ -2,8 +2,8 @@
 
 Last updated 2026-11-11: P1, P2, S7, U2, D12 (margin), E1 (report), R1
 (target resistances), S8 (several attack rolls), S9a (cantrips), S9g (a
-generic spell attack), S9c (custom spell attacks) and S11a (saving throws in
-the engine) done, P3 deferred. Read alongside
+generic spell attack), S9c (custom spell attacks), S11a (saving throws in
+the engine) and S11s (save statistics) done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -114,6 +114,11 @@ the product owner's approval.
     and no riders on saves. Damage statistics include saves; the rates stay
     about attack rolls. Checked against exact odds (2d6: 11/2) and a live
     run (8d6 Fireball: 22.33 against 22.30).
+25. **S11s save statistics (2026-11-29, `master`).** The new
+    `failed_save_rate` and `mean_damage_per_save` sit apart from the attack
+    rates, which are now null when a run made no attack rolls. A plan of
+    only saves runs, which lifts the S11a rule. API only; the UI shows them
+    with S11c.
 
 ## Uncommitted work (product owner's)
 
@@ -160,29 +165,28 @@ tested thoroughly ("do not one-shot everything"). Engine first, presets after
 (product owner, 2026-11-11, D16): generic mechanisms and the UI to use them
 directly come before catalog entries built on them.
 
-1. **S11s: save statistics,** separate from the attack statistics (product
-   owner, 2026-11-11).
-   - Per save: the failed-save rate, and maybe the mean damage per save.
-   - Rates that are about attack rolls get no value when a run made no
-     attack rolls. That lifts the S11a rule that a plan needs an attack step.
-   - The API first. The results panel, the chart tabs and the report show
-     them once the UI can plan saves (S11c), unless the product owner wants
-     them sooner.
-2. **S11c: saves in the UI.**
+1. **S11c: saves in the UI.**
    - A custom save spell on a spell card: dice, damage type, save ability,
      half or none. The DC comes from the character (8 + proficiency +
      spellcasting modifier).
    - The target's save bonuses go in the Target panel.
-3. **S9b: leveled attack spells with a slot level (presets).**
+   - **Statistics:**
+     - `types.ts` gets `save`, `target_saves` and the two save statistics;
+       the attack rates become `number | null`;
+     - the tiles, the chart tabs and readout, and the report handle a null
+       rate (a turn of only saves);
+     - the save statistics show as their own group (S11s).
+   - It may need splitting: the save card first, then the statistics display.
+2. **S9b: leveled attack spells with a slot level (presets).**
    - Guiding Bolt, Inflict Wounds, Chromatic Orb and Scorching Ray, each a
      catalog entry with slot growth (the base slot, and what each slot above
      it adds, in the `{dice, attackRolls}` shape) and a slot selector on the
      card.
    - Slots aren't spent (D15).
    - Every number is checked against bg3.wiki.
-4. **S11b: save spells as presets:** Toll the Dead, Sacred Flame and
+3. **S11b: save spells as presets:** Toll the Dead, Sacred Flame and
    Fireball, checked against bg3.wiki.
-5. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
+4. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
    1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex). It doesn't
    apply to saves.
 

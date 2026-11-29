@@ -122,7 +122,9 @@ def test_sweep_ac_returns_rows_sorted_by_ac() -> None:
     assert [row.ac for row in result.rows] == [14, 16, 18]
     assert all(row.sample_size == 200 for row in result.rows)
     # Lower AC is easier to hit.
-    assert result.rows[0].metrics.hit_rate > result.rows[-1].metrics.hit_rate
+    easiest, hardest = result.rows[0].metrics.hit_rate, result.rows[-1].metrics.hit_rate
+    assert easiest is not None and hardest is not None
+    assert easiest > hardest
 
 
 def test_sweep_ac_rows_equal_single_ac_simulations_with_the_same_seed() -> None:
