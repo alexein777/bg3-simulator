@@ -33,6 +33,7 @@ import {
 } from '../compile';
 import {
     CUSTOM_SPELL,
+    isCatalogCast,
     makesAttackRolls,
     offHandWeapon,
     type Build,
@@ -55,6 +56,7 @@ import {
     sneakAttackLevels,
 } from '../rules';
 import type { RunRecord } from '../runs';
+import { spellById } from '../spells';
 import { weaponById, weaponProperties } from '../weapons';
 import { STAT_TABS } from './AcChart';
 import { DICE_MODIFIER_LABELS, ROLL_MODE_OPTIONS, SAVE_OUTCOME_LABELS } from './AttackCard';
@@ -574,6 +576,7 @@ function AttackStepText({
                 {attack.kind === 'spell' && attack.spellId === CUSTOM_SPELL ? (
                     <li className="chip">Custom spell attack</li>
                 ) : null}
+                {castSlot(attack) !== null ? <li className="chip">Level {castSlot(attack)} slot</li> : null}
                 {mode !== 'normal' ? <li className="chip">{ROLL_MODE_LABELS[mode]}</li> : null}
                 {summary.sneakAttack ? (
                     <li className="chip chip-gold">
@@ -589,6 +592,15 @@ function AttackStepText({
             </ul>
         </>
     );
+}
+
+/** The slot a leveled catalog spell is cast with, or null for anything else. */
+function castSlot(attack: PlannedAttack): number | null {
+    if (!isCatalogCast(attack)) {
+        return null;
+    }
+    const spell = spellById(attack.spellId);
+    return spell.level > 0 ? (attack.slot ?? spell.level) : null;
 }
 
 function SaveStepText({ step }: { step: SaveStepRequest }) {

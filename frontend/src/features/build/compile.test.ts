@@ -37,6 +37,8 @@ import {
     setOffHand,
     setRollMode,
     setSpell,
+    setSpellSlot,
+    setSpellVariant,
     updateAbilities,
     updateCharacter,
     updateCustomSave,
@@ -54,6 +56,7 @@ import {
     type WeaponAttack,
 } from './model';
 import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
+import { fullCasterMaxSlot } from './rules';
 import type { CustomSave, CustomSpell, SpellAttack, SpellId } from './spells';
 import { weaponById } from './weapons';
 
@@ -868,6 +871,80 @@ describe('custom saving-throw spells', () => {
         });
         expect(describeSaves(compileSaves(scenario.saves))).toBe('saves DEX +3, WIS −1');
         expect(describeSaves(compileSaves(DEFAULT_SCENARIO.saves))).toBeNull();
+    });
+});
+
+describe('leveled spells', () => {
+    const WARLOCK = AGONISING_WARLOCK.build;
+
+    /** The Warlock's one cast as `spellId`. */
+    const cast = (spellId: SpellId) => setSpell(WARLOCK, 'attack-1', spellId);
+
+    test('an upcast Scorching Ray is one step with a ray per slot above 2nd', () => {
+        const s = step(setSpellSlot(cast('scorching_ray'), 'attack-1', 4));
+
+        expect(s).toEqual({
+            name: '1. Scorching Ray',
+            cost: { kind: 'action', amount: 1 },
+            attack: {
+                name: '1. Scorching Ray',
+                attack_bonus: {
+                    components: [
+                        { source: { kind: 'attribute', name: 'Charisma' }, flat: 4, pool_label: null },
+                        { source: { kind: 'proficiency', name: 'Proficiency' }, flat: 3, pool_label: null },
+                    ],
+                },
+                damage: {
+                    components: [
+                        {
+                            source: { kind: 'spell', name: 'Scorching Ray' },
+                            flat_bonus: 0,
+                            pool_label: '2d6',
+                            damage_type: 'fire',
+                            dice_modifiers: [],
+                        },
+                    ],
+                },
+                spec: { mode: 'normal', halfling_luck: false },
+                crit_min: 20,
+                once_per_turn_damage: [],
+            },
+            attack_count: 5,
+        });
+        expect(attackRollsLabel(setSpellSlot(cast('scorching_ray'), 'attack-1', 4).turn.attacks[0] as SpellAttackCast, 5)).toBe(
+            '5 rays, each rolls to hit',
+        );
+    });
+
+    test('upcasting adds a die per slot, and Chromatic Orb deals its chosen type', () => {
+        const pool = (build: Build) => step(build).attack.damage.components[0];
+
+        expect(pool(cast('inflict_wounds'))).toMatchObject({ pool_label: '3d10', damage_type: 'necrotic' });
+        expect(pool(setSpellSlot(cast('inflict_wounds'), 'attack-1', 3))).toMatchObject({ pool_label: '5d10' });
+        expect(pool(setSpellSlot(cast('guiding_bolt'), 'attack-1', 2))).toMatchObject({
+            pool_label: '5d6',
+            damage_type: 'radiant',
+        });
+        expect(pool(cast('chromatic_orb'))).toMatchObject({ pool_label: '3d8', damage_type: 'thunder' });
+        const fire = setSpellVariant(cast('chromatic_orb'), 'attack-1', 'fire');
+        expect(pool(setSpellSlot(fire, 'attack-1', 2))).toMatchObject({ pool_label: '3d8', damage_type: 'fire' });
+    });
+
+    test('leveled spells get no Agonising Blast, and Spell Sniper and the roll mode apply as to cantrips', () => {
+        const sniper = setRollMode(
+            updateFeats(cast('guiding_bolt'), { spellSniper: true }),
+            'attack-1',
+            'advantage',
+        );
+
+        expect(damageNamed(step(sniper), 'Agonising Blast')).toBeUndefined();
+        expect(step(sniper).attack.crit_min).toBe(19);
+        expect(step(sniper).attack.spec.mode).toBe('advantage');
+        expect(plannedAttackTitle(sniper, sniper.turn.attacks[0])).toBe('Guiding Bolt');
+    });
+
+    test("a full caster's highest slot is level ceil(level / 2), up to 6", () => {
+        expect([1, 2, 3, 4, 5, 8, 9, 10, 11, 12].map(fullCasterMaxSlot)).toEqual([1, 1, 2, 2, 3, 4, 5, 5, 6, 6]);
     });
 });
 

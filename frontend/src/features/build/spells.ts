@@ -1,8 +1,9 @@
-// Spells a turn can cast, from bg3.wiki (accessed 2026-11-09; see
-// docs/mechanics.md, "Spells"). Every catalog entry is data in one shape: what
-// a cast rolls at its base, and what each growth step adds. spellAttackAt turns
+// Spells a turn can cast, from bg3.wiki (cantrips accessed 2026-11-09, leveled
+// spells 2026-11-29; see docs/mechanics.md, "Spells"). Every catalog entry is
+// data in one shape: what a cast rolls at its base, and what each growth step
+// adds (a cantrip tier, or a slot above the spell's level). spellAttackAt turns
 // an entry into a SpellAttack, plain numbers that compile.ts compiles without
-// knowing which spell it is. S9a: cantrips that make a spell attack roll.
+// knowing which spell it is. S9a: cantrips; S9b: leveled spells with a slot.
 import type { DamageType } from '../../api/types';
 import type { Ability } from './rules';
 
@@ -12,7 +13,14 @@ export type SpellId =
     | 'bone_chill'
     | 'shocking_grasp'
     | 'thorn_whip'
-    | 'eldritch_blast';
+    | 'eldritch_blast'
+    | 'guiding_bolt'
+    | 'chromatic_orb'
+    | 'inflict_wounds'
+    | 'scorching_ray';
+
+/** BG3 spell slots go up to level 6 (bg3.wiki, Spells). */
+export const MAX_SPELL_SLOT = 6;
 
 export const DICE = ['d4', 'd6', 'd8', 'd10', 'd12'] as const;
 export type Die = (typeof DICE)[number];
@@ -30,14 +38,29 @@ export type SpellGrowth = {
     attackRolls: number;
 };
 
+/** One damage type a spell can be cast with, and the dice it rolls at its base. */
+export type SpellVariant = {
+    damageType: DamageType;
+    dice: number;
+};
+
 export type SpellDefinition = {
     id: SpellId;
     name: string;
+    /** 0 for a cantrip; otherwise the lowest slot level it can be cast with. */
+    level: number;
+    /** The damage type, or the first variant's. */
     damageType: DamageType;
-    /** What a cast rolls at character level 1. */
+    /** What a cast rolls at its base: character level 1, or its own slot level. */
     base: SpellRolls;
-    /** Added at each cantrip tier past the first: character level 5, then 10. */
-    perCantripTier: SpellGrowth;
+    /**
+     * Added per step: each cantrip tier past the first (character level 5,
+     * then 10) for a cantrip, or each slot level above its own for a leveled
+     * spell.
+     */
+    growth: SpellGrowth;
+    /** Damage types the caster picks from, each with its own base dice; the first is the default. */
+    variants?: readonly SpellVariant[];
     /** Whether Agonising Blast adds Charisma to each attack roll's damage. */
     agonisingBlast: boolean;
     /** What several attack rolls are called on the card, e.g. "beams". */
@@ -121,8 +144,35 @@ function cantrip(
         id,
         name,
         damageType,
+        level: 0,
         base: { dice: 1, die, attackRolls: 1 },
-        perCantripTier: MORE_DICE,
+        growth: MORE_DICE,
+        agonisingBlast: false,
+        rollsName: 'attack rolls',
+        delivery,
+        range,
+        ...changes,
+    };
+}
+
+/** A leveled spell: `base` at its own slot level, gaining a die per slot above it. */
+function leveled(
+    id: SpellId,
+    name: string,
+    level: number,
+    base: SpellRolls,
+    damageType: DamageType,
+    delivery: SpellDefinition['delivery'],
+    range: string,
+    changes: Partial<SpellDefinition> = {},
+): SpellDefinition {
+    return {
+        id,
+        name,
+        level,
+        damageType,
+        base,
+        growth: MORE_DICE,
         agonisingBlast: false,
         rollsName: 'attack rolls',
         delivery,
@@ -143,9 +193,29 @@ export const SPELLS: readonly SpellDefinition[] = [
     cantrip('thorn_whip', 'Thorn Whip', 'd6', 'piercing', 'melee', '9 m'),
     // A beam per tier instead of a die; each beam is its own attack roll.
     cantrip('eldritch_blast', 'Eldritch Blast', 'd10', 'force', 'ranged', '18 m', {
-        perCantripTier: { dice: 0, attackRolls: 1 },
+        growth: { dice: 0, attackRolls: 1 },
         agonisingBlast: true,
         rollsName: 'beams',
+    }),
+    leveled('guiding_bolt', 'Guiding Bolt', 1, { dice: 4, die: 'd6', attackRolls: 1 }, 'radiant', 'ranged', '18 m', {
+        note: 'On a hit, the next attack against the target has advantage: not modeled.',
+    }),
+    leveled('chromatic_orb', 'Chromatic Orb', 1, { dice: 3, die: 'd8', attackRolls: 1 }, 'thunder', 'ranged', '18 m', {
+        variants: [
+            { damageType: 'thunder', dice: 3 },
+            { damageType: 'acid', dice: 2 },
+            { damageType: 'cold', dice: 2 },
+            { damageType: 'fire', dice: 2 },
+            { damageType: 'lightning', dice: 2 },
+            { damageType: 'poison', dice: 2 },
+        ],
+        note: 'The 2d8 types also leave a surface: not modeled.',
+    }),
+    leveled('inflict_wounds', 'Inflict Wounds', 1, { dice: 3, die: 'd10', attackRolls: 1 }, 'necrotic', 'melee', '1.5 m'),
+    // A ray per slot instead of a die; each ray is its own attack roll.
+    leveled('scorching_ray', 'Scorching Ray', 2, { dice: 2, die: 'd6', attackRolls: 3 }, 'fire', 'ranged', '18 m', {
+        growth: { dice: 0, attackRolls: 1 },
+        rollsName: 'rays',
     }),
 ];
 
@@ -175,12 +245,56 @@ export function grow(rolls: SpellRolls, growth: SpellGrowth, steps: number): Spe
     };
 }
 
-/** What one cast of `spell` rolls at a character level, in plain numbers. */
-export function spellAttackAt(spell: SpellDefinition, characterLevel: number): SpellAttack {
+/** What a cast picks beyond the spell: its slot level, and a damage type for spells with variants. */
+export type SpellChoices = {
+    /** A leveled spell's slot, from its level to 6; its own level when absent. Cantrips take none. */
+    slot?: number;
+    /** One of the spell's variants; the first when absent. */
+    damageType?: DamageType;
+};
+
+/** The variant a cast uses, or null for a spell without variants. */
+export function spellVariant(spell: SpellDefinition, damageType?: DamageType): SpellVariant | null {
+    if (spell.variants === undefined) {
+        if (damageType !== undefined) {
+            throw new RangeError(`${spell.name} has no damage type to choose`);
+        }
+        return null;
+    }
+    const variant = damageType === undefined ? spell.variants[0] : spell.variants.find((v) => v.damageType === damageType);
+    if (variant === undefined) {
+        throw new RangeError(`${spell.name} can't deal ${damageType} damage`);
+    }
+    return variant;
+}
+
+/** The growth steps of a cast: cantrip tiers past the first, or slot levels above the spell's own. */
+function growthSteps(spell: SpellDefinition, characterLevel: number, slot: number | undefined): number {
+    if (spell.level === 0) {
+        if (slot !== undefined) {
+            throw new RangeError(`${spell.name} is a cantrip: it takes no spell slot`);
+        }
+        return cantripTier(characterLevel) - 1;
+    }
+    const cast = slot ?? spell.level;
+    if (!Number.isInteger(cast) || cast < spell.level || cast > MAX_SPELL_SLOT) {
+        throw new RangeError(`${spell.name} needs a slot from level ${spell.level} to ${MAX_SPELL_SLOT}, not ${cast}`);
+    }
+    return cast - spell.level;
+}
+
+/** What one cast of `spell` rolls at a character level (and slot, and damage type), in plain numbers. */
+export function spellAttackAt(
+    spell: SpellDefinition,
+    characterLevel: number,
+    choices: SpellChoices = {},
+): SpellAttack {
+    const variant = spellVariant(spell, choices.damageType);
+    const base = variant === null ? spell.base : { ...spell.base, dice: variant.dice };
     return {
         name: spell.name,
-        damageType: spell.damageType,
+        damageType: variant?.damageType ?? spell.damageType,
         agonisingBlast: spell.agonisingBlast,
-        ...grow(spell.base, spell.perCantripTier, cantripTier(characterLevel) - 1),
+        ...grow(base, spell.growth, growthSteps(spell, characterLevel, choices.slot)),
     };
 }

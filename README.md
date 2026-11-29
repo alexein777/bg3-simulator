@@ -89,7 +89,11 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
    "2 beams".
    - A spell card picks a cantrip (Fire Bolt, Ray of Frost, Bone Chill,
      Shocking Grasp, Thorn Whip, Eldritch Blast), which grows at character
-     level 5 and 10.
+     level 5 and 10, or a leveled spell (Guiding Bolt, Chromatic Orb,
+     Inflict Wounds, Scorching Ray) with a **Spell slot** from its level to
+     6: higher slots add dice, or rays for Scorching Ray. Slots aren't spent,
+     and the card says when a full caster of your level wouldn't have that
+     slot yet. Chromatic Orb also picks its damage type.
    - Or it picks **Custom spell attack**: type its name, damage dice, damage
      type and number of attack rolls, and the run rolls exactly that. It
      starts as a copy of the spell the card had.

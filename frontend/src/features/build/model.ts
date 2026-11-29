@@ -9,6 +9,7 @@ import {
     DEFAULT_SPELL,
     spellAttackAt,
     spellById,
+    spellVariant,
     type CustomSave,
     type CustomSpell,
     type SpellId,
@@ -106,9 +107,23 @@ export type SaveCast = {
     save: CustomSave;
 };
 
+/**
+ * A catalog spell that makes attack rolls. `slot` and `damageType` are its
+ * choices (SpellChoices): absent means its own slot level and first damage
+ * type. Slots are never spent (D15).
+ */
+export type CatalogSpellCast = {
+    id: string;
+    kind: 'spell';
+    spellId: SpellId;
+    rollMode: RollMode;
+    slot?: number;
+    damageType?: DamageType;
+};
+
 /** A spell that makes attack rolls, with the roll mode of your attack rolls. */
 export type SpellAttackCast =
-    | { id: string; kind: 'spell'; spellId: SpellId; rollMode: RollMode }
+    | CatalogSpellCast
     | { id: string; kind: 'spell'; spellId: typeof CUSTOM_SPELL; custom: CustomSpell; rollMode: RollMode };
 
 /** A spell cast: it takes a whole action. */
@@ -370,10 +385,45 @@ export function addSpell(build: Build): Build {
         cast = { id, kind: 'spell', spellId: CUSTOM_SAVE, save: { ...last.save } };
     } else if (last?.spellId === CUSTOM_SPELL) {
         cast = { id, kind: 'spell', spellId: CUSTOM_SPELL, custom: { ...last.custom }, rollMode };
+    } else if (last !== null) {
+        // The same spell, slot and damage type.
+        cast = { ...last, id, rollMode };
     } else {
-        cast = { id, kind: 'spell', spellId: last?.spellId ?? DEFAULT_SPELL, rollMode };
+        cast = { id, kind: 'spell', spellId: DEFAULT_SPELL, rollMode };
     }
     return withAttacks(build, [...attacks, cast]);
+}
+
+/** Change the slot a leveled spell is cast with (no-op for anything else); throws if out of range. */
+export function setSpellSlot(build: Build, id: string, slot: number): Build {
+    return withCatalogCast(build, id, (cast) => {
+        const spell = spellById(cast.spellId);
+        spellAttackAt(spell, build.character.level, { slot, damageType: cast.damageType });
+        return { ...cast, slot };
+    });
+}
+
+/** Change the damage type of a spell with variants, e.g. Chromatic Orb (no-op for anything else). */
+export function setSpellVariant(build: Build, id: string, damageType: DamageType): Build {
+    return withCatalogCast(build, id, (cast) => {
+        spellVariant(spellById(cast.spellId), damageType);
+        return { ...cast, damageType };
+    });
+}
+
+export function isCatalogCast(attack: PlannedAttack): attack is CatalogSpellCast {
+    return attack.kind === 'spell' && attack.spellId !== CUSTOM_SPELL && attack.spellId !== CUSTOM_SAVE;
+}
+
+function withCatalogCast(
+    build: Build,
+    id: string,
+    change: (cast: CatalogSpellCast) => CatalogSpellCast,
+): Build {
+    return withAttacks(
+        build,
+        build.turn.attacks.map((a) => (a.id === id && isCatalogCast(a) ? change(a) : a)),
+    );
 }
 
 /** What a cast rolls per hit or save, whichever kind it is, as a starting point for a custom one. */
@@ -391,6 +441,7 @@ function castRolls(build: Build, cast: SpellCast): Omit<CustomSpell, 'name'> {
             const { name: _, agonisingBlast: __, ...rolls } = spellAttackAt(
                 spellById(cast.spellId),
                 build.character.level,
+                { slot: cast.slot, damageType: cast.damageType },
             );
             return rolls;
         }

@@ -18,6 +18,7 @@ import type { Build, PlannedAttack, SaveCast, Scenario, SpellCast, SpellChoice }
 import {
     CUSTOM_SAVE,
     CUSTOM_SPELL,
+    isCatalogCast,
     isSaveCast,
     isWeaponAttack,
     makesAttackRolls,
@@ -25,6 +26,8 @@ import {
     removeAttack,
     setRollMode,
     setSpell,
+    setSpellSlot,
+    setSpellVariant,
     updateCustomSave,
     updateCustomSpell,
 } from '../model';
@@ -35,16 +38,19 @@ import {
     MAX_SPELL_ATTACK_ROLLS,
     MAX_SPELL_DICE,
     TARGET_DAMAGE_TYPES,
+    fullCasterMaxSlot,
     type Ability,
 } from '../rules';
 import {
     CUSTOM_SAVE_NAME,
     CUSTOM_SPELL_NAME,
     DICE,
+    MAX_SPELL_SLOT,
     SPELLS,
     spellById,
     type Die,
     type SaveOutcome,
+    type SpellDefinition,
 } from '../spells';
 import type { BuildIssue } from '../validate';
 import type { BuildUpdater } from './types';
@@ -69,8 +75,8 @@ export const DICE_MODIFIER_LABELS = {
 const SPELL_OPTIONS: SelectOption[] = [
     ...SPELLS.map((spell) => ({
         value: spell.id,
-        label: `${spell.name} (${spell.damageType}, ${spell.range})`,
-        group: 'Cantrips',
+        label: `${spell.name} (${spell.variants ? 'choose a type' : spell.damageType}, ${spell.range})`,
+        group: spell.level === 0 ? 'Cantrips' : `Level ${spell.level} spells`,
     })),
     { value: CUSTOM_SPELL, label: 'Custom spell attack', group: 'Your own' },
     { value: CUSTOM_SAVE, label: 'Custom saving throw spell', group: 'Your own' },
@@ -92,6 +98,24 @@ const SAVE_OUTCOME_OPTIONS = Object.entries(SAVE_OUTCOME_LABELS).map(([value, la
 }));
 
 const DIE_OPTIONS = DICE.map((die) => ({ value: die, label: die }));
+
+const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+/** A leveled spell's slots: its own level up to 6. */
+function slotOptions(spell: SpellDefinition) {
+    return Array.from({ length: MAX_SPELL_SLOT - spell.level + 1 }, (_, i) => {
+        const slot = spell.level + i;
+        return { value: String(slot), label: `Level ${slot}${slot === spell.level ? '' : ' (upcast)'}` };
+    });
+}
+
+/** e.g. "Thunder (3d8 base)", "Fire (2d8 base)": each type with its dice at the spell's own level. */
+function variantOptions(spell: SpellDefinition) {
+    return (spell.variants ?? []).map((variant) => ({
+        value: variant.damageType,
+        label: `${capitalize(variant.damageType)} (${variant.dice}${spell.base.die} base)`,
+    }));
+}
 const DAMAGE_TYPE_OPTIONS = TARGET_DAMAGE_TYPES.map((type) => ({
     value: type,
     label: type[0].toUpperCase() + type.slice(1),
@@ -111,7 +135,10 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
     const context = attackContext(build, attack);
     const custom = attack.kind === 'spell' && attack.spellId === CUSTOM_SPELL ? attack : null;
     const saveCast = isSaveCast(attack) ? attack : null;
-    const spell = attack.kind === 'spell' && !custom && !saveCast ? spellById(attack.spellId) : null;
+    const catalogCast = isCatalogCast(attack) ? attack : null;
+    const spell = catalogCast ? spellById(catalogCast.spellId) : null;
+    const slot = spell && catalogCast && spell.level > 0 ? (catalogCast.slot ?? spell.level) : null;
+    const fullCasterSlot = fullCasterMaxSlot(build.character.level);
     // A weapon attack compiles only when its hand holds a weapon.
     const step = context || attack.kind === 'spell' ? compileAttack(build, scenario, attack, index) : null;
     const summary = step && isAttackStep(step) ? summarizeStep(step) : null;
@@ -178,6 +205,28 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                     onChange={(choice) => update((b) => setSpell(b, attack.id, choice as SpellChoice))}
                 />
             ) : null}
+            {spell && catalogCast && (slot !== null || spell.variants) ? (
+                <div className="grid-2">
+                    {slot !== null ? (
+                        <SelectField
+                            id={`spell-slot-${attack.id}`}
+                            label="Spell slot"
+                            value={String(slot)}
+                            options={slotOptions(spell)}
+                            onChange={(value) => update((b) => setSpellSlot(b, attack.id, Number(value)))}
+                        />
+                    ) : null}
+                    {spell.variants ? (
+                        <SelectField
+                            id={`spell-variant-${attack.id}`}
+                            label="Damage type"
+                            value={catalogCast.damageType ?? spell.variants[0].damageType}
+                            options={variantOptions(spell)}
+                            onChange={(value) => update((b) => setSpellVariant(b, attack.id, value as DamageType))}
+                        />
+                    ) : null}
+                </div>
+            ) : null}
             {custom ? <CustomSpellFields cast={custom} update={update} /> : null}
             {saveCast ? <CustomSaveFields cast={saveCast} update={update} /> : null}
             {makesAttackRolls(attack) ? (
@@ -208,6 +257,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                             </li>
                         ) : null}
                         {custom ? <li className="chip">Spell attack</li> : null}
+                        {slot !== null ? <li className="chip">Level {slot} slot</li> : null}
                         {summary.sneakAttack ? (
                             <li className="chip chip-gold">
                                 Sneak Attack {summary.sneakAttack}{' '}
@@ -246,6 +296,12 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
             ) : null}
             {sneakNote ? <p className="hint">{sneakNote}</p> : null}
             {spell?.note ? <p className="hint">{spell.note}</p> : null}
+            {slot !== null && slot > fullCasterSlot ? (
+                <p className="hint">
+                    A full caster gets level {slot} slots at character level {2 * slot - 1}; this
+                    build is level {build.character.level}. Slots aren't spent here.
+                </p>
+            ) : null}
             {custom ? (
                 <p className="hint">
                     Rolls exactly these numbers: it doesn't grow with level, and Agonising Blast

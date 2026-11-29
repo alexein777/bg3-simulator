@@ -8,6 +8,7 @@ import {
     DEFAULT_SCENARIO,
     addSpell,
     setSpell,
+    setSpellSlot,
     updateCharacter,
     updateCustomSave,
     updateCustomSpell,
@@ -168,6 +169,15 @@ test('a save spell reports its DC, and the conditions name the save bonuses', ()
     // A turn with saves says so even when every bonus is +0.
     const plain = render({ run: withSaves(DEFAULT_SCENARIO), baseline: null, generatedAt: AT });
     expect(text(plain.doc.querySelector('.report-conditions'))).toContain('no resistances · save bonuses +0 ·');
+});
+
+test('a leveled spell shows its slot in the report', () => {
+    const ray = setSpellSlot(setSpell(AGONISING_WARLOCK.build, 'attack-1', 'scorching_ray'), 'attack-1', 4);
+    const { doc } = render({ run: finishedRun(ray, 20), baseline: null, generatedAt: AT });
+
+    expect(text(doc.querySelector('section[aria-label="Build: Agonising Warlock 5"] .attack-card'))).toBe(
+        '1 Scorching Ray Action +7 to hit · 2d6 fire 5 rays, each rolls to hit Level 4 slot',
+    );
 });
 
 describe('a turn of only saves, compared with an attacking A', () => {

@@ -20,6 +20,15 @@ export const MAX_ENCHANTMENT = 3;
 // 2nd). The API allows up to 20 attack rolls per step.
 export const MAX_SPELL_DICE = 20;
 export const MAX_SPELL_ATTACK_ROLLS = 10;
+
+/**
+ * The highest spell slot level a full caster has at a character level: level-N
+ * slots arrive at level 2N - 1 (bg3.wiki, Spells, the "Spell slots" table).
+ * Pact Magic and multiclassing differ, so the UI only hints with it.
+ */
+export function fullCasterMaxSlot(characterLevel: number): number {
+    return Math.min(6, Math.ceil(characterLevel / 2));
+}
 export const EXTRA_DAMAGE_DICE = ['1d4', '1d6', '1d8', '1d10', '1d12', '2d6'] as const;
 export const EXTRA_DAMAGE_TYPES: readonly DamageType[] = [
     'fire',

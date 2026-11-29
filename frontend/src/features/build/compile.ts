@@ -248,7 +248,10 @@ export function spellCritThreshold(character: Character): number {
 export function castSpellAttack(build: Build, cast: SpellAttackCast): SpellAttack {
     return cast.spellId === CUSTOM_SPELL
         ? customSpellAttack(cast.custom)
-        : spellAttackAt(spellById(cast.spellId), build.character.level);
+        : spellAttackAt(spellById(cast.spellId), build.character.level, {
+              slot: cast.slot,
+              damageType: cast.damageType,
+          });
 }
 
 function compileSpell(build: Build, cast: SpellCast, index: number): TurnStepRequest {

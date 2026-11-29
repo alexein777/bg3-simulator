@@ -100,14 +100,15 @@ Sources accessed 2026-11-11. The UI sends save steps from S11c (custom saving-th
 
 [Damage]: https://bg3.wiki/wiki/Damage
 
-## Spells (S9a: cantrips with attack rolls; S9g: one generic shape; S9c: custom spell attacks; `frontend/src/features/build/spells.ts`, `compile.ts`)
+## Spells (S9a: cantrips with attack rolls; S9g: one generic shape; S9c: custom spell attacks; S9b: leveled spells; `frontend/src/features/build/spells.ts`, `compile.ts`)
 
-Sources accessed 2026-11-09. The engine has no spell concept: a cast compiles to
+Sources accessed 2026-11-09 (cantrips) and 2026-11-29 (leveled spells). The engine has no spell concept: a cast compiles to
 an ordinary attack step, and Eldritch Blast's beams use `attack_count` (S8).
 
-Every spell is data in one shape (S9g): base rolls (dice, die, attack rolls),
-what each cantrip tier adds (`{dice, attackRolls}`), whether Agonising Blast
-applies, and display fields. `spellAttackAt` resolves an entry at a character
+Every spell is data in one shape (S9g): its level (0 for a cantrip), base
+rolls (dice, die, attack rolls), what each growth step adds (`{dice,
+attackRolls}`: a cantrip tier, or a slot above the spell's level), damage
+type variants, whether Agonising Blast applies, and display fields. `spellAttackAt` resolves an entry at a character
 level into a `SpellAttack` in plain numbers, and `compileSpellAttack` compiles
 that with no rule depending on which spell it is.
 
@@ -117,6 +118,11 @@ that with no rule depending on which spell it is.
 | One spellcasting ability per character (INT, WIS or CHA), Intelligence by default | `Character.spellcastingAbility` | BG3 ties the ability to the class, and uses Intelligence for custom characters without one ([Saving throw]). One choice per character is a project rule; it covers multiclass characters casting from one class | Project rule |
 | Cantrips: Fire Bolt 1d10 fire, Ray of Frost 1d8 cold, Bone Chill 1d8 necrotic (ranged, 18 m); Shocking Grasp 1d8 lightning (melee, 1.5 m); Thorn Whip 1d6 piercing (melee spell attack, 9 m); Eldritch Blast 1d10 force per beam (18 m). Each costs an action | `SPELLS`, pinned by `spells.test.ts` | BG3-confirmed ([Fire Bolt], [Ray of Frost], [Bone Chill], [Shocking Grasp], [Thorn Whip], [Eldritch Blast]) | Matches |
 | Cantrips gain a die at **character** level 5 and 10. Eldritch Blast gains a beam instead (2 at 5, 3 at 10), each with its own attack roll | `cantripTier`; `perCantripTier` is `{dice: 1}`, or `{attackRolls: 1}` for Eldritch Blast; `spellAttackAt` | BG3-confirmed ([Fire Bolt]: character level, not class level; [Eldritch Blast]) | Matches |
+| Leveled spells (S9b): Guiding Bolt 4d6 radiant (level 1, 18 m); Chromatic Orb 3d8 thunder, or 2d8 acid, cold, fire, lightning or poison (level 1, 18 m); Inflict Wounds 3d10 necrotic (level 1, melee spell attack, 1.5 m); Scorching Ray three rays of 2d6 fire, each its own ranged spell attack (level 2, 18 m). Each costs an action and a slot | `SPELLS`, pinned by `spells.test.ts`; Chromatic Orb's types are `variants`, each with its own base dice | BG3-confirmed ([Guiding Bolt], [Chromatic Orb], [Inflict Wounds], [Scorching Ray]) | Matches |
+| Upcasting: +1d6 (Guiding Bolt), +1d8 (Chromatic Orb), +1d10 (Inflict Wounds) per slot above the spell's level; Scorching Ray +1 ray per slot above 2nd. Slots run from 1 to 6 | `growth` per slot; the card's "Spell slot" picks one (the spell's level by default); `spellAttackAt` rejects a slot out of range | BG3-confirmed (each spell's page; [Spells] slot table) | Matches |
+| Which slot a build can cast: a full caster gets level-N slots at character level 2N−1 | No limit: a card picks any slot from the spell's level to 6, and hints when it's above `fullCasterMaxSlot` (non-blocking). Slots aren't spent (D15) | BG3-confirmed for full casters ([Spells]); Pact Magic and multiclassing differ, so it's a hint only. Project rule | Hint |
+| Guiding Bolt and Chromatic Orb are ranged spell attacks | Display only ("Ranged spell attack" chip) | Inferred from their 18 m range: the wiki says "Attack Roll" without a type | Inferred |
+| Not modeled: Guiding Bolt's advantage on the next attack against the target; Chromatic Orb's surface (the 2d8 types) | The cards say so | | Not modeled |
 | Agonising Blast: Eldritch Blast adds the Charisma modifier, unless negative, to each beam | A flat component on the step of any spell flagged `agonisingBlast` (only Eldritch Blast is), so every beam gets it | BG3-confirmed ([Agonising Blast]) | Matches |
 | Crits double spell damage dice, as for weapons | The engine's crit rule | BG3-confirmed ([Critical hit]) | Matches |
 | Improved Critical Hit (Champion) lowers spell attacks' crit threshold too | `crit_min` starts from `critThreshold` | BG3-inferred: the wiki says "while attacking", with no weapon-only limit. **Product owner decision, 2026-11-09** | Applied |
@@ -124,7 +130,7 @@ that with no rule depending on which spell it is.
 | Bless, advantage and disadvantage, and Halfling Luck apply to spell attack rolls | Same components and spec as weapons | BG3-confirmed for Bless ("attack rolls", [Bless]); Halfling Luck rerolls any attack roll's natural 1 | Matches |
 | Weapon-only features don't apply to spells: Sneak Attack, GWF, Savage Attacker, GWM and Sharpshooter All In, Archery, Duelling, enchantment, extra weapon damage | `compileSpellAttack` adds none of them; tested | BG3-confirmed: each feature's text is about weapon attacks | Matches |
 | A cast takes a whole action. Extra Attack only extends the Attack action, for weapon and unarmed attacks | A cast costs attacks-per-action units in the compiled budget. That is exact: `m + a·c ≤ a·A ⟺ ⌈m/a⌉ + c ≤ A` | BG3-confirmed ([Extra Attack]) | Exact |
-| Spell slots | Not spent (cantrips need none; for leveled spells see S9b) | Project rule D15 | n/a |
+| Spell slots | Not spent: a cast picks a slot for its damage only | Project rule D15 | n/a |
 | Custom spell attack: the user types the name, damage dice (1–20 of d4–d12), damage type and attack rolls (1–10). It rolls exactly that, with the same spell attack roll, crit threshold, Bless and roll mode as catalog spells. It doesn't grow with level, and Agonising Blast doesn't apply | `CustomSpell`, `customSpellAttack`, `castSpellAttack`; a blank name compiles as "Custom spell" | Project rule (product owner, 2026-11-11, D16). Agonising Blast is for Eldritch Blast only (BG3-confirmed, [Agonising Blast]); a custom copy of Eldritch Blast doesn't get it | Project rule |
 | Custom saving-throw spell (S11c): the user types the name, damage dice (1–20 of d4–d12), damage type, the save's ability and what a success does (half or no damage). It forces a save against the spell save DC, takes a whole action, and has no roll mode, crit, Bless, Agonising Blast or Sneak Attack. The target rolls normally | `CustomSave`, `customSpellSave`, `compileSpellSave` | Project rule (product owner, 2026-11-11 and 2026-11-29). Advantage on saves comes from the target in BG3 (e.g. Magic Resistance), so it isn't on the cast; the target's advantage, disadvantage and Halfling Luck on saves aren't in the UI yet | Project rule |
 | Spell save DC = 8 + proficiency + spellcasting modifier | `spellSaveDc`; shown under Spellcasting, on save cards and in the report | BG3-confirmed ([Saving throw]) | Matches |
@@ -132,6 +138,10 @@ that with no rule depending on which spell it is.
 | Not modeled: Produce Flame (the wiki doesn't say whether its throw is an attack roll); Shocking Grasp's advantage against metal armour (the card says so, and the user sets Advantage); Ray of Frost's double damage on a Wet target | | | Not modeled |
 
 [Spellcasting ability]: https://bg3.wiki/wiki/Spellcasting_ability
+[Guiding Bolt]: https://bg3.wiki/wiki/Guiding_Bolt
+[Chromatic Orb]: https://bg3.wiki/wiki/Chromatic_Orb
+[Inflict Wounds]: https://bg3.wiki/wiki/Inflict_Wounds
+[Spells]: https://bg3.wiki/wiki/Spells
 [Saving throw]: https://bg3.wiki/wiki/Saving_throw
 [Fire Bolt]: https://bg3.wiki/wiki/Fire_Bolt
 [Ray of Frost]: https://bg3.wiki/wiki/Ray_of_Frost

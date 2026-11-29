@@ -427,6 +427,57 @@ describe('BuildSimulator', () => {
         });
     });
 
+    describe('leveled spells', () => {
+        test('Scorching Ray upcast to a level 4 slot fires five rays, and the card says when that is beyond the level', async () => {
+            const fetchMock = stubApi({ ok: true, body: response(20) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+            const card = attackCard(1);
+
+            await user.selectOptions(within(card).getByLabelText('Spell'), 'scorching_ray');
+
+            expect(within(card).getByLabelText('Spell slot')).toHaveValue('2');
+            expect(card.querySelector('.attack-summary')).toHaveTextContent('+7 to hit · 2d6 fire');
+            expect(within(card).getByText('3 rays, each rolls to hit')).toBeInTheDocument();
+            expect(within(card).getByText('Level 2 slot')).toBeInTheDocument();
+            expect(within(card).queryByText(/full caster/)).toBeNull();
+
+            await user.selectOptions(within(card).getByLabelText('Spell slot'), '4');
+
+            expect(within(card).getByText('5 rays, each rolls to hit')).toBeInTheDocument();
+            expect(within(card).getByText('Level 4 slot')).toBeInTheDocument();
+            expect(
+                within(card).getByText(
+                    "A full caster gets level 4 slots at character level 7; this build is level 5. Slots aren't spent here.",
+                ),
+            ).toBeInTheDocument();
+            await runAndSettle(user);
+            const step = attackStep(sentRequests(fetchMock)[0].plan.steps[0]);
+            expect(step.name).toBe('1. Scorching Ray');
+            expect(step.attack_count).toBe(5);
+            expect(step.attack.damage.components[0]).toMatchObject({ pool_label: '2d6', damage_type: 'fire' });
+        });
+
+        test("Chromatic Orb's damage type changes its dice", async () => {
+            stubApi();
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+            const card = attackCard(1);
+            await user.selectOptions(within(card).getByLabelText('Spell'), 'chromatic_orb');
+
+            expect(within(card).getByLabelText('Damage type')).toHaveValue('thunder');
+            expect(card.querySelector('.attack-summary')).toHaveTextContent('3d8 thunder');
+
+            await user.selectOptions(within(card).getByLabelText('Damage type'), 'fire');
+            await user.selectOptions(within(card).getByLabelText('Spell slot'), '3');
+
+            expect(card.querySelector('.attack-summary')).toHaveTextContent('4d8 fire');
+            expect(within(card).getByText(/leave a surface: not modeled/)).toBeInTheDocument();
+        });
+    });
+
     describe('custom spell attacks', () => {
         test('a custom spell attack sends exactly the numbers typed in', async () => {
             const fetchMock = stubApi({ ok: true, body: response(20) });

@@ -4,8 +4,8 @@ Last updated 2026-11-11: P1, P2, S7, U2, D12 (margin), E1 (report), R1
 (target resistances), S8 (several attack rolls), S9a (cantrips), S9g (a
 generic spell attack), S9c (custom spell attacks), S11a (saving throws in
 the engine), S11s (save statistics), S11c (custom save spells and target
-save bonuses in the UI) and S11d (save statistics in the results) done, P3
-deferred. Read alongside
+save bonuses in the UI), S11d (save statistics in the results) and S9b
+(leveled attack spells with slots) done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -132,6 +132,12 @@ the product owner's approval.
     and the report, and save rows in the comparison with A. Empty attack
     rates show "–" and their chart tabs are disabled. Turns of only saves
     run. Saves get no chart tab, because they don't depend on AC.
+28. **S9b leveled attack spells (2026-11-29, `master`).** Guiding Bolt,
+    Chromatic Orb (with its damage types), Inflict Wounds and Scorching Ray
+    as catalog templates, with a slot picker from the spell's level to 6.
+    There is a non-blocking full-caster hint, and slots aren't spent (D15).
+    No engine or compile change. Chrome: 32.65 per turn against an analytic
+    32.83.
 
 ## Uncommitted work (product owner's)
 
@@ -178,16 +184,10 @@ tested thoroughly ("do not one-shot everything"). Engine first, presets after
 (product owner, 2026-11-11, D16): generic mechanisms and the UI to use them
 directly come before catalog entries built on them.
 
-1. **S9b: leveled attack spells with a slot level (presets).**
-   - Guiding Bolt, Inflict Wounds, Chromatic Orb and Scorching Ray, each a
-     catalog entry with slot growth (the base slot, and what each slot above
-     it adds, in the `{dice, attackRolls}` shape) and a slot selector on the
-     card.
-   - Slots aren't spent (D15).
-   - Every number is checked against bg3.wiki.
-2. **S11b: save spells as presets:** Toll the Dead, Sacred Flame and
-   Fireball, checked against bg3.wiki.
-3. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
+1. **S11b: save spells as presets:** Toll the Dead, Sacred Flame and
+   Fireball, checked against bg3.wiki. The catalog shape needs a save kind
+   (ability, half or none), using the same slot growth as S9b.
+2. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
    1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex). It doesn't
    apply to saves.
 

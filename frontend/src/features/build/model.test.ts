@@ -19,6 +19,8 @@ import {
     setOffHand,
     setRollMode,
     setSpell,
+    setSpellSlot,
+    setSpellVariant,
     turnResources,
     updateAbilities,
     updateCharacter,
@@ -540,5 +542,74 @@ describe("the target's save bonuses", () => {
         expect(scenario.saves).toEqual({ ...DEFAULT_SCENARIO.saves, dexterity: 4 });
         expect(updateTargetSave(scenario, 'wisdom', -2).saves).toMatchObject({ dexterity: 4, wisdom: -2 });
         expect(DEFAULT_SCENARIO.saves.dexterity).toBe(0);
+    });
+});
+
+describe('leveled spells: slot and damage type', () => {
+    // Fighter 5 with Action Surge: two actions, two attacks per Attack action.
+    const caster = () =>
+        updateTurn(updateCharacter(withoutAttacks(FIGHTER), { level: 5, attacksPerAction: 2 }), {
+            actionSurge: true,
+        });
+    const ray = () => setSpell(addSpell(caster()), 'attack-1', 'scorching_ray');
+
+    test('a new leveled spell has no slot set: it is cast at its own level', () => {
+        expect(ray().turn.attacks[0]).toEqual({ id: 'attack-1', kind: 'spell', spellId: 'scorching_ray', rollMode: 'normal' });
+    });
+
+    test('the slot and damage type are set per cast, and checked', () => {
+        const upcast = setSpellSlot(ray(), 'attack-1', 4);
+        const orb = setSpellVariant(setSpell(addSpell(caster()), 'attack-1', 'chromatic_orb'), 'attack-1', 'fire');
+
+        expect(upcast.turn.attacks[0]).toMatchObject({ spellId: 'scorching_ray', slot: 4 });
+        expect(orb.turn.attacks[0]).toMatchObject({ spellId: 'chromatic_orb', damageType: 'fire' });
+        expect(setSpellSlot(orb, 'attack-1', 2).turn.attacks[0]).toMatchObject({ slot: 2, damageType: 'fire' });
+        expect(() => setSpellSlot(ray(), 'attack-1', 1)).toThrow('Scorching Ray needs a slot from level 2 to 6, not 1');
+        expect(() => setSpellVariant(orb, 'attack-1', 'radiant')).toThrow("Chromatic Orb can't deal radiant damage");
+        expect(() => setSpellVariant(upcast, 'attack-1', 'cold')).toThrow('Scorching Ray has no damage type to choose');
+    });
+
+    test('slots and types touch only catalog spells', () => {
+        const build = addSpell(addAttack(caster(), 'main'));
+        const save = setSpell(build, 'attack-2', 'custom_save');
+        const custom = setSpell(build, 'attack-2', 'custom');
+
+        expect(setSpellSlot(build, 'attack-1', 3)).toEqual(build);
+        expect(setSpellSlot(save, 'attack-2', 3)).toEqual(save);
+        expect(setSpellVariant(custom, 'attack-2', 'fire')).toEqual(custom);
+    });
+
+    test('picking another spell drops the slot and type; picking the same keeps them', () => {
+        const upcast = setSpellSlot(ray(), 'attack-1', 4);
+
+        expect(setSpell(upcast, 'attack-1', 'scorching_ray')).toEqual(upcast);
+        expect(setSpell(upcast, 'attack-1', 'inflict_wounds').turn.attacks[0]).toEqual({
+            id: 'attack-1',
+            kind: 'spell',
+            spellId: 'inflict_wounds',
+            rollMode: 'normal',
+        });
+    });
+
+    test('adding a spell repeats the last one with its slot and type', () => {
+        const orb = setSpellSlot(
+            setSpellVariant(setSpell(addSpell(caster()), 'attack-1', 'chromatic_orb'), 'attack-1', 'cold'),
+            'attack-1',
+            3,
+        );
+
+        expect(addSpell(orb).turn.attacks[1]).toEqual({ ...orb.turn.attacks[0], id: 'attack-2' });
+    });
+
+    test('a custom copy keeps the upcast numbers', () => {
+        const upcast = setSpellSlot(ray(), 'attack-1', 4);
+        const orb = setSpellVariant(setSpell(addSpell(caster()), 'attack-1', 'chromatic_orb'), 'attack-1', 'fire');
+
+        expect(setSpell(upcast, 'attack-1', 'custom').turn.attacks[0]).toMatchObject({
+            custom: { name: 'Custom spell', dice: 2, die: 'd6', damageType: 'fire', attackRolls: 5 },
+        });
+        expect(setSpell(orb, 'attack-1', 'custom_save').turn.attacks[0]).toMatchObject({
+            save: { dice: 2, die: 'd8', damageType: 'fire' },
+        });
     });
 });

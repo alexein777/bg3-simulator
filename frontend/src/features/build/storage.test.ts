@@ -104,6 +104,28 @@ describe('parseBuild', () => {
         expect(parseBuild(structuredClone(build))).toEqual(build);
     });
 
+    test("keeps a leveled spell's slot and type; absent ones stay absent", () => {
+        const warlock = AGONISING_WARLOCK.build;
+        const casts = [
+            { id: 'attack-1', kind: 'spell', spellId: 'scorching_ray', rollMode: 'normal', slot: 6 },
+            { id: 'attack-2', kind: 'spell', spellId: 'chromatic_orb', rollMode: 'advantage', slot: 1, damageType: 'poison' },
+            { id: 'attack-3', kind: 'spell', spellId: 'guiding_bolt', rollMode: 'normal' },
+        ] as const;
+        const build = { ...warlock, turn: { ...warlock.turn, attacks: [...casts] } };
+
+        expect(parseBuild(structuredClone(build))).toEqual(build);
+    });
+
+    test('drops a slot on a cantrip, and a damage type on a spell without a choice', () => {
+        const warlock = AGONISING_WARLOCK.build;
+        const stray = edited(warlock, (b) => {
+            b.turn.attacks[0].slot = 3;
+            b.turn.attacks[0].damageType = 'fire';
+        });
+
+        expect(parseBuild(stray)).toEqual(warlock);
+    });
+
     test('keeps a custom saving-throw spell as typed, with no roll mode', () => {
         const cast = {
             id: 'attack-2',
@@ -166,6 +188,9 @@ describe('parseBuild', () => {
         ['an unknown attack kind', (b) => (b.turn.attacks[0].kind = 'prayer'), 'build.turn.attacks[0].kind should be one of weapon, spell'],
         ['an unknown spell', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'wish' }), 'build.turn.attacks[0].spellId should be one of fire_bolt'],
         ['a spell without a spell', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell' }), 'build.turn.attacks[0].spellId'],
+        ['a slot below the spell level', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'scorching_ray', slot: 1 }), 'build.turn.attacks[0].slot should be a whole number from 2 to 6'],
+        ['a slot above 6', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'guiding_bolt', slot: 7 }), 'build.turn.attacks[0].slot should be a whole number from 1 to 6'],
+        ['a type the spell can not deal', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'chromatic_orb', damageType: 'radiant' }), 'build.turn.attacks[0].damageType should be one of thunder, acid, cold, fire, lightning, poison'],
         ['a save spell without its numbers', (b) => (b.turn.attacks[0] = { id: 'x', kind: 'spell', spellId: 'custom_save' }), 'build.turn.attacks[0].save should be an object'],
         ['an unknown save ability', (b) => (b.turn.attacks[0] = withSave({ ability: 'luck' })), 'build.turn.attacks[0].save.ability should be one of strength, dexterity'],
         ['an unknown save outcome', (b) => (b.turn.attacks[0] = withSave({ onSuccess: 'quarter' })), 'build.turn.attacks[0].save.onSuccess should be one of half, none'],

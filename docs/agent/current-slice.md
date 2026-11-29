@@ -1,116 +1,157 @@
 # Current slice
 
-**S11d: save statistics in the results**
+**S9b: leveled attack spells with a slot level (presets)**
 
 **Status:** `verified` (2026-11-29). The commit follows this file.
 
-**Goal:** the results show the save statistics (failed saves, damage per
-save) as their own group, and an empty attack statistic (a turn with no
-attack rolls) shows as empty rather than 0%. A turn of only saves can run.
+**Goal:** a spell card can cast Guiding Bolt, Chromatic Orb, Inflict Wounds
+or Scorching Ray with a chosen slot level. The slot changes the damage (or
+the rays) and is never spent. They are templates over the generic spell
+attack (S9g), so compile and the engine don't change.
 
-Product owner, 2026-11-29: "Go" (S11d, after S11c).
+Product owner, 2026-11-29: "We keep it as-is. Let's go then with S9b -
+leveled spells". D15: a slot can be chosen to change damage, and slots
+aren't spent.
+
+## Rules (bg3.wiki, accessed 2026-11-29)
+
+| Spell | Level | Damage | Per slot above | Attack | Range |
+|---|---|---|---|---|---|
+| Guiding Bolt | 1 | 4d6 radiant | +1d6 | "Attack Roll" (type not stated) | 18 m |
+| Chromatic Orb | 1 | 3d8 thunder, or 2d8 acid, cold, fire, lightning or poison | +1d8 | "Attack Roll" (type not stated) | 18 m |
+| Inflict Wounds | 1 | 3d10 necrotic | +1d10 | melee spell attack | 1.5 m |
+| Scorching Ray | 2 | 3 rays of 2d6 fire, each its own attack roll | +1 ray | ranged spell attack | 18 m |
+
+- Each costs an action and a slot of its level or higher. Slots run from
+  level 1 to 6.
+- **Full casters:** level-N slots arrive at character level 2N−1 (bg3.wiki,
+  Spells, the "Spell slots" table, 1 to 12). Pact Magic and multiclass
+  levels differ.
+- **Not modeled** (each card says so):
+  - Guiding Bolt's advantage on the next attack against the target;
+  - Chromatic Orb's surface (for the 2d8 types).
+- Guiding Bolt and Chromatic Orb show as ranged spell attacks. That's
+  inferred from their 18 m range (the wiki doesn't say), and is for display
+  only.
 
 ## Design
 
-- **`api/types.ts`:** `TurnMetrics` gains `failed_save_rate` and
-  `mean_damage_per_save`; the four attack rates become `number | null`.
-- **`acChart.ts`:**
-  - a `Statistic` base type (id, description, column, unit, value). The
-    value is `number | null`, and units are `average` (2 decimals),
-    `damage` or `percent`. `ChartStat` extends it with the chart's text;
-  - `SAVE_STAT_LIST` holds the failed saves and damage per save;
-  - `plotPoints` drops empty values;
-  - `formatStat` and `formatChange` go by unit, not by the `mean` id.
-- **Saves get no chart tab:** a save doesn't depend on AC, so its line would
-  be flat. The tile says "the same at every AC".
-- **Results tiles (`StatGrid`):**
-  - Hit and Crit chance show "–" with "no attack rolls";
-  - a "Saving throws" group (Failed saves, Damage per save) shows when the
-    run made saves;
-  - the report uses the same component.
-- **Live chart:**
-  - tabs with no values are disabled (`SegmentOption.disabled`), and the
-    chart falls back to DPT;
-  - the DPT readout names the hit chance and failed saves when they exist.
-- **Report:**
-  - the comparison table gets save rows when either run made saves, and
-    "–" for empty values;
-  - a stat chart with no values says why;
-  - the AC tables show "–".
-- **Validation:** S11c's temporary block on turns of only saves is removed.
+- **`spells.ts`:**
+  - `SpellDefinition.level`: 0 for a cantrip, else the lowest slot;
+  - `perCantripTier` becomes `growth`: one step is a cantrip tier for a
+    cantrip, or a slot above the spell's level for a leveled spell;
+  - `variants`: Chromatic Orb's damage types, each with its own base dice;
+  - `spellAttackAt(spell, characterLevel, {slot, damageType})` throws on a
+    slot out of range, a slot for a cantrip, or an unknown variant;
+  - `rollsName` for Scorching Ray is 'rays'.
+- **`model.ts`:**
+  - a catalog cast can have `slot` and `damageType`; absent means the
+    lowest slot or the first variant;
+  - `setSpellSlot` and `setSpellVariant`;
+  - `setSpell` drops both, `addSpell` repeats them, and converting to a
+    custom spell copies the upcast numbers.
+- **`rules.ts`:** `MAX_SPELL_SLOT = 6`, and `fullCasterMaxSlot(level)`.
+- **UI:**
+  - the Spell select groups "Level 1 spells" and "Level 2 spells";
+  - a leveled card has a "Spell slot" select (its level to 6);
+  - Chromatic Orb has a "Damage type" select ("Thunder (3d8)", "Fire
+    (2d8)"…);
+  - a chip like "Level 3 slot", in the report too;
+  - a non-blocking hint when the slot is above a full caster's at the
+    character level.
+- **Storage:**
+  - slot and type are validated;
+  - absent stays absent;
+  - a slot on a cantrip is dropped.
+- **Engine, API and compile functions:** unchanged.
 
 ## Acceptance criteria
 
-1. acChart: formatting by unit (unchanged output for existing stats);
-   `plotPoints` skips nulls; the save stats read the metrics.
-2. Results panel:
-   - save tiles appear only with saves;
-   - an empty hit or crit chance shows "–";
-   - disabled tabs and the DPT fallback;
-   - the readout.
-3. Report:
-   - save tiles;
-   - comparison rows, with "–" where empty;
-   - no crash on a save-only run, and the "doesn't apply" text;
-   - tables.
-4. UI: the Warlock's spell becomes a save, the turn runs, and the request
-   and results are right.
-5. Gates are green, and a real Chrome check (save-only, desktop and 390 px).
+1. The catalog is pinned to the wiki numbers, and scaling is checked by slot:
+   - Scorching Ray: 3, 4, 5 and 7 rays at slots 2, 3, 4 and 6;
+   - Inflict Wounds: 3d10 and 8d10;
+   - Guiding Bolt: 4d6 and 9d6;
+   - Chromatic Orb: 3d8 thunder, 2d8 fire, 4d8 fire at slot 3.
+
+   Errors are tested.
+2. Model:
+   - set and clear the slot and type;
+   - repeat them;
+   - custom conversion copies the upcast numbers;
+   - invalid inputs throw.
+3. Compile: the exact upcast steps; cantrips are unchanged (fixtures equal).
+4. Storage: round-trip; rejections; a cantrip's slot is dropped.
+5. UI test:
+   - Scorching Ray at slot 4 sends 5 rays of 2d6;
+   - Chromatic Orb's type;
+   - the slot hint.
+
+   Report: the slot chip. Gates are green, and a real Chrome check.
 
 ## Acceptance evidence (2026-11-29)
 
-1. **`acChart.test.ts`:**
-   - the existing format tests pass unchanged after `mean` moved to the
-     `average` unit;
-   - `plotPoints` skips empty values;
-   - the save stats read as "60.3%" and "22.36", with changes "−1.23" and
-     "+5.0 pts";
-   - an empty value is "–" for any unit.
-2. **`AcChart.test.tsx`** (3 tests):
-   - a save-only chart disables Hit % and Crit %, keeps DPT, and reads out
-     "60% failed saves" with no hit chance;
-   - a picked hit chance falls back to DPT;
-   - a save-only A draws no comparison line or readout on the hit chance.
+1. **`spells.test.ts`:**
+   - the catalog's level, base dice, rolls, type, delivery and range for
+     all 10 spells;
+   - growth and `rollsName` per spell;
+   - Chromatic Orb's six variants (only it has any);
+   - 10 slot cases: Scorching Ray 3/4/5/7 rays, Inflict Wounds 3d10/8d10,
+     Guiding Bolt 4d6/9d6, Chromatic Orb 3d8/6d8;
+   - the default slot whatever the character level;
+   - Chromatic Orb fire 2d8 → 4d8 at slot 3, thunder 5d8;
+   - 6 rejections (slot 1 for Scorching Ray, 7, 2.5, a slot on a cantrip,
+     radiant Orb, a type on Inflict Wounds).
+2. **`model.test.ts`** (6 tests):
+   - no slot by default;
+   - set and check slot and type;
+   - only catalog casts are touched;
+   - another spell drops them, and the same spell keeps them;
+   - `addSpell` repeats them;
+   - custom copies keep 5 rays of 2d6 and the Orb's 2d8 fire.
+3. **`compile.test.ts`** (4 tests):
+   - the exact Scorching Ray step at slot 4 (`attack_count` 5) and its "5
+     rays" label;
+   - Inflict Wounds 3d10 → 5d10, Guiding Bolt 5d6, Orb 3d8 thunder → 3d8
+     fire at slot 2;
+   - no Agonising Blast; Spell Sniper 19; the roll mode;
+   - `fullCasterMaxSlot` for 10 levels.
 
-   **`ResultsPanel.test.tsx`** (2 tests): no save group without saves; with
-   saves, the two tiles and "– no attack rolls" for hit and crit.
-3. **`renderReport.test.ts`** (3 tests), a save-only Fireball run against
-   the Fighter:
-   - the save tiles and dashes;
-   - 10 comparison rows, with "–" where a run has no value;
-   - the hit chart says "Agonising Warlock 5's turn makes no attack rolls,
-     so it has no hit chance." with no SVG;
-   - the crit table has dashes.
-4. **`BuildSimulator.test.tsx`:** switching the Warlock's spell to a save
-   leaves Run enabled. One `save` step is sent, and the results show the
-   Saving throws group, two "no attack rolls", a disabled Hit %, and "60%
-   failed saves". `validate.test.ts`: a save-only turn is valid.
-5. **Gates:**
-   - vitest 374/374 in 18 files; `tsc -b`; `vite build` (main bundle 221.4
-     kB, was 220.3);
-   - backend unchanged: pytest 433 passed.
-6. **Real Chrome, against the user's servers** (a save-only 8d6 Fireball vs
-   DEX +2):
-   - 22.39 ±0.16 per turn, against an analytic 22.30;
-   - hit and crit "–" with "no attack rolls";
-   - Saving throws: 60.4% failed, 22.39 per save;
-   - a flat DPT line, the readout "60% failed saves", and dimmed Hit % and
-     Crit % tabs;
-   - at 390 px the tiles stack two per row, and the tabs wrap;
+   The cantrip fixtures are unchanged (byte-equal JSON).
+4. **`storage.test.ts`:**
+   - slots and types round-trip, and absent ones stay absent;
+   - a cantrip's stray slot and type are dropped;
+   - 3 rejections (slot below level, above 6, a type the Orb can't deal).
+5. **UI tests** (2):
+   - the Warlock's card picks Scorching Ray: slot 2, 3 rays, "Level 2
+     slot", no hint;
+   - slot 4 gives 5 rays and the full-caster hint, and the request has
+     `attack_count` 5 of 2d6 fire;
+   - Chromatic Orb thunder 3d8 becomes fire at slot 3, 4d8.
+
+   Report test: "1 Scorching Ray Action +7 to hit · 2d6 fire 5 rays, each
+   rolls to hit Level 4 slot".
+6. **Gates:**
+   - vitest 411/411 in 18 files; `tsc -b`; `vite build` (main bundle 224.9
+     kB, was 221.4);
+   - pytest 433 passed. The backend and fixtures are unchanged.
+7. **Real Chrome against the user's servers:** Warlock 5 with Action
+   Surge, Scorching Ray at slot 3 (4 rays), then a fire Chromatic Orb at
+   slot 4 (5d8):
+   - 32.65 ±0.32 per turn against an analytic 32.83; Scorching Ray 18.12
+     (18.2 expected), Chromatic Orb 14.53 (14.63);
+   - the full-caster hint shows on the Orb; at 390 px the slot and type
+     pickers stack;
+   - a fix came out of this check: the type picker read "Fire (2d8)" next
+     to a 5d8 summary, so it now says "Fire (2d8 base)";
    - the harness and the Chrome profiles are removed.
-   - A mixed turn (attacks and saves) was checked in Chrome in S11c, before
-     this slice's tiles. Here it's covered by the comparison test (an
-     attacking A next to a save-only run) and the API test that reports
-     both groups.
 
 ## Open points (minor)
 
-- The page has two "Saving throws" headings: the Target panel's bonuses and
-  the Results group. Each is clear in its own panel.
-- From S11c, now in the roadmap backlog: the target's advantage on saves,
-  and a DC bonus for items.
+- Guiding Bolt's advantage for the next attack and Chromatic Orb's surface
+  aren't modeled (the cards say so).
+- The full-caster hint doesn't know Pact Magic or multiclass slot levels.
 
 ## Immediate next action
 
-S9b (leveled attack spells with a slot level, as presets), when the product
-owner says go.
+S11b (save spells as templates: Toll the Dead, Sacred Flame, Fireball), when
+the product owner says go.

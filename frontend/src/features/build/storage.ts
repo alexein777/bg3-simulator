@@ -27,6 +27,7 @@ import {
     type RunSettings,
     type SaveBonuses,
     type Scenario,
+    type CatalogSpellCast,
     type SpellAttackCast,
     type TargetDefense,
     type Turn,
@@ -55,7 +56,15 @@ import {
     TARGET_DAMAGE_TYPES,
     type Ability,
 } from './rules';
-import { DICE, SAVE_OUTCOMES, SPELL_IDS, type CustomSave } from './spells';
+import {
+    DICE,
+    MAX_SPELL_SLOT,
+    SAVE_OUTCOMES,
+    SPELL_IDS,
+    spellById,
+    type CustomSave,
+    type SpellId,
+} from './spells';
 import { WEAPONS } from './weapons';
 
 export const STORAGE_KEY = 'bg3-simulator';
@@ -259,7 +268,7 @@ function parseSpellCast(
     rollMode: RollMode,
 ): SpellAttackCast {
     if (spellId !== CUSTOM_SPELL) {
-        return { id, kind: 'spell', spellId, rollMode };
+        return parseCatalogCast(cast, path, id, spellId, rollMode);
     }
     const custom = object(cast.custom, `${path}.custom`);
     const at = (key: string) => `${path}.custom.${key}`;
@@ -276,6 +285,30 @@ function parseSpellCast(
         },
         rollMode,
     };
+}
+
+/**
+ * A catalog spell, with its slot and damage type when it has them: absent ones
+ * stay absent (its lowest slot, its first type). A cantrip's slot, or a type
+ * for a spell without variants, is dropped.
+ */
+function parseCatalogCast(
+    cast: JsonObject,
+    path: string,
+    id: string,
+    spellId: SpellId,
+    rollMode: RollMode,
+): CatalogSpellCast {
+    const spell = spellById(spellId);
+    const parsed: CatalogSpellCast = { id, kind: 'spell', spellId, rollMode };
+    if (spell.level > 0 && cast.slot !== undefined) {
+        parsed.slot = int(cast.slot, `${path}.slot`, spell.level, MAX_SPELL_SLOT);
+    }
+    if (spell.variants !== undefined && cast.damageType !== undefined) {
+        const types = spell.variants.map((variant) => variant.damageType);
+        parsed.damageType = oneOf(cast.damageType, `${path}.damageType`, types);
+    }
+    return parsed;
 }
 
 function parseTurn(raw: unknown, path: string): Turn {

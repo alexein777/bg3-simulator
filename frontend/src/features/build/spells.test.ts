@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import type { DamageType } from '../../api/types';
 import {
     SPELLS,
     SPELL_IDS,
@@ -8,15 +9,18 @@ import {
     grow,
     spellAttackAt,
     spellById,
+    spellVariant,
+    type SpellAttack,
     type SpellDefinition,
     type SpellId,
 } from './spells';
 
 describe('spell catalog', () => {
-    test('pins the BG3 numbers (bg3.wiki, accessed 2026-11-09)', () => {
+    test('pins the BG3 numbers (bg3.wiki: cantrips 2026-11-09, leveled spells 2026-11-29)', () => {
         expect(
             SPELLS.map((s) => [
                 s.name,
+                s.level,
                 `${s.base.dice}${s.base.die}`,
                 s.base.attackRolls,
                 s.damageType,
@@ -24,27 +28,45 @@ describe('spell catalog', () => {
                 s.range,
             ]),
         ).toEqual([
-            ['Fire Bolt', '1d10', 1, 'fire', 'ranged', '18 m'],
-            ['Ray of Frost', '1d8', 1, 'cold', 'ranged', '18 m'],
-            ['Bone Chill', '1d8', 1, 'necrotic', 'ranged', '18 m'],
-            ['Shocking Grasp', '1d8', 1, 'lightning', 'melee', '1.5 m'],
-            ['Thorn Whip', '1d6', 1, 'piercing', 'melee', '9 m'],
-            ['Eldritch Blast', '1d10', 1, 'force', 'ranged', '18 m'],
+            ['Fire Bolt', 0, '1d10', 1, 'fire', 'ranged', '18 m'],
+            ['Ray of Frost', 0, '1d8', 1, 'cold', 'ranged', '18 m'],
+            ['Bone Chill', 0, '1d8', 1, 'necrotic', 'ranged', '18 m'],
+            ['Shocking Grasp', 0, '1d8', 1, 'lightning', 'melee', '1.5 m'],
+            ['Thorn Whip', 0, '1d6', 1, 'piercing', 'melee', '9 m'],
+            ['Eldritch Blast', 0, '1d10', 1, 'force', 'ranged', '18 m'],
+            ['Guiding Bolt', 1, '4d6', 1, 'radiant', 'ranged', '18 m'],
+            ['Chromatic Orb', 1, '3d8', 1, 'thunder', 'ranged', '18 m'],
+            ['Inflict Wounds', 1, '3d10', 1, 'necrotic', 'melee', '1.5 m'],
+            ['Scorching Ray', 2, '2d6', 3, 'fire', 'ranged', '18 m'],
         ]);
         expect(new Set(SPELL_IDS).size).toBe(SPELLS.length);
     });
 
-    test('Eldritch Blast alone grows beams and takes Agonising Blast; the rest grow dice', () => {
-        expect(
-            SPELLS.map((s) => [s.id, s.perCantripTier, s.agonisingBlast, s.rollsName]),
-        ).toEqual([
+    test('Eldritch Blast grows beams and Scorching Ray rays; the rest grow dice', () => {
+        expect(SPELLS.map((s) => [s.id, s.growth, s.agonisingBlast, s.rollsName])).toEqual([
             ['fire_bolt', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
             ['ray_of_frost', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
             ['bone_chill', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
             ['shocking_grasp', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
             ['thorn_whip', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
             ['eldritch_blast', { dice: 0, attackRolls: 1 }, true, 'beams'],
+            ['guiding_bolt', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['chromatic_orb', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['inflict_wounds', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['scorching_ray', { dice: 0, attackRolls: 1 }, false, 'rays'],
         ]);
+    });
+
+    test('Chromatic Orb: 3d8 thunder, or 2d8 of five other types; nothing else has variants', () => {
+        expect(spellById('chromatic_orb').variants).toEqual([
+            { damageType: 'thunder', dice: 3 },
+            { damageType: 'acid', dice: 2 },
+            { damageType: 'cold', dice: 2 },
+            { damageType: 'fire', dice: 2 },
+            { damageType: 'lightning', dice: 2 },
+            { damageType: 'poison', dice: 2 },
+        ]);
+        expect(SPELLS.filter((s) => s.variants !== undefined).map((s) => s.id)).toEqual(['chromatic_orb']);
     });
 
     test('looks spells up by id, and rejects unknown ones', () => {
@@ -87,9 +109,10 @@ describe('spell growth is generic', () => {
     const lance: SpellDefinition = {
         id: 'test_lance' as SpellId,
         name: 'Test Lance',
+        level: 0,
         damageType: 'radiant',
         base: { dice: 2, die: 'd6', attackRolls: 2 },
-        perCantripTier: { dice: 1, attackRolls: 1 },
+        growth: { dice: 1, attackRolls: 1 },
         agonisingBlast: false,
         rollsName: 'lances',
         delivery: 'ranged',
@@ -97,7 +120,7 @@ describe('spell growth is generic', () => {
     };
 
     test('each step adds its dice and attack rolls, and the die stays', () => {
-        expect(grow(lance.base, lance.perCantripTier, 0)).toEqual(lance.base);
+        expect(grow(lance.base, lance.growth, 0)).toEqual(lance.base);
         expect(grow(lance.base, { dice: 3, attackRolls: 0 }, 2)).toEqual({ dice: 8, die: 'd6', attackRolls: 2 });
         expect(grow(lance.base, { dice: 0, attackRolls: 2 }, 2)).toEqual({ dice: 2, die: 'd6', attackRolls: 6 });
     });
@@ -108,6 +131,51 @@ describe('spell growth is generic', () => {
             { name: 'Test Lance', damageType: 'radiant', agonisingBlast: false, dice: 3, die: 'd6', attackRolls: 3 },
             { name: 'Test Lance', damageType: 'radiant', agonisingBlast: false, dice: 4, die: 'd6', attackRolls: 4 },
         ]);
+    });
+});
+
+describe('leveled spells grow with the slot', () => {
+    const at = (id: string, slot?: number, damageType?: DamageType) =>
+        spellAttackAt(spellById(id), 3, { slot, damageType });
+    const rolls = (attack: SpellAttack) => `${attack.attackRolls} x ${attack.dice}${attack.die} ${attack.damageType}`;
+
+    test.each([
+        ['scorching_ray', 2, '3 x 2d6 fire'],
+        ['scorching_ray', 3, '4 x 2d6 fire'],
+        ['scorching_ray', 4, '5 x 2d6 fire'],
+        ['scorching_ray', 6, '7 x 2d6 fire'],
+        ['inflict_wounds', 1, '1 x 3d10 necrotic'],
+        ['inflict_wounds', 6, '1 x 8d10 necrotic'],
+        ['guiding_bolt', 1, '1 x 4d6 radiant'],
+        ['guiding_bolt', 6, '1 x 9d6 radiant'],
+        ['chromatic_orb', 1, '1 x 3d8 thunder'],
+        ['chromatic_orb', 4, '1 x 6d8 thunder'],
+    ] as const)('%s with a level %i slot rolls %s', (id, slot, expected) => {
+        expect(rolls(at(id, slot))).toBe(expected);
+    });
+
+    test('a leveled spell is cast at its own level by default, whatever the character level', () => {
+        expect(at('scorching_ray')).toEqual(at('scorching_ray', 2));
+        expect(spellAttackAt(spellById('guiding_bolt'), 12)).toEqual(spellAttackAt(spellById('guiding_bolt'), 1));
+    });
+
+    test("Chromatic Orb's type picks its dice, and the slot adds 1d8 to either", () => {
+        expect(rolls(at('chromatic_orb', 1, 'fire'))).toBe('1 x 2d8 fire');
+        expect(rolls(at('chromatic_orb', 3, 'fire'))).toBe('1 x 4d8 fire');
+        expect(rolls(at('chromatic_orb', 3, 'thunder'))).toBe('1 x 5d8 thunder');
+        expect(spellVariant(spellById('chromatic_orb'))).toEqual({ damageType: 'thunder', dice: 3 });
+        expect(spellVariant(spellById('fire_bolt'))).toBeNull();
+    });
+
+    test.each([
+        ['scorching_ray', { slot: 1 }, 'Scorching Ray needs a slot from level 2 to 6, not 1'],
+        ['guiding_bolt', { slot: 7 }, 'Guiding Bolt needs a slot from level 1 to 6, not 7'],
+        ['guiding_bolt', { slot: 2.5 }, 'Guiding Bolt needs a slot from level 1 to 6, not 2.5'],
+        ['fire_bolt', { slot: 1 }, 'Fire Bolt is a cantrip: it takes no spell slot'],
+        ['chromatic_orb', { damageType: 'radiant' }, "Chromatic Orb can't deal radiant damage"],
+        ['inflict_wounds', { damageType: 'fire' }, 'Inflict Wounds has no damage type to choose'],
+    ] as const)('%s with %j is rejected', (id, choices, message) => {
+        expect(() => spellAttackAt(spellById(id), 5, choices)).toThrow(message);
     });
 });
 
