@@ -30,6 +30,8 @@ const RESPONSE: TurnSimulationResponse = {
         crit_rate: 0.05,
         miss_rate: 0.4,
         nat1_rate: 0.05,
+        failed_save_rate: null,
+        mean_damage_per_save: null,
     },
     damage_by_source: [],
 };

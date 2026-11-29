@@ -3,6 +3,8 @@ export type SegmentOption<T extends string> = {
     label: string;
     /** A tooltip explaining the option. */
     title?: string;
+    /** Shown, but can't be picked. */
+    disabled?: boolean;
 };
 
 type SegmentedControlProps<T extends string> = {
@@ -35,7 +37,13 @@ export function SegmentedControl<T extends string>({
                 {options.map((option) => (
                     <label
                         key={option.value}
-                        className={option.value === value ? 'segment selected' : 'segment'}
+                        className={[
+                            'segment',
+                            option.value === value ? 'selected' : null,
+                            option.disabled ? 'disabled' : null,
+                        ]
+                            .filter(Boolean)
+                            .join(' ')}
                         title={option.title}
                     >
                         <input
@@ -43,6 +51,7 @@ export function SegmentedControl<T extends string>({
                             name={name}
                             value={option.value}
                             checked={option.value === value}
+                            disabled={option.disabled}
                             onChange={() => onChange(option.value)}
                         />
                         {option.label}

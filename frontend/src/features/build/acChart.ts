@@ -100,20 +100,31 @@ export type ChartStatId =
     | 'crit'
     | 'whiffed';
 
-export type ChartStat = {
+/** The statistics of saving throws (S11s): they don't depend on AC, so they aren't charted. */
+export type SaveStatId = 'failed_saves' | 'save_damage';
+
+/** One statistic of a run: how to read it from the metrics, and how to show it. */
+export type Statistic = {
+    id: ChartStatId | SaveStatId;
+    /** What the statistic means. */
+    description: string;
+    /** Its label in tables. */
+    column: string;
+    /** 'average': damage to 2 decimals; 'damage': whole or 1 decimal; 'percent'. */
+    unit: 'average' | 'damage' | 'percent';
+    /** Null when the run had nothing to count, e.g. a hit chance without attack rolls. */
+    value: (metrics: TurnMetrics) => number | null;
+};
+
+/** A statistic the damage vs AC chart can plot. */
+export type ChartStat = Statistic & {
     id: ChartStatId;
     /** The tab under the chart: "DPT", "p95". */
     tab: string;
-    /** What the statistic means, as the tab's tooltip. */
-    description: string;
     /** "Damage vs AC": the chart's title and accessible name. */
     title: string;
     /** After the value in the readout: "16.21 damage per turn". */
     readout: string;
-    /** The table's column header. */
-    column: string;
-    unit: 'damage' | 'percent';
-    value: (metrics: TurnMetrics) => number;
 };
 
 type StatText = Omit<ChartStat, 'id' | 'unit' | 'value'>;
@@ -121,7 +132,7 @@ type StatText = Omit<ChartStat, 'id' | 'unit' | 'value'>;
 function stat(
     id: ChartStatId,
     unit: ChartStat['unit'],
-    value: (metrics: TurnMetrics) => number,
+    value: (metrics: TurnMetrics) => number | null,
     text: StatText,
 ): ChartStat {
     return { id, unit, value, ...text };
@@ -129,7 +140,7 @@ function stat(
 
 /** What the chart can plot, in the order of its tabs. */
 export const CHART_STAT_LIST: readonly ChartStat[] = [
-    stat('mean', 'damage', (m) => m.mean_damage, {
+    stat('mean', 'average', (m) => m.mean_damage, {
         tab: 'DPT',
         description: 'Average damage per turn',
         title: 'Damage vs AC',
@@ -191,23 +202,47 @@ export const CHART_STATS = Object.fromEntries(
     CHART_STAT_LIST.map((chartStat) => [chartStat.id, chartStat]),
 ) as Record<ChartStatId, ChartStat>;
 
+/** The saving throw statistics, shown apart from the attack ones (S11s). */
+export const SAVE_STAT_LIST: readonly Statistic[] = [
+    {
+        id: 'failed_saves',
+        unit: 'percent',
+        value: (m) => m.failed_save_rate,
+        description: 'Chance that the target fails a save',
+        column: 'Failed saves',
+    },
+    {
+        id: 'save_damage',
+        unit: 'average',
+        value: (m) => m.mean_damage_per_save,
+        description: 'Average damage the target takes per save, after halving and resistances',
+        column: 'Damage per save',
+    },
+];
+
+/** What an empty statistic shows: the run had nothing to count. */
+export const NO_VALUE = '–';
+
 /** A statistic's value as shown: 16.21 (average), 15 or 25.4 (other damage), 60.3%. */
-export function formatStat(stat: ChartStat, value: number): string {
+export function formatStat(stat: Statistic, value: number | null): string {
+    if (value === null) {
+        return NO_VALUE;
+    }
     if (stat.unit === 'percent') {
         return `${(value * 100).toFixed(1)}%`;
     }
-    if (stat.id === 'mean') {
+    if (stat.unit === 'average') {
         return value.toFixed(2);
     }
     return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 /** A difference as shown: +2.31, −0.5, ±0.00, or +4.4 pts for percentages. */
-export function formatChange(stat: ChartStat, change: number): string {
+export function formatChange(stat: Statistic, change: number): string {
     const shown =
         stat.unit === 'percent'
             ? `${(Math.abs(change) * 100).toFixed(1)} pts`
-            : Math.abs(change).toFixed(stat.id === 'mean' ? 2 : 1);
+            : Math.abs(change).toFixed(stat.unit === 'average' ? 2 : 1);
     const sign = Number.parseFloat(shown) === 0 ? '±' : change > 0 ? '+' : '−';
     return `${sign}${shown}`;
 }
@@ -223,8 +258,12 @@ export function tickLabel(stat: ChartStat, value: number): string {
 /** A value to plot at an AC. */
 export type PlotPoint = { ac: number; value: number };
 
+/** The statistic at each AC where it has a value (a hit chance needs attack rolls). */
 export function plotPoints(points: ChartPoint[], stat: ChartStat): PlotPoint[] {
-    return points.map((point) => ({ ac: point.ac, value: stat.value(point.metrics) }));
+    return points.flatMap((point) => {
+        const value = stat.value(point.metrics);
+        return value === null ? [] : [{ ac: point.ac, value }];
+    });
 }
 
 // --- Geometry -------------------------------------------------------------------

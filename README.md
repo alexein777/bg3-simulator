@@ -96,8 +96,8 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
    - Or **Custom saving throw spell**: its name, damage dice, damage type,
      which save the target makes, and whether a success takes half or no
      damage. The target saves against your spell save DC (8 + proficiency +
-     spellcasting modifier, shown under Spellcasting). For now a turn needs an
-     attack too.
+     spellcasting modifier, shown under Spellcasting). A turn can be only
+     saves.
 5. **Target:** set the AC (1–36, slider or stepper); under
    **Resistances** any damage types the target is resistant to (half,
    rounded down), vulnerable to (double) or immune to; and under **Saving
@@ -107,10 +107,16 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
      ± after it is the 95% margin from dice luck: the true average is very
      likely within it. More turns shrink it; a fixed seed only makes it
      repeatable;
+   - tiles for the typical, good and best turn, whiffed turns, and hit and
+     crit chance per attack roll ("–" when the turn makes none). A turn with
+     saves adds a **Saving throws** group: how often the target fails, and
+     the damage it takes per save;
    - a **damage vs AC** chart, with the previous run as a dashed line. Every
      AC uses the run's turns, up to 10,000. Tap, drag or use the arrow keys to
      read any AC. The tabs under the chart (DPT, Median, p90, p95, Max, Hit %,
-     Crit %, Whiffed %) plot another statistic instead;
+     Crit %, Whiffed %) plot another statistic instead. Hit % and Crit % are
+     disabled for a turn without attack rolls. Saves don't depend on AC, so
+     they have no tab;
    - where the damage comes from: what each source rolled, then a row for
      each resistance, vulnerability or immunity with what it took away or
      added.

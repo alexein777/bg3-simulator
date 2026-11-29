@@ -24,6 +24,8 @@ function metrics(mean: number, hitRate = 0.65): TurnMetrics {
         crit_rate: 0.05,
         miss_rate: 1 - hitRate,
         nat1_rate: 0.05,
+        failed_save_rate: null,
+        mean_damage_per_save: null,
     };
 }
 
@@ -76,6 +78,46 @@ function panel(props: Partial<Props>) {
     };
     return { ...render(<ResultsPanel {...all} />), ...handlers, all };
 }
+
+describe('the statistics under the headline', () => {
+    const tiles = (label: string) =>
+        [...document.querySelectorAll(`dl[aria-label="${label}"] .stat`)].map((tile) => tile.textContent);
+
+    test('without saves, there is no saving throw group', () => {
+        panel({ latest: record(9.07) });
+
+        expect(screen.queryByText('Saving throws')).toBeNull();
+        expect(tiles('Turn statistics')).toContain('Hit chance65.0%per attack');
+    });
+
+    test('saves get their own group, and a turn without attack rolls has no hit chance', () => {
+        const saved = record(22.36);
+        saved.response = {
+            ...saved.response,
+            metrics: {
+                ...saved.response.metrics,
+                hit_rate: null,
+                crit_rate: null,
+                miss_rate: null,
+                nat1_rate: null,
+                failed_save_rate: 0.60288,
+                mean_damage_per_save: 22.36398,
+            },
+        };
+
+        panel({ latest: saved });
+
+        expect(screen.getByText('Saving throws')).toBeInTheDocument();
+        expect(tiles('Saving throw statistics')).toEqual([
+            'Failed saves60.3%per save, the same at every AC',
+            'Damage per save22.36after halving and resistances',
+        ]);
+        expect(tiles('Turn statistics').slice(4)).toEqual([
+            'Hit chance–no attack rolls',
+            'Crit chance–no attack rolls',
+        ]);
+    });
+});
 
 test("the run line and breakdown show the target's defenses and what they changed", () => {
     const run = record(9.07, {

@@ -34,6 +34,8 @@ function metrics(mean: number, overrides: Partial<TurnMetrics> = {}): TurnMetric
         crit_rate: 0.05,
         miss_rate: 0.4,
         nat1_rate: 0.05,
+        failed_save_rate: null,
+        mean_damage_per_save: null,
         ...overrides,
     };
 }
@@ -166,6 +168,65 @@ test('a save spell reports its DC, and the conditions name the save bonuses', ()
     // A turn with saves says so even when every bonus is +0.
     const plain = render({ run: withSaves(DEFAULT_SCENARIO), baseline: null, generatedAt: AT });
     expect(text(plain.doc.querySelector('.report-conditions'))).toContain('no resistances · save bonuses +0 ·');
+});
+
+describe('a turn of only saves, compared with an attacking A', () => {
+    const fireball = updateCustomSave(setSpell(AGONISING_WARLOCK.build, 'attack-1', 'custom_save'), 'attack-1', {
+        name: 'Fireball',
+        dice: 8,
+        die: 'd6',
+        damageType: 'fire',
+    });
+    const caster = finishedRun(fireball, 22.36, {
+        hit_rate: null,
+        crit_rate: null,
+        miss_rate: null,
+        nat1_rate: null,
+        failed_save_rate: 0.603,
+        mean_damage_per_save: 22.36,
+    });
+    const { doc } = render({ run: caster, baseline: FIGHTER, generatedAt: AT });
+
+    test('shows the saving throw tiles, and no hit or crit chance', () => {
+        const results = section(doc, 'Results');
+        const tiles = (label: string) =>
+            [...(results?.querySelectorAll(`dl[aria-label="${label}"] .stat`) ?? [])].map(text);
+
+        expect(tiles('Saving throw statistics')).toEqual([
+            'Failed saves 60.3% per save, the same at every AC',
+            'Damage per save 22.36 after halving and resistances',
+        ]);
+        expect(tiles('Turn statistics').slice(4)).toEqual([
+            'Hit chance – no attack rolls',
+            'Crit chance – no attack rolls',
+        ]);
+    });
+
+    test('compares the save statistics too, with a dash where a run has none', () => {
+        const rows = [...(section(doc, 'Compared with A')?.querySelectorAll('tbody tr') ?? [])];
+        const row = (n: number) => [text(rows[n].querySelector('th')), ...[...rows[n].querySelectorAll('td')].map(text)];
+
+        expect(rows).toHaveLength(10);
+        expect(row(5)).toEqual(['Hit chance Chance that an attack hits', '–', '65.0%', '–']);
+        expect(row(8)).toEqual(['Failed saves Chance that the target fails a save', '60.3%', '–', '–']);
+        expect(row(9)[1]).toBe('22.36');
+    });
+
+    test('says why there is no hit chance chart, and its table has dashes', () => {
+        const charts = section(doc, 'Across target ACs');
+        const hit = charts?.querySelector('.report-stat-chart[data-stat="hit"]');
+
+        expect(hit?.querySelector('svg')).toBeNull();
+        expect(text(hit?.querySelector('.chart-placeholder'))).toBe(
+            "Agonising Warlock 5's turn makes no attack rolls, so it has no hit chance.",
+        );
+        expect(charts?.querySelector('.report-stat-chart[data-stat="mean"] svg')).not.toBeNull();
+        const table = charts?.querySelector('.report-table[data-stat="crit"]');
+        const cells = [...(table?.querySelectorAll('tbody tr') ?? [])].map((tr) =>
+            [...tr.querySelectorAll('td')].map(text),
+        );
+        expect(cells[0]).toEqual(['–', '5.0%', '–']);
+    });
 });
 
 describe('a report with A', () => {

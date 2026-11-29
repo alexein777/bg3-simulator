@@ -1,7 +1,7 @@
 // Everything that blocks a run, in plain language. An issue with an attackId
 // is shown on that attack's card as well as in the run panel.
 import type { Build, RunSettings, Scenario } from './model';
-import { makesAttackRolls, offHandWeapon, turnResources } from './model';
+import { offHandWeapon, turnResources } from './model';
 import { parseSeed } from './compile';
 import {
     ABILITIES,
@@ -76,15 +76,6 @@ function turnIssues(build: Build): BuildIssue[] {
     }
 
     const issues: BuildIssue[] = [];
-    // Temporary (S11c): a turn of only saves has no attack rolls, so its hit
-    // and crit rates are empty, which the results can't show until S11d.
-    if (!attacks.some(makesAttackRolls)) {
-        issues.push({
-            message:
-                'Add a weapon attack or a spell attack too: results for turns of only ' +
-                'saving throws are coming in the next update.',
-        });
-    }
     if (offHandWeapon(build) === null) {
         for (const attack of attacks.filter((a) => a.kind === 'weapon' && a.hand === 'off')) {
             issues.push({

@@ -10,6 +10,7 @@ import {
 
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import {
+    CHART_STATS,
     CHART_STAT_LIST,
     chartGeometry,
     formatChange,
@@ -114,11 +115,25 @@ type ReadyChartProps = {
     comparison: ComparisonSeries | null;
 };
 
-function ReadyChart({ points, turnsPerAc, targetAc, stat, onStatChange, comparison }: ReadyChartProps) {
+/**
+ * The tabs, with those this run has no values for disabled: a turn of only
+ * saves has no hit or crit chance.
+ */
+function statTabs(points: ChartPoint[]) {
+    return STAT_TABS.map((tab) =>
+        plotPoints(points, CHART_STATS[tab.value]).length > 0
+            ? tab
+            : { ...tab, disabled: true, title: `${tab.title}: this turn makes no attack rolls` },
+    );
+}
+
+function ReadyChart({ points, turnsPerAc, targetAc, stat: picked, onStatChange, comparison }: ReadyChartProps) {
     const [frameRef, width] = useWidth<HTMLDivElement>();
     const [selectedAc, setSelectedAc] = useState(targetAc);
     const gradientId = `ac-chart-fill-${useId().replace(/:/g, '')}`;
 
+    // A statistic this run has no values for (picked for an earlier run) falls back to DPT.
+    const stat = plotPoints(points, picked).length > 0 ? picked : CHART_STATS.mean;
     const size = { width, height: chartHeight(width) };
     const series = plotPoints(points, stat);
     const other = comparison ? plotPoints(comparison.points, stat) : [];
@@ -167,7 +182,12 @@ function ReadyChart({ points, turnsPerAc, targetAc, stat, onStatChange, comparis
                 </span>
                 {stat.id === 'mean' && selectedRun ? (
                     <>
-                        <span>{percent(selectedRun.metrics.hit_rate)} hit chance</span>
+                        {selectedRun.metrics.hit_rate !== null ? (
+                            <span>{percent(selectedRun.metrics.hit_rate)} hit chance</span>
+                        ) : null}
+                        {selectedRun.metrics.failed_save_rate !== null ? (
+                            <span>{percent(selectedRun.metrics.failed_save_rate)} failed saves</span>
+                        ) : null}
                         <span>{percent(selectedRun.metrics.zero_damage_rate)} whiffed turns</span>
                     </>
                 ) : null}
@@ -216,7 +236,7 @@ function ReadyChart({ points, turnsPerAc, targetAc, stat, onStatChange, comparis
                 hideLabel
                 className="chart-stat-tabs"
                 value={stat.id}
-                options={STAT_TABS}
+                options={statTabs(points)}
                 onChange={onStatChange}
             />
 

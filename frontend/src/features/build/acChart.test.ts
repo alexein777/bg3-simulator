@@ -15,6 +15,7 @@ import {
     nearestPoint,
     niceStep,
     plotPoints,
+    SAVE_STAT_LIST,
     pointAt,
     sweepRequestFor,
     tickLabel,
@@ -36,6 +37,8 @@ function metrics(mean: number, hitRate = 0.5): TurnMetrics {
         crit_rate: 0.05,
         miss_rate: 1 - hitRate,
         nat1_rate: 0.05,
+        failed_save_rate: null,
+        mean_damage_per_save: null,
     };
 }
 
@@ -225,5 +228,38 @@ describe('chart statistics', () => {
 
         expect(plotPoints(points, CHART_STATS.hit)).toEqual([plot(12, 0.7), plot(18, 0.4)]);
         expect(plotPoints(points, CHART_STATS.mean)).toEqual([plot(12, 14), plot(18, 8)]);
+    });
+
+    test('plotPoints skips ACs where the statistic is empty', () => {
+        const noAttacks = { ...metrics(9), hit_rate: null, crit_rate: null, miss_rate: null, nat1_rate: null };
+        const points = chartPoints(
+            [{ ac: 18, sample_size: 500, metrics: noAttacks }],
+            { ac: 12, sampleSize: 500, metrics: metrics(14, 0.7) },
+        );
+
+        expect(plotPoints(points, CHART_STATS.hit)).toEqual([plot(12, 0.7)]);
+        expect(plotPoints(points, CHART_STATS.mean)).toEqual([plot(12, 14), plot(18, 9)]);
+        expect(plotPoints([points[1]], CHART_STATS.crit)).toEqual([]);
+    });
+});
+
+describe('save statistics', () => {
+    const saved = { ...metrics(22.3), failed_save_rate: 0.60288, mean_damage_per_save: 22.36398 };
+
+    test('read their metrics, and show as a percentage and an average', () => {
+        expect(SAVE_STAT_LIST.map((stat) => [stat.column, formatStat(stat, stat.value(saved))])).toEqual([
+            ['Failed saves', '60.3%'],
+            ['Damage per save', '22.36'],
+        ]);
+        expect(formatChange(SAVE_STAT_LIST[1], -1.234)).toBe('−1.23');
+        expect(formatChange(SAVE_STAT_LIST[0], 0.05)).toBe('+5.0 pts');
+    });
+
+    test('an empty statistic shows as a dash, whatever its unit', () => {
+        const none = metrics(5);
+
+        expect(SAVE_STAT_LIST.map((stat) => formatStat(stat, stat.value(none)))).toEqual(['–', '–']);
+        expect(formatStat(CHART_STATS.hit, null)).toBe('–');
+        expect(formatStat(CHART_STATS.mean, null)).toBe('–');
     });
 });

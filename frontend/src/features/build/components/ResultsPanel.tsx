@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import type { SourceDamage, TurnMetrics, TurnSimulationResponse } from '../../../api/types';
 import { Panel } from '../../../components/ui/Panel';
-import { CHART_STATS, formatChange, type ChartStatId } from '../acChart';
+import { CHART_STATS, NO_VALUE, formatChange, type ChartStatId } from '../acChart';
 import { describeDefenses, describeSaves } from '../compile';
 import { meanMargin, runLabel, type Baseline, type RunRecord } from '../runs';
 import { AcChart, type ComparisonSeries } from './AcChart';
@@ -23,8 +23,8 @@ function comparisonSeries(
         : null;
 }
 
-function percent(value: number): string {
-    return `${(value * 100).toFixed(1)}%`;
+function percent(value: number | null): string {
+    return value === null ? NO_VALUE : `${(value * 100).toFixed(1)}%`;
 }
 
 function number(value: number): string {
@@ -144,26 +144,54 @@ export function Headline({ response }: { response: TurnSimulationResponse }) {
     );
 }
 
-/** The statistics under the headline. */
-export function StatGrid({ metrics }: { metrics: TurnMetrics }) {
-    const stats: [string, string, string][] = [
-        ['Typical turn', number(metrics.median_damage), 'median'],
-        ['Good turn', number(metrics.p90_damage), '1 turn in 10 does at least this'],
-        ['Best turn', String(metrics.max_damage), 'highest single turn'],
-        ['Whiffed turns', percent(metrics.zero_damage_rate), 'turns with no damage'],
-        ['Hit chance', percent(metrics.hit_rate), 'per attack'],
-        ['Crit chance', percent(metrics.crit_rate), 'per attack'],
-    ];
+type Tile = [label: string, value: string, detail: string];
+
+function Tiles({ tiles, label }: { tiles: Tile[]; label: string }) {
     return (
-        <dl className="stat-grid">
-            {stats.map(([label, value, detail]) => (
-                <div className="stat" key={label} title={detail}>
-                    <dt>{label}</dt>
+        <dl className="stat-grid" aria-label={label}>
+            {tiles.map(([name, value, detail]) => (
+                <div className="stat" key={name} title={detail}>
+                    <dt>{name}</dt>
                     <dd>{value}</dd>
                     <span className="stat-detail">{detail}</span>
                 </div>
             ))}
         </dl>
+    );
+}
+
+/**
+ * The statistics under the headline. Hit and crit chance are per attack roll,
+ * and empty without any. The target's saving throws get their own group, when
+ * the turn made it save (S11s).
+ */
+export function StatGrid({ metrics }: { metrics: TurnMetrics }) {
+    const perAttack = metrics.hit_rate === null ? 'no attack rolls' : 'per attack';
+    const turn: Tile[] = [
+        ['Typical turn', number(metrics.median_damage), 'median'],
+        ['Good turn', number(metrics.p90_damage), '1 turn in 10 does at least this'],
+        ['Best turn', String(metrics.max_damage), 'highest single turn'],
+        ['Whiffed turns', percent(metrics.zero_damage_rate), 'turns with no damage'],
+        ['Hit chance', percent(metrics.hit_rate), perAttack],
+        ['Crit chance', percent(metrics.crit_rate), perAttack],
+    ];
+    const { failed_save_rate: failed, mean_damage_per_save: perSave } = metrics;
+    return (
+        <>
+            <Tiles tiles={turn} label="Turn statistics" />
+            {failed !== null && perSave !== null ? (
+                <>
+                    <h3 className="section-title">Saving throws</h3>
+                    <Tiles
+                        label="Saving throw statistics"
+                        tiles={[
+                            ['Failed saves', percent(failed), 'per save, the same at every AC'],
+                            ['Damage per save', perSave.toFixed(2), 'after halving and resistances'],
+                        ]}
+                    />
+                </>
+            ) : null}
+        </>
     );
 }
 

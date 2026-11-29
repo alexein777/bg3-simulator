@@ -166,10 +166,15 @@ export type TurnMetrics = {
     max_damage: number;
     total_damage: number;
     zero_damage_rate: number;
-    hit_rate: number;
-    crit_rate: number;
-    miss_rate: number;
-    nat1_rate: number;
+    /** Per attack roll; null when the run made none (e.g. a turn of only saves). */
+    hit_rate: number | null;
+    crit_rate: number | null;
+    miss_rate: number | null;
+    nat1_rate: number | null;
+    /** Saves the target failed, out of all it made; null when it made none. */
+    failed_save_rate: number | null;
+    /** The damage the target took per save, after halving and its defenses; null without saves. */
+    mean_damage_per_save: number | null;
 };
 
 /**

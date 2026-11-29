@@ -22,6 +22,8 @@ function point(ac: number, meanDamage: number, hitRate: number): ChartPoint {
             crit_rate: 0.05,
             miss_rate: 1 - hitRate,
             nat1_rate: 0.05,
+            failed_save_rate: null,
+            mean_damage_per_save: null,
         },
     };
 }
@@ -58,6 +60,59 @@ describe('AcChart', () => {
         expect(chart()).toHaveAttribute('aria-valuenow', '12');
         expect(chart()).toHaveAttribute('aria-valuetext', 'AC 12: 18.25 damage per turn');
         expect(screen.getByText(/Every AC uses 1,000 turns\./)).toBeInTheDocument();
+    });
+
+    describe('a turn of only saves', () => {
+        // No attack rolls: the hit and crit chance are empty at every AC.
+        const saveOnly = POINTS.map((p) => ({
+            ...p,
+            metrics: {
+                ...p.metrics,
+                hit_rate: null,
+                crit_rate: null,
+                miss_rate: null,
+                nat1_rate: null,
+                failed_save_rate: 0.6,
+                mean_damage_per_save: 22.3,
+            },
+        }));
+        const saves = { ...ready, points: saveOnly };
+
+        test('disables the tabs it has no values for, and reads out its failed saves', () => {
+            render(<AcChart chart={saves} targetAc={12} stat={DAMAGE} onStatChange={noop} comparison={null} />);
+
+            expect(screen.getByRole('radio', { name: 'Hit %' })).toBeDisabled();
+            expect(screen.getByRole('radio', { name: 'Crit %' })).toBeDisabled();
+            expect(screen.getByRole('radio', { name: 'Whiffed %' })).toBeEnabled();
+            expect(screen.getByRole('radio', { name: 'DPT' })).toBeChecked();
+            expect(within(readout()).queryByText(/hit chance/)).toBeNull();
+            expect(within(readout()).getByText('60% failed saves')).toBeInTheDocument();
+        });
+
+        test('a hit chance picked for an earlier run falls back to DPT', () => {
+            render(<AcChart chart={saves} targetAc={12} stat={CHART_STATS.hit} onStatChange={noop} comparison={null} />);
+
+            expect(chart()).toHaveAccessibleName('Damage vs AC');
+            expect(screen.getByRole('radio', { name: 'DPT' })).toBeChecked();
+            expect(within(readout()).getByText('18.25')).toBeInTheDocument();
+        });
+
+        test("a comparison without attack rolls draws only this run's hit chance", () => {
+            render(
+                <AcChart
+                    chart={ready}
+                    targetAc={12}
+                    stat={CHART_STATS.hit}
+                    onStatChange={noop}
+                    comparison={{ legend: 'A: Caster', name: 'A', points: saveOnly }}
+                />,
+            );
+
+            expect(screen.getByRole('slider', { name: 'Hit chance vs AC' })).toBeInTheDocument();
+            expect(within(readout()).getByText('75.0%')).toBeInTheDocument();
+            expect(within(readout()).queryByText(/^A /)).toBeNull();
+            expect(document.querySelector('.chart-line-previous')).toBeNull();
+        });
     });
 
     test('says when the target AC has more turns than the others', () => {

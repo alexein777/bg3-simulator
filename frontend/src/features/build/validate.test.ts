@@ -135,14 +135,11 @@ describe('spells in the turn', () => {
 describe('saving-throw spells in the turn', () => {
     const WARLOCK = PRESETS.find((preset) => preset.id === 'agonising-warlock-5')!.build;
 
-    test('a turn of only saves is blocked for now; a save next to an attack runs', () => {
+    test('a turn of only saves is valid, and so is a save next to an attack (S11d)', () => {
         const saveOnly = setSpell(WARLOCK, 'attack-1', 'custom_save');
         const mixed = setSpell(addSpell(updateTurn(WARLOCK, { actionSurge: true })), 'attack-2', 'custom_save');
 
-        expect(messages(issues(saveOnly))).toEqual([
-            'Add a weapon attack or a spell attack too: results for turns of only saving throws ' +
-                'are coming in the next update.',
-        ]);
+        expect(issues(saveOnly)).toEqual([]);
         expect(issues(mixed)).toEqual([]);
     });
 

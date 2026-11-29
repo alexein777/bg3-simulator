@@ -32,6 +32,8 @@ function response(mean: number): TurnSimulationResponse {
             crit_rate: 0.047,
             miss_rate: 0.402,
             nat1_rate: 0.05,
+            failed_save_rate: null,
+            mean_damage_per_save: null,
         },
         damage_by_source: [
             { kind: 'class_feature', name: 'Sneak Attack', mean_damage: 7.14 },
@@ -567,23 +569,55 @@ describe('BuildSimulator', () => {
             expect(within(cast).getByText('2d10 fire')).toBeInTheDocument();
             expect(within(cast).getByRole('group', { name: 'Roll for attack 2' })).toBeInTheDocument();
         });
+    });
 
-        test('a turn of only saves waits for the next update, and says so', async () => {
-            stubApi();
-            const user = userEvent.setup();
-            render(<BuildSimulator />);
-            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
-
-            await user.selectOptions(within(attackCard(1)).getByLabelText('Spell'), 'custom_save');
-
-            expect(runButton()).toBeDisabled();
-            expect(
-                screen.getByText(
-                    'Add a weapon attack or a spell attack too: results for turns of only saving ' +
-                        'throws are coming in the next update.',
-                ),
-            ).toBeInTheDocument();
+    test('a turn of only saves runs, and shows its saving throw statistics', async () => {
+        // What the API answers for a save-only turn: no attack rolls, so no hit or crit chance.
+        const saveMetrics = (mean: number) => ({
+            ...response(mean).metrics,
+            hit_rate: null,
+            crit_rate: null,
+            miss_rate: null,
+            nat1_rate: null,
+            failed_save_rate: 0.603,
+            mean_damage_per_save: mean,
         });
+        const turn = { ...response(22.36), metrics: saveMetrics(22.36) };
+        const sweep = (request: AcSweepRequest): Reply => ({
+            ok: true,
+            body: {
+                seed: request.seed,
+                rows: request.ac_values.map((ac) => ({ ac, sample_size: request.iterations, metrics: saveMetrics(22.36) })),
+            },
+        });
+        const fetchMock = stubApiWith({ turns: [{ ok: true, body: turn }] });
+        fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+            if (url.endsWith('/health')) {
+                return { ok: true, status: 200, json: async () => ({ status: 'ok' }) };
+            }
+            const reply = url.endsWith('/sweep/ac')
+                ? sweep(JSON.parse(init?.body as string) as AcSweepRequest)
+                : { ok: true, body: turn };
+            return { ok: true, status: 200, json: async () => reply.body, text: async () => '' };
+        });
+        const user = userEvent.setup();
+        render(<BuildSimulator />);
+        await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+        await user.selectOptions(within(attackCard(1)).getByLabelText('Spell'), 'custom_save');
+
+        expect(runButton()).toBeEnabled();
+        await runAndSettle(user);
+
+        const [sent] = sentRequests(fetchMock);
+        expect(sent.plan.steps).toHaveLength(1);
+        expect('save' in sent.plan.steps[0]).toBe(true);
+        expect(await headline('22.36')).toBeInTheDocument();
+        const results = screen.getByRole('region', { name: 'Results' });
+        expect(within(results).getByText('Saving throws')).toBeInTheDocument();
+        expect(within(results).getByText('60.3%')).toBeInTheDocument();
+        expect(within(results).getAllByText('no attack rolls')).toHaveLength(2);
+        expect(screen.getByRole('radio', { name: 'Hit %' })).toBeDisabled();
+        expect(screen.getByText('60% failed saves')).toBeInTheDocument();
     });
 
     test('character changes update the attack summaries', async () => {

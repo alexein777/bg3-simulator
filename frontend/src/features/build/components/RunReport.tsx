@@ -6,6 +6,8 @@ import { Panel } from '../../../components/ui/Panel';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import {
     CHART_STAT_LIST,
+    NO_VALUE,
+    SAVE_STAT_LIST,
     chartGeometry,
     formatChange,
     formatStat,
@@ -14,6 +16,7 @@ import {
     type ChartPoint,
     type ChartSize,
     type ChartStat,
+    type Statistic,
 } from '../acChart';
 import {
     attackAbilityNote,
@@ -153,7 +156,7 @@ export function RunReport({ input, css }: RunReportProps) {
 // --- Comparison with A -------------------------------------------------------------
 
 /** "Whiffed turns" is the one statistic where lower is better. */
-function changeClass(stat: ChartStat, change: number): string {
+function changeClass(stat: Statistic, change: number): string {
     if (formatChange(stat, change).startsWith('±')) {
         return 'change-same';
     }
@@ -162,6 +165,9 @@ function changeClass(stat: ChartStat, change: number): string {
 }
 
 function Comparison({ run, baseline }: { run: RunRecord; baseline: RunRecord }) {
+    // Save rows only when either run made saves; an empty value shows as a dash.
+    const saves = [run, baseline].some((record) => record.response.metrics.failed_save_rate !== null);
+    const stats: readonly Statistic[] = saves ? [...CHART_STAT_LIST, ...SAVE_STAT_LIST] : CHART_STAT_LIST;
     return (
         <Panel
             title="Compared with A"
@@ -178,7 +184,7 @@ function Comparison({ run, baseline }: { run: RunRecord; baseline: RunRecord }) 
                         </tr>
                     </thead>
                     <tbody>
-                        {CHART_STAT_LIST.map((stat) => {
+                        {stats.map((stat) => {
                             const value = stat.value(run.response.metrics);
                             const other = stat.value(baseline.response.metrics);
                             return (
@@ -189,9 +195,13 @@ function Comparison({ run, baseline }: { run: RunRecord; baseline: RunRecord }) 
                                     </th>
                                     <td>{formatStat(stat, value)}</td>
                                     <td>{formatStat(stat, other)}</td>
-                                    <td className={changeClass(stat, value - other)}>
-                                        {formatChange(stat, value - other)}
-                                    </td>
+                                    {value !== null && other !== null ? (
+                                        <td className={changeClass(stat, value - other)}>
+                                            {formatChange(stat, value - other)}
+                                        </td>
+                                    ) : (
+                                        <td>{NO_VALUE}</td>
+                                    )}
                                 </tr>
                             );
                         })}
@@ -282,6 +292,16 @@ function StatChart({ stat, run, points, other }: StatViewProps) {
     const otherSeries = other ? plotPoints(other, stat) : [];
     const target = pointAt(series, run.targetAc);
     const otherAtTarget = pointAt(otherSeries, run.targetAc);
+    if (series.length === 0) {
+        return (
+            <div className="report-stat report-stat-chart" data-stat={stat.id}>
+                <h3 className="section-title">{stat.title}</h3>
+                <p className="chart-placeholder">
+                    {run.label}'s turn makes no attack rolls, so it has no {stat.readout}.
+                </p>
+            </div>
+        );
+    }
     return (
         <div className="report-stat report-stat-chart" data-stat={stat.id}>
             <h3 className="section-title">{stat.title}</h3>
@@ -341,17 +361,18 @@ function StatTable({ stat, run, points, other }: StatViewProps) {
                     {points.map((point) => {
                         const value = stat.value(point.metrics);
                         const compared = other ? pointAt(other, point.ac) : undefined;
+                        const otherValue = compared ? stat.value(compared.metrics) : null;
                         return (
                             <tr key={point.ac} className={point.ac === run.targetAc ? 'is-target' : undefined}>
                                 <th scope="row">{point.ac}</th>
                                 <td>{formatStat(stat, value)}</td>
                                 {other ? (
                                     <>
-                                        <td>{compared ? formatStat(stat, stat.value(compared.metrics)) : '–'}</td>
+                                        <td>{compared ? formatStat(stat, otherValue) : NO_VALUE}</td>
                                         <td>
-                                            {compared
-                                                ? formatChange(stat, value - stat.value(compared.metrics))
-                                                : '–'}
+                                            {value !== null && otherValue !== null
+                                                ? formatChange(stat, value - otherValue)
+                                                : NO_VALUE}
                                         </td>
                                     </>
                                 ) : null}
