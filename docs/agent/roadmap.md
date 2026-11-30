@@ -4,8 +4,9 @@ Last updated 2026-11-11: P1, P2, S7, U2, D12 (margin), E1 (report), R1
 (target resistances), S8 (several attack rolls), S9a (cantrips), S9g (a
 generic spell attack), S9c (custom spell attacks), S11a (saving throws in
 the engine), S11s (save statistics), S11c (custom save spells and target
-save bonuses in the UI), S11d (save statistics in the results) and S9b
-(leveled attack spells with slots) done, P3 deferred. Read alongside
+save bonuses in the UI), S11d (save statistics in the results), S9b
+(leveled attack spells with slots) and S11b (save spells as templates) done,
+P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -138,6 +139,12 @@ the product owner's approval.
     There is a non-blocking full-caster hint, and slots aren't spent (D15).
     No engine or compile change. Chrome: 32.65 per turn against an analytic
     32.83.
+29. **S11b save spells as templates (2026-11-30, `master`).** Sacred Flame,
+    Toll the Dead and Fireball (with a slot) in the spell list, compiled to
+    the custom save spell's step. A Target toggle, "The target is already
+    hurt" (on by default), sets Toll the Dead's d12 or d8. Chrome: 31.42 per
+    turn against an analytic 31.40. Guiding Bolt and Chromatic Orb are
+    confirmed ranged (product owner).
 
 ## Uncommitted work (product owner's)
 
@@ -184,10 +191,7 @@ tested thoroughly ("do not one-shot everything"). Engine first, presets after
 (product owner, 2026-11-11, D16): generic mechanisms and the UI to use them
 directly come before catalog entries built on them.
 
-1. **S11b: save spells as presets:** Toll the Dead, Sacred Flame and
-   Fireball, checked against bg3.wiki. The catalog shape needs a save kind
-   (ability, half or none), using the same slot growth as S9b.
-2. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
+1. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
    1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex). It doesn't
    apply to saves.
 

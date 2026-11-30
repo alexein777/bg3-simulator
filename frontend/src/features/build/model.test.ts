@@ -613,3 +613,65 @@ describe('leveled spells: slot and damage type', () => {
         });
     });
 });
+
+describe('save spells from the catalog', () => {
+    // Fighter 5 with Action Surge: two actions, two attacks per Attack action.
+    const caster = () =>
+        updateTurn(updateCharacter(withoutAttacks(FIGHTER), { level: 5, attacksPerAction: 2 }), {
+            actionSurge: true,
+        });
+
+    test('a save spell has no roll mode; an attack spell picked after it takes the last one', () => {
+        let build = setRollMode(addAttack(caster(), 'main'), 'attack-1', 'advantage');
+        build = setSpell(addSpell(build), 'attack-2', 'fireball');
+
+        expect(build.turn.attacks[1]).toEqual({ id: 'attack-2', kind: 'spell', spellId: 'fireball' });
+        expect(setSpell(build, 'attack-2', 'fire_bolt').turn.attacks[1]).toMatchObject({ rollMode: 'advantage' });
+        expect(setSpell(build, 'attack-2', 'toll_the_dead').turn.attacks[1]).toEqual({
+            id: 'attack-2',
+            kind: 'spell',
+            spellId: 'toll_the_dead',
+        });
+        expect(rollModes(setAllRollModes(build, 'disadvantage'))).toEqual(['disadvantage', null]);
+        expect(setRollMode(build, 'attack-2', 'advantage')).toEqual(build);
+    });
+
+    test("Fireball takes a slot from 3rd, and adding a spell repeats it with its slot", () => {
+        const fireball = setSpellSlot(setSpell(addSpell(caster()), 'attack-1', 'fireball'), 'attack-1', 5);
+
+        expect(fireball.turn.attacks[0]).toEqual({ id: 'attack-1', kind: 'spell', spellId: 'fireball', slot: 5 });
+        expect(addSpell(fireball).turn.attacks[1]).toEqual({ id: 'attack-2', kind: 'spell', spellId: 'fireball', slot: 5 });
+        expect(() => setSpellSlot(fireball, 'attack-1', 2)).toThrow('Fireball needs a slot from level 3 to 6, not 2');
+    });
+
+    test('a custom copy keeps the save, what a success does, and the upcast dice', () => {
+        const fireball = setSpellSlot(setSpell(addSpell(caster()), 'attack-1', 'fireball'), 'attack-1', 4);
+        const toll = setSpell(addSpell(caster()), 'attack-1', 'toll_the_dead');
+
+        expect(setSpell(fireball, 'attack-1', 'custom_save').turn.attacks[0]).toEqual({
+            id: 'attack-1',
+            kind: 'spell',
+            spellId: 'custom_save',
+            save: { name: 'Custom save spell', dice: 9, die: 'd6', damageType: 'fire', ability: 'dexterity', onSuccess: 'half' },
+        });
+        // Character level 5: two dice, d12s against a hurt target.
+        expect(setSpell(toll, 'attack-1', 'custom_save').turn.attacks[0]).toMatchObject({
+            save: { dice: 2, die: 'd12', damageType: 'necrotic', ability: 'wisdom', onSuccess: 'none' },
+        });
+        expect(setSpell(toll, 'attack-1', 'custom').turn.attacks[0]).toMatchObject({
+            custom: { dice: 2, die: 'd12', damageType: 'necrotic', attackRolls: 1 },
+            rollMode: 'normal',
+        });
+    });
+
+    test('a catalog save is a spell that takes a whole action, and custom save edits leave it alone', () => {
+        const flame = setSpell(addSpell(caster()), 'attack-1', 'sacred_flame');
+
+        expect(turnResources(flame)).toEqual(turnResources(addSpell(caster())));
+        expect(updateCustomSave(flame, 'attack-1', { dice: 9 })).toEqual(flame);
+    });
+
+    test('the target starts hurt', () => {
+        expect(DEFAULT_SCENARIO.targetHurt).toBe(true);
+    });
+});

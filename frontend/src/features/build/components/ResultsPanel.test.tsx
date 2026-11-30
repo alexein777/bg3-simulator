@@ -44,6 +44,7 @@ function record(mean: number, overrides: Partial<RunRecord> = {}): RunRecord {
         label: 'Fighter',
         targetAc: 15,
         allyNextToTarget: true,
+        targetHurt: true,
         seed: null,
         chart: { status: 'loading' },
         ...overrides,

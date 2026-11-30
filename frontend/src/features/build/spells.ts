@@ -3,11 +3,14 @@
 // data in one shape: what a cast rolls at its base, and what each growth step
 // adds (a cantrip tier, or a slot above the spell's level). spellAttackAt turns
 // an entry into a SpellAttack, plain numbers that compile.ts compiles without
-// knowing which spell it is. S9a: cantrips; S9b: leveled spells with a slot.
+// knowing which spell it is, and spellSaveAt a spell the target saves against
+// into a SpellSave. S9a: cantrips; S9b: leveled spells with a slot; S11b: save
+// spells.
 import type { DamageType } from '../../api/types';
 import type { Ability } from './rules';
 
-export type SpellId =
+/** Spells that make attack rolls. */
+export type AttackSpellId =
     | 'fire_bolt'
     | 'ray_of_frost'
     | 'bone_chill'
@@ -18,6 +21,11 @@ export type SpellId =
     | 'chromatic_orb'
     | 'inflict_wounds'
     | 'scorching_ray';
+
+/** Spells the target makes a saving throw against. */
+export type SaveSpellId = 'sacred_flame' | 'toll_the_dead' | 'fireball';
+
+export type SpellId = AttackSpellId | SaveSpellId;
 
 /** BG3 spell slots go up to level 6 (bg3.wiki, Spells). */
 export const MAX_SPELL_SLOT = 6;
@@ -61,6 +69,10 @@ export type SpellDefinition = {
     growth: SpellGrowth;
     /** Damage types the caster picks from, each with its own base dice; the first is the default. */
     variants?: readonly SpellVariant[];
+    /** Present when the target saves against the spell instead of being attacked. */
+    save?: SpellSaveRule;
+    /** The die against a target at full health, when it differs (Toll the Dead's d8). */
+    fullHealthDie?: Die;
     /** Whether Agonising Blast adds Charisma to each attack roll's damage. */
     agonisingBlast: boolean;
     /** What several attack rolls are called on the card, e.g. "beams". */
@@ -103,6 +115,12 @@ export function customSpellAttack(custom: CustomSpell): SpellAttack {
 /** What a successful save does to the damage: halves it, or negates it. */
 export const SAVE_OUTCOMES = ['half', 'none'] as const;
 export type SaveOutcome = (typeof SAVE_OUTCOMES)[number];
+
+/** Which save a spell forces, and what a success does. */
+export type SpellSaveRule = {
+    ability: Ability;
+    onSuccess: SaveOutcome;
+};
 
 /**
  * One cast that the target saves against, in plain numbers (S11c): `dice` of
@@ -217,9 +235,30 @@ export const SPELLS: readonly SpellDefinition[] = [
         growth: { dice: 0, attackRolls: 1 },
         rollsName: 'rays',
     }),
+    // Save cantrips: no damage on a success.
+    cantrip('sacred_flame', 'Sacred Flame', 'd8', 'radiant', 'ranged', '18 m', {
+        save: { ability: 'dexterity', onSuccess: 'none' },
+    }),
+    cantrip('toll_the_dead', 'Toll the Dead', 'd12', 'necrotic', 'ranged', '18 m', {
+        save: { ability: 'wisdom', onSuccess: 'none' },
+        fullHealthDie: 'd8',
+        note: 'd12s against a hurt target, d8s at full health: set under Target.',
+    }),
+    leveled('fireball', 'Fireball', 3, { dice: 8, die: 'd6', attackRolls: 1 }, 'fire', 'ranged', '18 m', {
+        save: { ability: 'dexterity', onSuccess: 'half' },
+        note: 'Hits everything in a 4 m radius: one target is simulated.',
+    }),
 ];
 
 export const SPELL_IDS: readonly SpellId[] = SPELLS.map((spell) => spell.id);
+
+export const SAVE_SPELL_IDS: readonly SaveSpellId[] = SPELLS.filter((spell) => spell.save).map(
+    (spell) => spell.id as SaveSpellId,
+);
+
+export function isSaveSpellId(id: string): id is SaveSpellId {
+    return (SAVE_SPELL_IDS as readonly string[]).includes(id);
+}
 
 export const DEFAULT_SPELL: SpellId = 'fire_bolt';
 
@@ -283,18 +322,60 @@ function growthSteps(spell: SpellDefinition, characterLevel: number, slot: numbe
     return cast - spell.level;
 }
 
+/** What the target is like, where a spell cares: Toll the Dead rolls d8s at full health. */
+export type SpellTarget = {
+    /** The target is missing hit points. */
+    hurt: boolean;
+};
+
+export const HURT_TARGET: SpellTarget = { hurt: true };
+
+/**
+ * A cast's rolls and damage type: the variant, the target's health, then the
+ * growth. Throws on a slot out of range or an unknown damage type.
+ */
+export function spellRollsAt(
+    spell: SpellDefinition,
+    characterLevel: number,
+    choices: SpellChoices,
+    target: SpellTarget,
+): SpellRolls & { damageType: DamageType } {
+    const variant = spellVariant(spell, choices.damageType);
+    const die = !target.hurt && spell.fullHealthDie !== undefined ? spell.fullHealthDie : spell.base.die;
+    const base = { ...spell.base, dice: variant?.dice ?? spell.base.dice, die };
+    return {
+        damageType: variant?.damageType ?? spell.damageType,
+        ...grow(base, spell.growth, growthSteps(spell, characterLevel, choices.slot)),
+    };
+}
+
 /** What one cast of `spell` rolls at a character level (and slot, and damage type), in plain numbers. */
 export function spellAttackAt(
     spell: SpellDefinition,
     characterLevel: number,
     choices: SpellChoices = {},
+    target: SpellTarget = HURT_TARGET,
 ): SpellAttack {
-    const variant = spellVariant(spell, choices.damageType);
-    const base = variant === null ? spell.base : { ...spell.base, dice: variant.dice };
+    if (spell.save !== undefined) {
+        throw new RangeError(`${spell.name} makes the target save: it has no attack roll`);
+    }
     return {
         name: spell.name,
-        damageType: variant?.damageType ?? spell.damageType,
         agonisingBlast: spell.agonisingBlast,
-        ...grow(base, spell.growth, growthSteps(spell, characterLevel, choices.slot)),
+        ...spellRollsAt(spell, characterLevel, choices, target),
     };
+}
+
+/** What the target saves against when `spell` is cast, in plain numbers (S11b). */
+export function spellSaveAt(
+    spell: SpellDefinition,
+    characterLevel: number,
+    choices: SpellChoices,
+    target: SpellTarget,
+): SpellSave {
+    if (spell.save === undefined) {
+        throw new RangeError(`${spell.name} makes an attack roll: the target doesn't save`);
+    }
+    const { dice, die, damageType } = spellRollsAt(spell, characterLevel, choices, target);
+    return { name: spell.name, dice, die, damageType, ...spell.save };
 }

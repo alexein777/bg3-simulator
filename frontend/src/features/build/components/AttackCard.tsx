@@ -3,6 +3,7 @@ import { NumberStepper } from '../../../components/ui/NumberStepper';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField';
 import {
+    ABILITY_SHORT_NAMES,
     attackContext,
     attackRollsLabel,
     compileAttack,
@@ -14,12 +15,12 @@ import {
     summarizeStep,
     type SneakAttackStatus,
 } from '../compile';
-import type { Build, PlannedAttack, SaveCast, Scenario, SpellCast, SpellChoice } from '../model';
+import type { Build, CustomSaveCast, PlannedAttack, Scenario, SpellCast, SpellChoice } from '../model';
 import {
     CUSTOM_SAVE,
     CUSTOM_SPELL,
     isCatalogCast,
-    isSaveCast,
+    isCustomSaveCast,
     isWeaponAttack,
     makesAttackRolls,
     moveAttack,
@@ -72,10 +73,16 @@ export const DICE_MODIFIER_LABELS = {
     savage_attacker: 'Savage Attacker',
 } as const;
 
+/** "fire", "choose a type", or "DEX save, fire" for a spell the target saves against. */
+function spellOptionDetail(spell: SpellDefinition): string {
+    const damage = spell.variants ? 'choose a type' : spell.damageType;
+    return spell.save ? `${ABILITY_SHORT_NAMES[spell.save.ability]} save, ${damage}` : damage;
+}
+
 const SPELL_OPTIONS: SelectOption[] = [
     ...SPELLS.map((spell) => ({
         value: spell.id,
-        label: `${spell.name} (${spell.variants ? 'choose a type' : spell.damageType}, ${spell.range})`,
+        label: `${spell.name} (${spellOptionDetail(spell)}, ${spell.range})`,
         group: spell.level === 0 ? 'Cantrips' : `Level ${spell.level} spells`,
     })),
     { value: CUSTOM_SPELL, label: 'Custom spell attack', group: 'Your own' },
@@ -134,7 +141,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
     const { attacks } = build.turn;
     const context = attackContext(build, attack);
     const custom = attack.kind === 'spell' && attack.spellId === CUSTOM_SPELL ? attack : null;
-    const saveCast = isSaveCast(attack) ? attack : null;
+    const saveCast = isCustomSaveCast(attack) ? attack : null;
     const catalogCast = isCatalogCast(attack) ? attack : null;
     const spell = catalogCast ? spellById(catalogCast.spellId) : null;
     const slot = spell && catalogCast && spell.level > 0 ? (catalogCast.slot ?? spell.level) : null;
@@ -287,6 +294,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                     <ul className="chips" aria-label="Also applies">
                         <li className="chip">Saving throw</li>
                         <li className="chip">{SAVE_OUTCOME_LABELS[saveSummary.onSuccess]} on a success</li>
+                        {slot !== null ? <li className="chip">Level {slot} slot</li> : null}
                     </ul>
                     <p className="hint">
                         The target rolls d20 + its {saveSummary.ability} save bonus (under Target)
@@ -403,7 +411,7 @@ function CustomSpellFields({ cast, update }: CustomSpellFieldsProps) {
 }
 
 /** The numbers of a custom saving-throw spell: what the target saves against. */
-function CustomSaveFields({ cast, update }: { cast: SaveCast; update: BuildUpdater }) {
+function CustomSaveFields({ cast, update }: { cast: CustomSaveCast; update: BuildUpdater }) {
     const { id, save } = cast;
     const set = (changes: Partial<typeof save>) => update((b) => updateCustomSave(b, id, changes));
     const fields = { id, value: save, placeholder: CUSTOM_SAVE_NAME, set };

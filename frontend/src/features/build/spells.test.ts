@@ -7,9 +7,13 @@ import {
     cantripTier,
     customSpellSave,
     grow,
+    SAVE_SPELL_IDS,
+    isSaveSpellId,
     spellAttackAt,
     spellById,
+    spellSaveAt,
     spellVariant,
+    type SpellSave,
     type SpellAttack,
     type SpellDefinition,
     type SpellId,
@@ -38,6 +42,9 @@ describe('spell catalog', () => {
             ['Chromatic Orb', 1, '3d8', 1, 'thunder', 'ranged', '18 m'],
             ['Inflict Wounds', 1, '3d10', 1, 'necrotic', 'melee', '1.5 m'],
             ['Scorching Ray', 2, '2d6', 3, 'fire', 'ranged', '18 m'],
+            ['Sacred Flame', 0, '1d8', 1, 'radiant', 'ranged', '18 m'],
+            ['Toll the Dead', 0, '1d12', 1, 'necrotic', 'ranged', '18 m'],
+            ['Fireball', 3, '8d6', 1, 'fire', 'ranged', '18 m'],
         ]);
         expect(new Set(SPELL_IDS).size).toBe(SPELLS.length);
     });
@@ -54,7 +61,22 @@ describe('spell catalog', () => {
             ['chromatic_orb', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
             ['inflict_wounds', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
             ['scorching_ray', { dice: 0, attackRolls: 1 }, false, 'rays'],
+            ['sacred_flame', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['toll_the_dead', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
+            ['fireball', { dice: 1, attackRolls: 0 }, false, 'attack rolls'],
         ]);
+    });
+
+    test('Sacred Flame, Toll the Dead and Fireball force saves (bg3.wiki, 2026-11-29); the rest attack', () => {
+        expect(SPELLS.filter((s) => s.save).map((s) => [s.id, s.save, s.fullHealthDie])).toEqual([
+            ['sacred_flame', { ability: 'dexterity', onSuccess: 'none' }, undefined],
+            ['toll_the_dead', { ability: 'wisdom', onSuccess: 'none' }, 'd8'],
+            ['fireball', { ability: 'dexterity', onSuccess: 'half' }, undefined],
+        ]);
+        expect(SAVE_SPELL_IDS).toEqual(['sacred_flame', 'toll_the_dead', 'fireball']);
+        expect(isSaveSpellId('fireball')).toBe(true);
+        expect(isSaveSpellId('fire_bolt')).toBe(false);
+        expect(isSaveSpellId('custom_save')).toBe(false);
     });
 
     test('Chromatic Orb: 3d8 thunder, or 2d8 of five other types; nothing else has variants', () => {
@@ -176,6 +198,51 @@ describe('leveled spells grow with the slot', () => {
         ['inflict_wounds', { damageType: 'fire' }, 'Inflict Wounds has no damage type to choose'],
     ] as const)('%s with %j is rejected', (id, choices, message) => {
         expect(() => spellAttackAt(spellById(id), 5, choices)).toThrow(message);
+    });
+});
+
+describe('save spells', () => {
+    const hurt = { hurt: true };
+    const fresh = { hurt: false };
+    const save = (id: string, level: number, target = hurt, slot?: number) =>
+        spellSaveAt(spellById(id), level, { slot }, target);
+    const dice = (s: SpellSave) => `${s.dice}${s.die} ${s.damageType}`;
+
+    test('resolve to the save, its damage and what a success does', () => {
+        expect(save('fireball', 5)).toEqual({
+            name: 'Fireball',
+            dice: 8,
+            die: 'd6',
+            damageType: 'fire',
+            ability: 'dexterity',
+            onSuccess: 'half',
+        });
+        expect(save('sacred_flame', 1)).toMatchObject({ ability: 'dexterity', onSuccess: 'none' });
+    });
+
+    test.each([
+        ['sacred_flame', 1, hurt, '1d8 radiant'],
+        ['sacred_flame', 5, hurt, '2d8 radiant'],
+        ['sacred_flame', 10, fresh, '3d8 radiant'],
+        ['toll_the_dead', 1, hurt, '1d12 necrotic'],
+        ['toll_the_dead', 1, fresh, '1d8 necrotic'],
+        ['toll_the_dead', 5, hurt, '2d12 necrotic'],
+        ['toll_the_dead', 10, fresh, '3d8 necrotic'],
+    ] as const)('%s at character level %i (target %j) rolls %s', (id, level, target, expected) => {
+        expect(dice(save(id, level, target))).toBe(expected);
+    });
+
+    test('Fireball gains 1d6 per slot above 3rd, and only Toll the Dead cares about health', () => {
+        expect(dice(save('fireball', 5, hurt, 4))).toBe('9d6 fire');
+        expect(dice(save('fireball', 12, fresh, 6))).toBe('11d6 fire');
+        expect(() => save('fireball', 5, hurt, 2)).toThrow('Fireball needs a slot from level 3 to 6, not 2');
+    });
+
+    test('attack and save spells each resolve only their own way', () => {
+        expect(() => spellAttackAt(spellById('fireball'), 5)).toThrow('Fireball makes the target save: it has no attack roll');
+        expect(() => spellSaveAt(spellById('fire_bolt'), 5, {}, hurt)).toThrow(
+            "Fire Bolt makes an attack roll: the target doesn't save",
+        );
     });
 });
 

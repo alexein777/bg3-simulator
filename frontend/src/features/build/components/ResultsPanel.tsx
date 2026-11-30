@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { SourceDamage, TurnMetrics, TurnSimulationResponse } from '../../../api/types';
 import { Panel } from '../../../components/ui/Panel';
 import { CHART_STATS, NO_VALUE, formatChange, type ChartStatId } from '../acChart';
-import { describeDefenses, describeSaves } from '../compile';
+import { describeDefenses, describeSaves, describeTargetHealth } from '../compile';
 import { meanMargin, runLabel, type Baseline, type RunRecord } from '../runs';
 import { AcChart, type ComparisonSeries } from './AcChart';
 
@@ -288,6 +288,7 @@ export function ResultsPanel({
     const hasMargin = meanMargin(latest.response) !== null;
     const defenses = describeDefenses(latest.request.target_defenses);
     const saves = describeSaves(latest.request.target_saves);
+    const health = describeTargetHealth(latest.build, latest.targetHurt);
     const download = (
         <button
             type="button"
@@ -316,7 +317,8 @@ export function ResultsPanel({
             <p className="hint">
                 {latest.label} vs AC {latest.targetAc}
                 {defenses ? ` · ${defenses}` : null}
-                {saves ? ` · ${saves}` : null} · {sample_size.toLocaleString('en-US')} turns ·{' '}
+                {saves ? ` · ${saves}` : null}
+                {health ? ` · ${health}` : null} · {sample_size.toLocaleString('en-US')} turns ·{' '}
                 {latest.seed === null ? 'random seed' : `seed ${latest.seed}`}
                 {hasMargin ? ' · ± is the 95% margin from dice luck' : null}
             </p>

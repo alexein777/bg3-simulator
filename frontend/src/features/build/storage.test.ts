@@ -33,6 +33,7 @@ const STATE: StoredState = {
         targetAc: 21,
         allyNextToTarget: false,
         saves: { ...NO_SAVE_BONUSES, dexterity: 4, wisdom: -1 },
+        targetHurt: false,
         defenses: [
             { damageType: 'fire', defense: 'immune' },
             { damageType: 'slashing', defense: 'resistant' },
@@ -114,6 +115,21 @@ describe('parseBuild', () => {
         const build = { ...warlock, turn: { ...warlock.turn, attacks: [...casts] } };
 
         expect(parseBuild(structuredClone(build))).toEqual(build);
+    });
+
+    test('keeps catalog save spells without a roll mode, and a stray one is dropped', () => {
+        const warlock = AGONISING_WARLOCK.build;
+        const casts = [
+            { id: 'attack-1', kind: 'spell', spellId: 'fireball', slot: 5 },
+            { id: 'attack-2', kind: 'spell', spellId: 'toll_the_dead' },
+        ] as const;
+        const build = { ...warlock, turn: { ...warlock.turn, attacks: [...casts] } };
+
+        expect(parseBuild(structuredClone(build))).toEqual(build);
+        expect(parseBuild(edited(build, (b) => (b.turn.attacks[1].rollMode = 'advantage')))).toEqual(build);
+        expect(() => parseBuild(edited(build, (b) => (b.turn.attacks[0].slot = 2)))).toThrow(
+            'build.turn.attacks[0].slot should be a whole number from 3 to 6',
+        );
     });
 
     test('drops a slot on a cantrip, and a damage type on a spell without a choice', () => {
@@ -305,6 +321,14 @@ describe('recovering what can be read', () => {
             state: { ...STATE, scenario: { ...STATE.scenario, defenses: [] } },
             problems: [],
         });
+    });
+
+    test("a save from before the target's health reads back with a hurt target", () => {
+        const older = edited(STATE, (s) => delete s.scenario.targetHurt);
+
+        expect(readStoredState(stored(older), DEFAULTS).state.scenario.targetHurt).toBe(true);
+        const bad = readStoredState(stored(edited(STATE, (s) => (s.scenario.targetHurt = 'yes'))), DEFAULTS);
+        expect(bad.problems[0]).toContain('scenario.targetHurt should be true or false');
     });
 
     test('a save from before target save bonuses reads back with +0 to each', () => {

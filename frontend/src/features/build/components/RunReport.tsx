@@ -23,6 +23,7 @@ import {
     attackRollsLabel,
     describeDefenses,
     describeSaves,
+    describeTargetHealth,
     isAttackStep,
     plannedAttackTitle,
     spellAttack,
@@ -32,6 +33,7 @@ import {
     weaponLabel,
 } from '../compile';
 import {
+    CUSTOM_SAVE,
     CUSTOM_SPELL,
     isCatalogCast,
     makesAttackRolls,
@@ -82,6 +84,7 @@ function conditions(run: RunRecord): string {
         describeDefenses(run.request.target_defenses) ?? 'no resistances',
         // Save bonuses matter only to a turn with saves; non-zero ones are always named.
         describeSaves(run.request.target_saves) ?? (saves ? 'save bonuses +0' : null),
+        describeTargetHealth(run.build, run.targetHurt),
         run.allyNextToTarget ? 'an ally next to the target' : 'no ally next to the target',
         `${turns(run.response.sample_size)} turns`,
         run.seed === null ? 'random seed' : `seed ${run.seed}`,
@@ -544,7 +547,7 @@ function TurnAttacks({ record }: { record: RunRecord }) {
                                     sneakAttackFirst={index === firstSneakAttack}
                                 />
                             ) : (
-                                <SaveStepText step={step} />
+                                <SaveStepText step={step} attack={attack} />
                             )}
                         </li>
                     );
@@ -603,7 +606,8 @@ function castSlot(attack: PlannedAttack): number | null {
     return spell.level > 0 ? (attack.slot ?? spell.level) : null;
 }
 
-function SaveStepText({ step }: { step: SaveStepRequest }) {
+function SaveStepText({ step, attack }: { step: SaveStepRequest; attack: PlannedAttack }) {
+    const slot = castSlot(attack);
     const summary = summarizeSaveStep(step);
     return (
         <>
@@ -611,8 +615,11 @@ function SaveStepText({ step }: { step: SaveStepRequest }) {
                 <strong>DC {summary.dc}</strong> {summary.ability} save · {summary.damage}
             </p>
             <ul className="chips">
-                <li className="chip">Custom saving throw spell</li>
+                <li className="chip">
+                    {attack.kind === 'spell' && attack.spellId === CUSTOM_SAVE ? 'Custom saving throw spell' : 'Saving throw'}
+                </li>
                 <li className="chip">{SAVE_OUTCOME_LABELS[summary.onSuccess]} on a success</li>
+                {slot !== null ? <li className="chip">Level {slot} slot</li> : null}
             </ul>
         </>
     );

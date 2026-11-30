@@ -94,6 +94,10 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
      6: higher slots add dice, or rays for Scorching Ray. Slots aren't spent,
      and the card says when a full caster of your level wouldn't have that
      slot yet. Chromatic Orb also picks its damage type.
+   - Save spells: Sacred Flame and Toll the Dead (cantrips) and Fireball
+     (with a slot) make the target save against your spell save DC, like a
+     custom saving throw spell. Toll the Dead rolls d12s against a hurt
+     target and d8s at full health: set that under Target.
    - Or it picks **Custom spell attack**: type its name, damage dice, damage
      type and number of attack rolls, and the run rolls exactly that. It
      starts as a copy of the spell the card had.
@@ -102,7 +106,8 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
      damage. The target saves against your spell save DC (8 + proficiency +
      spellcasting modifier, shown under Spellcasting). A turn can be only
      saves.
-5. **Target:** set the AC (1–36, slider or stepper); under
+5. **Target:** set the AC (1–36, slider or stepper), whether an ally is next
+   to it (Sneak Attack) and whether it's already hurt (Toll the Dead); under
    **Resistances** any damage types the target is resistant to (half,
    rounded down), vulnerable to (double) or immune to; and under **Saving
    throws** the target's bonus to each save (+0 by default). Then press

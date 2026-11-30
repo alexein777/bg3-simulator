@@ -7,10 +7,15 @@ import {
     CUSTOM_SAVE_NAME,
     CUSTOM_SPELL_NAME,
     DEFAULT_SPELL,
-    spellAttackAt,
+    HURT_TARGET,
+    isSaveSpellId,
     spellById,
+    spellRollsAt,
     spellVariant,
+    type AttackSpellId,
     type CustomSave,
+    type SaveSpellId,
+    type SpellSaveRule,
     type CustomSpell,
     type SpellId,
 } from './spells';
@@ -99,8 +104,8 @@ export const CUSTOM_SPELL = 'custom';
 export const CUSTOM_SAVE = 'custom_save';
 export type SpellChoice = SpellId | typeof CUSTOM_SPELL | typeof CUSTOM_SAVE;
 
-/** A spell the target saves against. The target rolls, so it has no roll mode of yours. */
-export type SaveCast = {
+/** A custom spell the target saves against. The target rolls, so it has no roll mode of yours. */
+export type CustomSaveCast = {
     id: string;
     kind: 'spell';
     spellId: typeof CUSTOM_SAVE;
@@ -108,18 +113,31 @@ export type SaveCast = {
 };
 
 /**
- * A catalog spell that makes attack rolls. `slot` and `damageType` are its
- * choices (SpellChoices): absent means its own slot level and first damage
- * type. Slots are never spent (D15).
+ * What a catalog cast picks (SpellChoices): absent means its own slot level
+ * and first damage type. Slots are never spent (D15).
  */
-export type CatalogSpellCast = {
-    id: string;
-    kind: 'spell';
-    spellId: SpellId;
-    rollMode: RollMode;
+type CatalogChoices = {
     slot?: number;
     damageType?: DamageType;
 };
+
+/** A catalog spell that makes attack rolls, with the roll mode of your attack rolls. */
+export type CatalogSpellCast = CatalogChoices & {
+    id: string;
+    kind: 'spell';
+    spellId: AttackSpellId;
+    rollMode: RollMode;
+};
+
+/** A catalog spell the target saves against (S11b): no roll mode of yours. */
+export type CatalogSaveCast = CatalogChoices & {
+    id: string;
+    kind: 'spell';
+    spellId: SaveSpellId;
+};
+
+/** A spell the target saves against, custom or from the catalog. */
+export type SaveCast = CustomSaveCast | CatalogSaveCast;
 
 /** A spell that makes attack rolls, with the roll mode of your attack rolls. */
 export type SpellAttackCast =
@@ -181,6 +199,8 @@ export type Scenario = {
     defenses: TargetDefense[];
     /** +0 to each by default (decision D17). */
     saves: SaveBonuses;
+    /** The target is missing hit points: Toll the Dead rolls d12s, not d8s (S11b). */
+    targetHurt: boolean;
 };
 
 export type RunSettings = {
@@ -200,6 +220,7 @@ export const DEFAULT_SCENARIO: Scenario = {
     allyNextToTarget: true,
     defenses: [],
     saves: NO_SAVE_BONUSES,
+    targetHurt: true,
 };
 export const DEFAULT_RUN_SETTINGS: RunSettings = { iterations: 10_000, seed: '42' };
 
@@ -218,6 +239,10 @@ export function isWeaponAttack(attack: PlannedAttack): attack is WeaponAttack {
 }
 
 export function isSaveCast(attack: PlannedAttack): attack is SaveCast {
+    return attack.kind === 'spell' && (attack.spellId === CUSTOM_SAVE || isSaveSpellId(attack.spellId));
+}
+
+export function isCustomSaveCast(attack: PlannedAttack): attack is CustomSaveCast {
     return attack.kind === 'spell' && attack.spellId === CUSTOM_SAVE;
 }
 
@@ -385,6 +410,9 @@ export function addSpell(build: Build): Build {
         cast = { id, kind: 'spell', spellId: CUSTOM_SAVE, save: { ...last.save } };
     } else if (last?.spellId === CUSTOM_SPELL) {
         cast = { id, kind: 'spell', spellId: CUSTOM_SPELL, custom: { ...last.custom }, rollMode };
+    } else if (last !== null && isSaveCast(last)) {
+        // The same save spell and slot; the target rolls, so there's no roll mode.
+        cast = { ...last, id };
     } else if (last !== null) {
         // The same spell, slot and damage type.
         cast = { ...last, id, rollMode };
@@ -398,7 +426,7 @@ export function addSpell(build: Build): Build {
 export function setSpellSlot(build: Build, id: string, slot: number): Build {
     return withCatalogCast(build, id, (cast) => {
         const spell = spellById(cast.spellId);
-        spellAttackAt(spell, build.character.level, { slot, damageType: cast.damageType });
+        spellRollsAt(spell, build.character.level, { slot, damageType: cast.damageType }, HURT_TARGET);
         return { ...cast, slot };
     });
 }
@@ -411,14 +439,15 @@ export function setSpellVariant(build: Build, id: string, damageType: DamageType
     });
 }
 
-export function isCatalogCast(attack: PlannedAttack): attack is CatalogSpellCast {
+/** A spell from the catalog, attack or save. */
+export function isCatalogCast(attack: PlannedAttack): attack is CatalogSpellCast | CatalogSaveCast {
     return attack.kind === 'spell' && attack.spellId !== CUSTOM_SPELL && attack.spellId !== CUSTOM_SAVE;
 }
 
 function withCatalogCast(
     build: Build,
     id: string,
-    change: (cast: CatalogSpellCast) => CatalogSpellCast,
+    change: <C extends CatalogSpellCast | CatalogSaveCast>(cast: C) => C,
 ): Build {
     return withAttacks(
         build,
@@ -438,14 +467,20 @@ function castRolls(build: Build, cast: SpellCast): Omit<CustomSpell, 'name'> {
             return rolls;
         }
         default: {
-            const { name: _, agonisingBlast: __, ...rolls } = spellAttackAt(
-                spellById(cast.spellId),
-                build.character.level,
-                { slot: cast.slot, damageType: cast.damageType },
-            );
-            return rolls;
+            // A catalog spell, as it rolls against a hurt target (the default).
+            const choices = { slot: cast.slot, damageType: cast.damageType };
+            return spellRollsAt(spellById(cast.spellId), build.character.level, choices, HURT_TARGET);
         }
     }
+}
+
+/** Which save a cast forces and what a success does, or null for a spell attack. */
+function saveRule(cast: SpellCast): SpellSaveRule | null {
+    if (cast.spellId === CUSTOM_SAVE) {
+        const { ability, onSuccess } = cast.save;
+        return { ability, onSuccess };
+    }
+    return cast.spellId === CUSTOM_SPELL ? null : (spellById(cast.spellId).save ?? null);
 }
 
 /**
@@ -470,19 +505,17 @@ export function setSpell(build: Build, id: string, choice: SpellChoice): Build {
             const rolls = castRolls(build, a);
             if (choice === CUSTOM_SAVE) {
                 const { dice, die, damageType } = rolls;
+                // A save spell keeps its save; an attack becomes a Dexterity save, halved on a success.
+                const rule = saveRule(a) ?? { ability: 'dexterity', onSuccess: 'half' };
                 return {
                     id,
                     kind: 'spell',
                     spellId: CUSTOM_SAVE,
-                    save: {
-                        name: CUSTOM_SAVE_NAME,
-                        dice,
-                        die,
-                        damageType,
-                        ability: 'dexterity',
-                        onSuccess: 'half',
-                    },
+                    save: { name: CUSTOM_SAVE_NAME, dice, die, damageType, ...rule },
                 };
+            }
+            if (isSaveSpellId(choice)) {
+                return { id, kind: 'spell', spellId: choice };
             }
             const rollMode = isSaveCast(a) ? lastRollMode(attacks) : a.rollMode;
             return choice === CUSTOM_SPELL
@@ -497,7 +530,7 @@ export function updateCustomSave(build: Build, id: string, changes: Partial<Cust
     return withAttacks(
         build,
         build.turn.attacks.map((a) =>
-            a.id === id && isSaveCast(a) ? { ...a, save: { ...a.save, ...changes } } : a,
+            a.id === id && isCustomSaveCast(a) ? { ...a, save: { ...a.save, ...changes } } : a,
         ),
     );
 }

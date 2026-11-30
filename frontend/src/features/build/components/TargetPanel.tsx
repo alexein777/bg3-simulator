@@ -172,6 +172,13 @@ export function TargetPanel({ scenario, onChange }: TargetPanelProps) {
                 checked={scenario.allyNextToTarget}
                 onChange={(allyNextToTarget) => onChange({ ...scenario, allyNextToTarget })}
             />
+            <ToggleField
+                id="target-hurt"
+                label="The target is already hurt"
+                description="Toll the Dead rolls d12s; against a target at full health, d8s."
+                checked={scenario.targetHurt}
+                onChange={(targetHurt) => onChange({ ...scenario, targetHurt })}
+            />
             <DefenseList scenario={scenario} onChange={onChange} />
             <SaveBonusList scenario={scenario} onChange={onChange} />
         </Panel>

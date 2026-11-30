@@ -7,7 +7,7 @@
 // model keeps old saves readable; any other change to the stored shape needs
 // STORAGE_VERSION bumped and a migration. Data that can't be read is never
 // dropped silently: the original text is copied to UNREADABLE_KEY first.
-import type { RollMode } from '../../api/types';
+import type { DamageType, RollMode } from '../../api/types';
 import {
     CUSTOM_SAVE,
     CUSTOM_SPELL,
@@ -61,8 +61,10 @@ import {
     MAX_SPELL_SLOT,
     SAVE_OUTCOMES,
     SPELL_IDS,
+    isSaveSpellId,
     spellById,
     type CustomSave,
+    type AttackSpellId,
     type SpellId,
 } from './spells';
 import { WEAPONS } from './weapons';
@@ -241,6 +243,9 @@ function parseAttack(raw: unknown, path: string): PlannedAttack {
         // The target rolls a save: there's no roll mode of yours to keep.
         return { id, kind: 'spell', spellId, save: parseCustomSave(attack.save, `${path}.save`) };
     }
+    if (spellId !== null && isSaveSpellId(spellId)) {
+        return { id, kind: 'spell', spellId, ...parseCatalogChoices(attack, path, spellId) };
+    }
     const rollMode = oneOf(field(attack, 'rollMode', 'normal'), `${path}.rollMode`, ROLL_MODES);
     return spellId === null
         ? { id, kind: 'weapon', hand: oneOf(attack.hand, `${path}.hand`, ['main', 'off'] as const), rollMode }
@@ -288,27 +293,35 @@ function parseSpellCast(
 }
 
 /**
- * A catalog spell, with its slot and damage type when it has them: absent ones
- * stay absent (its lowest slot, its first type). A cantrip's slot, or a type
- * for a spell without variants, is dropped.
+ * A catalog spell's slot and damage type, when it has them: absent ones stay
+ * absent (its lowest slot, its first type). A cantrip's slot, or a type for a
+ * spell without variants, is dropped.
  */
+function parseCatalogChoices(
+    cast: JsonObject,
+    path: string,
+    spellId: SpellId,
+): { slot?: number; damageType?: DamageType } {
+    const spell = spellById(spellId);
+    const choices: { slot?: number; damageType?: DamageType } = {};
+    if (spell.level > 0 && cast.slot !== undefined) {
+        choices.slot = int(cast.slot, `${path}.slot`, spell.level, MAX_SPELL_SLOT);
+    }
+    if (spell.variants !== undefined && cast.damageType !== undefined) {
+        const types = spell.variants.map((variant) => variant.damageType);
+        choices.damageType = oneOf(cast.damageType, `${path}.damageType`, types);
+    }
+    return choices;
+}
+
 function parseCatalogCast(
     cast: JsonObject,
     path: string,
     id: string,
-    spellId: SpellId,
+    spellId: AttackSpellId,
     rollMode: RollMode,
 ): CatalogSpellCast {
-    const spell = spellById(spellId);
-    const parsed: CatalogSpellCast = { id, kind: 'spell', spellId, rollMode };
-    if (spell.level > 0 && cast.slot !== undefined) {
-        parsed.slot = int(cast.slot, `${path}.slot`, spell.level, MAX_SPELL_SLOT);
-    }
-    if (spell.variants !== undefined && cast.damageType !== undefined) {
-        const types = spell.variants.map((variant) => variant.damageType);
-        parsed.damageType = oneOf(cast.damageType, `${path}.damageType`, types);
-    }
-    return parsed;
+    return { id, kind: 'spell', spellId, rollMode, ...parseCatalogChoices(cast, path, spellId) };
 }
 
 function parseTurn(raw: unknown, path: string): Turn {
@@ -352,6 +365,7 @@ function parseScenario(raw: unknown, path: string): Scenario {
         ),
         defenses: parseDefenses(field(scenario, 'defenses', DEFAULT_SCENARIO.defenses), `${path}.defenses`),
         saves: parseSaveBonuses(field(scenario, 'saves', DEFAULT_SCENARIO.saves), `${path}.saves`),
+        targetHurt: bool(field(scenario, 'targetHurt', DEFAULT_SCENARIO.targetHurt), `${path}.targetHurt`),
     };
 }
 

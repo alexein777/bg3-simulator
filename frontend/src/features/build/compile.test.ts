@@ -10,6 +10,7 @@ import {
     compileSaves,
     compileSpellSave,
     describeSaves,
+    describeTargetHealth,
     spellSaveDc,
     summarizeSaveStep,
     compileAttack,
@@ -945,6 +946,76 @@ describe('leveled spells', () => {
 
     test("a full caster's highest slot is level ceil(level / 2), up to 6", () => {
         expect([1, 2, 3, 4, 5, 8, 9, 10, 11, 12].map(fullCasterMaxSlot)).toEqual([1, 1, 2, 2, 3, 4, 5, 5, 6, 6]);
+    });
+});
+
+describe('save spells from the catalog', () => {
+    const WARLOCK = AGONISING_WARLOCK.build;
+    const cast = (spellId: SpellId) => setSpell(WARLOCK, 'attack-1', spellId);
+
+    function saveStepOf(build: Build, scenario: Scenario = DEFAULT_SCENARIO) {
+        const compiled = compileAttack(build, scenario, build.turn.attacks[0], 0);
+        if (isAttackStep(compiled)) {
+            throw new Error('Expected a save step');
+        }
+        return compiled;
+    }
+
+    test('an upcast Fireball is a DEX save against the spell save DC, halved on a success', () => {
+        expect(saveStepOf(setSpellSlot(cast('fireball'), 'attack-1', 5))).toEqual({
+            name: '1. Fireball',
+            cost: { kind: 'action', amount: 1 },
+            save: {
+                name: '1. Fireball',
+                dc: 15,
+                ability: 'dexterity',
+                damage: {
+                    components: [
+                        {
+                            source: { kind: 'spell', name: 'Fireball' },
+                            flat_bonus: 0,
+                            pool_label: '10d6',
+                            damage_type: 'fire',
+                            dice_modifiers: [],
+                        },
+                    ],
+                },
+                on_success: 'half',
+                spec: { mode: 'normal', halfling_luck: false },
+            },
+        });
+    });
+
+    test("Toll the Dead's dice follow the target's health; Sacred Flame's don't", () => {
+        const fresh = { ...DEFAULT_SCENARIO, targetHurt: false };
+        const pool = (build: Build, scenario?: Scenario) => saveStepOf(build, scenario).save.damage.components[0].pool_label;
+
+        expect(pool(cast('toll_the_dead'))).toBe('2d12');
+        expect(pool(cast('toll_the_dead'), fresh)).toBe('2d8');
+        expect(saveStepOf(cast('toll_the_dead')).save).toMatchObject({ ability: 'wisdom', on_success: 'none' });
+        expect(pool(cast('sacred_flame'))).toBe('2d8');
+        expect(pool(cast('sacred_flame'), fresh)).toBe('2d8');
+        expect(summarizeSaveStep(saveStepOf(cast('sacred_flame')))).toEqual({
+            dc: 15,
+            ability: 'Dexterity',
+            damage: '2d8 radiant',
+            onSuccess: 'none',
+        });
+        expect(plannedAttackTitle(cast('toll_the_dead'), cast('toll_the_dead').turn.attacks[0])).toBe('Toll the Dead');
+    });
+
+    test("the target's health is described only for a turn that casts Toll the Dead", () => {
+        expect(describeTargetHealth(cast('toll_the_dead'), true)).toBe('a hurt target');
+        expect(describeTargetHealth(cast('toll_the_dead'), false)).toBe('a target at full health');
+        expect(describeTargetHealth(cast('sacred_flame'), false)).toBeNull();
+        expect(describeTargetHealth(ROGUE, false)).toBeNull();
+    });
+
+    test('attack spells and the example fixtures are unchanged by the target health', () => {
+        const fresh = { ...DEFAULT_SCENARIO, targetHurt: false };
+
+        expect(buildRequest(WARLOCK, fresh, DEFAULT_RUN_SETTINGS)).toEqual(warlockFixture);
+        expect(buildRequest(ROGUE, fresh, DEFAULT_RUN_SETTINGS)).toEqual(fixture);
     });
 });
 

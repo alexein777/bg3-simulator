@@ -171,6 +171,22 @@ test('a save spell reports its DC, and the conditions name the save bonuses', ()
     expect(text(plain.doc.querySelector('.report-conditions'))).toContain('no resistances · save bonuses +0 ·');
 });
 
+test('a catalog save spell reports its save, slot and the target health it needs', () => {
+    let toll = setSpell(addSpell(updateTurn(AGONISING_WARLOCK.build, { actionSurge: true })), 'attack-2', 'toll_the_dead');
+    toll = setSpellSlot(setSpell(toll, 'attack-1', 'fireball'), 'attack-1', 4);
+    const scenario = { ...DEFAULT_SCENARIO, targetHurt: false };
+    const run = newRunRecord(1, toll, scenario, buildRequest(toll, scenario, DEFAULT_RUN_SETTINGS), ROGUE.response);
+
+    const { doc } = render({ run, baseline: null, generatedAt: AT });
+
+    const cards = [...doc.querySelectorAll('section[aria-label="Build: Agonising Warlock 5"] .attack-card')].map(text);
+    expect(cards).toEqual([
+        '1 Fireball Action DC 15 Dexterity save · 9d6 fire Saving throw Half damage on a success Level 4 slot',
+        '2 Toll the Dead Action DC 15 Wisdom save · 2d8 necrotic Saving throw No damage on a success',
+    ]);
+    expect(text(doc.querySelector('.report-conditions'))).toContain('save bonuses +0 · a target at full health ·');
+});
+
 test('a leveled spell shows its slot in the report', () => {
     const ray = setSpellSlot(setSpell(AGONISING_WARLOCK.build, 'attack-1', 'scorching_ray'), 'attack-1', 4);
     const { doc } = render({ run: finishedRun(ray, 20), baseline: null, generatedAt: AT });

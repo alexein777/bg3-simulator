@@ -478,6 +478,51 @@ describe('BuildSimulator', () => {
         });
     });
 
+    describe('save spells from the catalog', () => {
+        test('an upcast Fireball forces a save at the spell save DC, with no roll mode', async () => {
+            const fetchMock = stubApi({ ok: true, body: response(20) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+            const card = attackCard(1);
+
+            await user.selectOptions(within(card).getByLabelText('Spell'), 'fireball');
+            await user.selectOptions(within(card).getByLabelText('Spell slot'), '4');
+
+            expect(card.querySelector('.attack-summary')).toHaveTextContent('DC 15 Dexterity save · 9d6 fire');
+            expect(within(card).getByText('Half damage on a success')).toBeInTheDocument();
+            expect(within(card).getByText('Level 4 slot')).toBeInTheDocument();
+            expect(within(card).getByText(/4 m radius: one target is simulated/)).toBeInTheDocument();
+            expect(within(card).queryByRole('group', { name: 'Roll for attack 1' })).toBeNull();
+            expect(within(card).getByRole('option', { name: 'Fireball (DEX save, fire, 18 m)' })).toBeInTheDocument();
+            await runAndSettle(user);
+
+            const [step] = sentRequests(fetchMock)[0].plan.steps;
+            expect('save' in step && step.save).toMatchObject({ dc: 15, ability: 'dexterity', on_success: 'half' });
+        });
+
+        test("Toll the Dead rolls d12s against a hurt target, d8s at full health", async () => {
+            const fetchMock = stubApi({ ok: true, body: response(5) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+            const card = attackCard(1);
+            await user.selectOptions(within(card).getByLabelText('Spell'), 'toll_the_dead');
+
+            expect(screen.getByLabelText(/The target is already hurt/)).toBeChecked();
+            expect(card.querySelector('.attack-summary')).toHaveTextContent('DC 15 Wisdom save · 2d12 necrotic');
+            expect(within(card).getByText('No damage on a success')).toBeInTheDocument();
+
+            await user.click(screen.getByLabelText(/The target is already hurt/));
+
+            expect(card.querySelector('.attack-summary')).toHaveTextContent('2d8 necrotic');
+            await runAndSettle(user);
+            const [step] = sentRequests(fetchMock)[0].plan.steps;
+            expect('save' in step && step.save.damage.components[0].pool_label).toBe('2d8');
+            expect(screen.getByText(/· a target at full health ·/)).toBeInTheDocument();
+        });
+    });
+
     describe('custom spell attacks', () => {
         test('a custom spell attack sends exactly the numbers typed in', async () => {
             const fetchMock = stubApi({ ok: true, body: response(20) });

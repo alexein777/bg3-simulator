@@ -24,6 +24,7 @@ import type {
     AttackRollItem,
     RunSettings,
     SaveBonuses,
+    SaveCast,
     Scenario,
     SpellAttackCast,
     SpellCast,
@@ -34,6 +35,7 @@ import type {
 import {
     CUSTOM_SAVE,
     CUSTOM_SPELL,
+    isCatalogCast,
     isSaveCast,
     isWeaponAttack,
     offHandWeapon,
@@ -49,10 +51,13 @@ import {
     proficiencyBonus,
 } from './rules';
 import {
+    HURT_TARGET,
     customSpellAttack,
     customSpellSave,
     spellAttackAt,
     spellById,
+    spellSaveAt,
+    type SpellTarget,
     type SaveOutcome,
     type SpellAttack,
     type SpellSave,
@@ -190,11 +195,15 @@ export function weaponLabel(weapon: Weapon, slot: WeaponSlot): string {
 
 /** A planned attack's card title: "Main hand: Dagger +1", "Off hand", "Eldritch Blast" or a save's name. */
 export function plannedAttackTitle(build: Build, attack: PlannedAttack): string {
-    if (isSaveCast(attack)) {
-        return customSpellSave(attack.save).name;
-    }
     if (attack.kind === 'spell') {
-        return castSpellAttack(build, attack).name;
+        switch (attack.spellId) {
+            case CUSTOM_SAVE:
+                return customSpellSave(attack.save).name;
+            case CUSTOM_SPELL:
+                return customSpellAttack(attack.custom).name;
+            default:
+                return spellById(attack.spellId).name;
+        }
     }
     const hand = attack.hand === 'main' ? 'Main hand' : 'Off hand';
     const context = attackContext(build, attack);
@@ -222,7 +231,7 @@ export function compileAttack(
 ): TurnStepRequest {
     return attack.kind === 'weapon'
         ? compileWeaponAttack(build, scenario, attack, index)
-        : compileSpell(build, attack, index);
+        : compileSpell(build, scenario, attack, index);
 }
 
 /** BG3 (bg3.wiki, Saving throw): spell save DC = 8 + proficiency + spellcasting modifier. */
@@ -242,22 +251,57 @@ export function spellCritThreshold(character: Character): number {
 }
 
 /**
+ * The target's health in words, when the turn casts a spell whose dice depend
+ * on it (Toll the Dead): "a hurt target" or "a target at full health". Null
+ * otherwise.
+ */
+export function describeTargetHealth(build: Build, targetHurt: boolean): string | null {
+    const depends = build.turn.attacks.some(
+        (attack) => isCatalogCast(attack) && spellById(attack.spellId).fullHealthDie !== undefined,
+    );
+    if (!depends) {
+        return null;
+    }
+    return targetHurt ? 'a hurt target' : 'a target at full health';
+}
+
+/** The target's state that a spell can depend on (Toll the Dead's dice). */
+export function spellTarget(scenario: Scenario): SpellTarget {
+    return { hurt: scenario.targetHurt };
+}
+
+/**
  * What a planned cast rolls, in plain numbers: a catalog spell at the
  * character's level, or a custom spell attack as typed.
  */
-export function castSpellAttack(build: Build, cast: SpellAttackCast): SpellAttack {
+export function castSpellAttack(build: Build, cast: SpellAttackCast, target: SpellTarget = HURT_TARGET): SpellAttack {
     return cast.spellId === CUSTOM_SPELL
         ? customSpellAttack(cast.custom)
-        : spellAttackAt(spellById(cast.spellId), build.character.level, {
-              slot: cast.slot,
-              damageType: cast.damageType,
-          });
+        : spellAttackAt(
+              spellById(cast.spellId),
+              build.character.level,
+              { slot: cast.slot, damageType: cast.damageType },
+              target,
+          );
 }
 
-function compileSpell(build: Build, cast: SpellCast, index: number): TurnStepRequest {
+/** What the target saves against, in plain numbers: a catalog save spell, or a custom one as typed. */
+export function castSpellSave(build: Build, cast: SaveCast, target: SpellTarget): SpellSave {
     return cast.spellId === CUSTOM_SAVE
-        ? compileSpellSave(build, customSpellSave(cast.save), index)
-        : compileSpellAttack(build, castSpellAttack(build, cast), cast.rollMode, index);
+        ? customSpellSave(cast.save)
+        : spellSaveAt(
+              spellById(cast.spellId),
+              build.character.level,
+              { slot: cast.slot, damageType: cast.damageType },
+              target,
+          );
+}
+
+function compileSpell(build: Build, scenario: Scenario, cast: SpellCast, index: number): TurnStepRequest {
+    const target = spellTarget(scenario);
+    return isSaveCast(cast)
+        ? compileSpellSave(build, castSpellSave(build, cast, target), index)
+        : compileSpellAttack(build, castSpellAttack(build, cast, target), cast.rollMode, index);
 }
 
 /**

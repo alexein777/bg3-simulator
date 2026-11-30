@@ -16,6 +16,8 @@ export type RunRecord = {
     targetAc: number;
     /** The scenario's other half: it decides which attacks can Sneak Attack. */
     allyNextToTarget: boolean;
+    /** Whether the target was hurt: it decides Toll the Dead's dice (S11b). */
+    targetHurt: boolean;
     seed: number | null;
     /** Damage vs AC, which loads after the run itself. */
     chart: AcChartData;
@@ -63,6 +65,7 @@ export function newRunRecord(
         label: runLabel(build),
         targetAc: request.target_ac,
         allyNextToTarget: scenario.allyNextToTarget,
+        targetHurt: scenario.targetHurt,
         seed: request.seed,
         chart: { status: 'loading' },
     };
