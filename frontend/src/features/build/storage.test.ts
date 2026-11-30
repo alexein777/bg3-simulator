@@ -132,6 +132,16 @@ describe('parseBuild', () => {
         );
     });
 
+    test("keeps the turn's mark on the target; older saves have none", () => {
+        const hexed = { ...ROGUE, turn: { ...ROGUE.turn, mark: 'hex' as const } };
+
+        expect(parseBuild(structuredClone(hexed))).toEqual(hexed);
+        expect(parseBuild(edited(ROGUE, (b) => delete b.turn.mark)).turn.mark).toBe('none');
+        expect(() => parseBuild(edited(ROGUE, (b) => (b.turn.mark = 'bless')))).toThrow(
+            'build.turn.mark should be one of none, hex, hunters_mark',
+        );
+    });
+
     test('drops a slot on a cantrip, and a damage type on a spell without a choice', () => {
         const warlock = AGONISING_WARLOCK.build;
         const stray = edited(warlock, (b) => {

@@ -1,6 +1,7 @@
 import { Panel } from '../../../components/ui/Panel';
+import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { ToggleField } from '../../../components/ui/ToggleField';
-import type { Build, Scenario, TurnResources } from '../model';
+import type { Build, Mark, Scenario, TurnResources } from '../model';
 import { firstSneakAttackId } from '../compile';
 import {
     addAttack,
@@ -84,6 +85,19 @@ function ResourceMeter({
     );
 }
 
+const MARK_OPTIONS: { value: Mark; label: string; title: string }[] = [
+    { value: 'none', label: 'None', title: 'No mark on the target' },
+    { value: 'hex', label: 'Hex', title: 'Hex: +1d6 necrotic on every hit from an attack roll' },
+    { value: 'hunters_mark', label: "Hunter's Mark", title: "Hunter's Mark: +1d6 on every weapon hit" },
+];
+
+const MARK_HINTS: Record<Mark, string | null> = {
+    none: null,
+    hex: 'Cast on an earlier turn: every hit from an attack roll, weapon or spell (each beam or ray), adds 1d6 necrotic. Saves don\'t.',
+    hunters_mark:
+        "Cast on an earlier turn: every weapon hit, melee or ranged, adds 1d6 of the weapon's damage type. Spells don't.",
+};
+
 type TurnPanelProps = {
     build: Build;
     scenario: Scenario;
@@ -136,6 +150,15 @@ export function TurnPanel({ build, scenario, issues, update }: TurnPanelProps) {
                     onChange={(blessed) => update((b) => updateTurn(b, { blessed }))}
                 />
             </div>
+
+            <SegmentedControl
+                name="mark"
+                label="Mark on the target (concentration)"
+                value={build.turn.mark}
+                options={MARK_OPTIONS}
+                onChange={(mark) => update((b) => updateTurn(b, { mark }))}
+            />
+            {MARK_HINTS[build.turn.mark] ? <p className="hint">{MARK_HINTS[build.turn.mark]}</p> : null}
 
             {attacks.length > 1 ? (
                 <div className="set-all" role="group" aria-label="Roll every attack with">

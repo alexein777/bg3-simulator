@@ -100,7 +100,7 @@ Sources accessed 2026-11-11. The UI sends save steps from S11c (custom saving-th
 
 [Damage]: https://bg3.wiki/wiki/Damage
 
-## Spells (S9a: cantrips with attack rolls; S9g: one generic shape; S9c: custom spell attacks; S9b: leveled spells; S11b: save spells; `frontend/src/features/build/spells.ts`, `compile.ts`)
+## Spells (S9a: cantrips with attack rolls; S9g: one generic shape; S9c: custom spell attacks; S9b: leveled spells; S11b: save spells; S10: Hex and Hunter's Mark; `frontend/src/features/build/spells.ts`, `compile.ts`)
 
 Sources accessed 2026-11-09 (cantrips) and 2026-11-29 (leveled spells). The engine has no spell concept: a cast compiles to
 an ordinary attack step, and Eldritch Blast's beams use `attack_count` (S8).
@@ -126,6 +126,9 @@ that with no rule depending on which spell it is.
 | Save spells (S11b): Sacred Flame 1d8 radiant, DEX save, no damage on a success (cantrip); Toll the Dead 1d12 necrotic, or 1d8 against a target at full health, WIS save, no damage on a success (cantrip); Fireball 8d6 fire, DEX save, half on a success (level 3, +1d6 per slot above 3rd). All 18 m, an action each | `SPELLS` entries with `save` (and Toll the Dead's `fullHealthDie`); `spellSaveAt` → the same save step as a custom save spell, against the spell save DC; the cantrips gain a die at character level 5 and 10 | BG3-confirmed ([Sacred Flame], [Toll the Dead], [Fireball]) | Matches |
 | Toll the Dead's die depends on the target's health | Target panel: "The target is already hurt" (on by default: d12s; off: d8s). It's part of the scenario, so A and B face the same target; the run line and report name it when the turn casts Toll the Dead | The wiki: d12, or d8 "if the target is at full health" (BG3 tests ≤ 99% HP). On by default is a project rule (the wiki's main case) | Project rule |
 | Fireball hits everything in a 4 m radius | One target is simulated; the card says so | BG3-confirmed ([Fireball]); single target is a project rule | Partial |
+| Hex (S10): +1d6 necrotic "only triggered by hitting the target with a successful Attack Roll": melee and ranged weapon attacks, and spell attacks, each Eldritch Blast beam and Scorching Ray ray. Not saves | Turn: "Mark on the target" = Hex adds a `Hex` damage component to every attack-roll step (weapon, cantrip, leveled or custom spell attack), so each roll of a multi-roll step gets it | BG3-confirmed ([Hex]). Not ranged-only | Matches |
+| Hunter's Mark (S10): +1d6 on every weapon hit, melee or ranged, of the weapon's damage type; not spells or unarmed | "Mark on the target" = Hunter's Mark adds a component of the weapon's base type to weapon steps only | BG3-confirmed ([Hunter's Mark]). Not ranged-only | Matches |
+| Hex and Hunter's Mark: one at a time, already on the target, crits and dice modifiers | One choice (both need concentration). It was cast on an earlier turn, so no bonus action is spent this turn; casting it mid-turn isn't modeled. Its die doubles on a crit, and takes the weapon attack's GWF and Savage Attacker, like extra weapon damage. It's part of the attack's damage instance for resistances | Project rules; crit doubling and dice modifiers are inferred (the wiki doesn't say) | Project rule |
 | Agonising Blast: Eldritch Blast adds the Charisma modifier, unless negative, to each beam | A flat component on the step of any spell flagged `agonisingBlast` (only Eldritch Blast is), so every beam gets it | BG3-confirmed ([Agonising Blast]) | Matches |
 | Crits double spell damage dice, as for weapons | The engine's crit rule | BG3-confirmed ([Critical hit]) | Matches |
 | Improved Critical Hit (Champion) lowers spell attacks' crit threshold too | `crit_min` starts from `critThreshold` | BG3-inferred: the wiki says "while attacking", with no weapon-only limit. **Product owner decision, 2026-11-09** | Applied |
@@ -147,6 +150,8 @@ that with no rule depending on which spell it is.
 [Sacred Flame]: https://bg3.wiki/wiki/Sacred_Flame
 [Toll the Dead]: https://bg3.wiki/wiki/Toll_the_Dead
 [Fireball]: https://bg3.wiki/wiki/Fireball
+[Hex]: https://bg3.wiki/wiki/Hex
+[Hunter's Mark]: https://bg3.wiki/wiki/Hunter%27s_Mark
 [Spells]: https://bg3.wiki/wiki/Spells
 [Saving throw]: https://bg3.wiki/wiki/Saving_throw
 [Fire Bolt]: https://bg3.wiki/wiki/Fire_Bolt

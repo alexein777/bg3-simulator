@@ -152,10 +152,19 @@ export type PlannedAttack = WeaponAttack | SpellCast;
 /** Everything in the turn that makes attack rolls: weapon attacks and spell attacks. */
 export type AttackRollItem = WeaponAttack | SpellAttackCast;
 
+/**
+ * A spell of yours already on the target, cast on an earlier turn (S10). Both
+ * need concentration, so it's one at a time. Hex adds 1d6 necrotic to every
+ * hit from an attack roll; Hunter's Mark adds 1d6 to every weapon hit.
+ */
+export const MARKS = ['none', 'hex', 'hunters_mark'] as const;
+export type Mark = (typeof MARKS)[number];
+
 export type Turn = {
     attacks: PlannedAttack[];
     actionSurge: boolean;
     blessed: boolean;
+    mark: Mark;
 };
 
 export type Build = {

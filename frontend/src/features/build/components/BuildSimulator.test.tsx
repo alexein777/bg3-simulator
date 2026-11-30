@@ -523,6 +523,45 @@ describe('BuildSimulator', () => {
         });
     });
 
+    describe("Hex and Hunter's Mark", () => {
+        test('Hex adds 1d6 necrotic to each Eldritch Blast beam', async () => {
+            const fetchMock = stubApi({ ok: true, body: response(16.5) });
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+
+            expect(screen.getByRole('radio', { name: 'None' })).toBeChecked();
+            await user.click(screen.getByRole('radio', { name: 'Hex' }));
+
+            const card = attackCard(1);
+            expect(card.querySelector('.attack-summary')).toHaveTextContent('+7 to hit · 1d10 + 4 force + 1d6 necrotic');
+            expect(within(card).getByText('Hex +1d6')).toBeInTheDocument();
+            expect(screen.getByText(/each beam or ray\), adds 1d6 necrotic/)).toBeInTheDocument();
+            await runAndSettle(user);
+            const step = attackStep(sentRequests(fetchMock)[0].plan.steps[0]);
+            expect(step.attack_count).toBe(2);
+            expect(step.attack.damage.components.map((c) => c.source.name)).toEqual([
+                'Eldritch Blast',
+                'Agonising Blast',
+                'Hex',
+            ]);
+        });
+
+        test("Hunter's Mark adds to the Rogue's dagger hits, not to spells", async () => {
+            stubApi();
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+
+            await user.click(screen.getByRole('radio', { name: "Hunter's Mark" }));
+
+            expect(attackCard(1).querySelector('.attack-summary')).toHaveTextContent('1d4 + 5 piercing + 1d6 piercing');
+            expect(within(attackCard(2)).getByText("Hunter's Mark +1d6")).toBeInTheDocument();
+            await user.click(screen.getByLabelText(/Action Surge/));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
+            expect(within(attackCard(4)).queryByText(/Hunter's Mark/)).toBeNull();
+        });
+    });
+
     describe('custom spell attacks', () => {
         test('a custom spell attack sends exactly the numbers typed in', async () => {
             const fetchMock = stubApi({ ok: true, body: response(20) });

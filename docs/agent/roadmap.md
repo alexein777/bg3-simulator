@@ -5,8 +5,8 @@ Last updated 2026-11-11: P1, P2, S7, U2, D12 (margin), E1 (report), R1
 generic spell attack), S9c (custom spell attacks), S11a (saving throws in
 the engine), S11s (save statistics), S11c (custom save spells and target
 save bonuses in the UI), S11d (save statistics in the results), S9b
-(leveled attack spells with slots) and S11b (save spells as templates) done,
-P3 deferred. Read alongside
+(leveled attack spells with slots), S11b (save spells as templates) and S10
+(Hex and Hunter's Mark) done, P3 deferred. Read alongside
 `docs/agent/current-slice.md`, `docs/architecture.md`, and `docs/mechanics.md`.
 
 ## Goal
@@ -145,6 +145,12 @@ the product owner's approval.
     hurt" (on by default), sets Toll the Dead's d12 or d8. Chrome: 31.42 per
     turn against an analytic 31.40. Guiding Bolt and Chromatic Orb are
     confirmed ranged (product owner).
+30. **S10 Hex and Hunter's Mark (2026-11-30, `master`).** "Mark on the
+    target" in the turn: Hex adds 1d6 necrotic to every attack-roll hit
+    (weapon and spell, per beam); Hunter's Mark adds 1d6 of the weapon's
+    type to weapon hits. It's assumed cast earlier, one at a time. Neither is
+    ranged-only (bg3.wiki). Chrome: Warlock with Hex 16.45 against an
+    analytic 16.50.
 
 ## Uncommitted work (product owner's)
 
@@ -191,9 +197,8 @@ tested thoroughly ("do not one-shot everything"). Engine first, presets after
 (product owner, 2026-11-11, D16): generic mechanisms and the UI to use them
 directly come before catalog entries built on them.
 
-1. **S10: Hex (and Hunter's Mark) as a "target is cursed" toggle.** It adds
-   1d6 to every hit, weapon or spell, per beam (bg3.wiki Hex). It doesn't
-   apply to saves.
+The spell plan (S8–S11) is complete. The next slice is the product owner's
+pick: the backlog below, or casting Hex or Hunter's Mark this turn.
 
 **Backlog (unordered):**
 

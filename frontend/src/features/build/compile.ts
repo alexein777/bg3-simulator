@@ -6,6 +6,7 @@ import type {
     DamageComponentRequest,
     AttackStepRequest,
     DamageDiceModifier,
+    DamageType,
     RollMode,
     SaveStepRequest,
     SourceRefRequest,
@@ -76,6 +77,32 @@ const BLESS: SourceRefRequest = { kind: 'spell', name: 'Bless' };
 // One source for every attack, so all attacks share one use per turn.
 export const SNEAK_ATTACK: SourceRefRequest = { kind: 'class_feature', name: 'Sneak Attack' };
 const AGONISING_BLAST: SourceRefRequest = { kind: 'class_feature', name: 'Agonising Blast' };
+export const HEX: SourceRefRequest = { kind: 'spell', name: 'Hex' };
+export const HUNTERS_MARK: SourceRefRequest = { kind: 'spell', name: "Hunter's Mark" };
+
+/**
+ * The 1d6 of the turn's mark on the target, if this hit gets it (S10, bg3.wiki):
+ * Hex on any hit from an attack roll (necrotic), Hunter's Mark on weapon hits
+ * only (the weapon's type). `weaponType` is null for a spell attack. Its dice
+ * take the attack's dice modifiers, like extra weapon damage, and double on a
+ * crit like every damage die (both inferred).
+ */
+export function markDamage(
+    build: Build,
+    weaponType: DamageType | null,
+    diceModifiers: DamageDiceModifier[],
+): DamageComponentRequest[] {
+    const { mark } = build.turn;
+    if (mark === 'hex') {
+        return [{ source: HEX, flat_bonus: 0, pool_label: '1d6', damage_type: 'necrotic', dice_modifiers: diceModifiers }];
+    }
+    if (mark === 'hunters_mark' && weaponType !== null) {
+        return [
+            { source: HUNTERS_MARK, flat_bonus: 0, pool_label: '1d6', damage_type: weaponType, dice_modifiers: diceModifiers },
+        ];
+    }
+    return [];
+}
 
 /** BG3: ranged weapons use DEX, finesse the higher of STR and DEX, others STR. */
 export function attackAbility(character: Character, weapon: Weapon): AttackAbility {
@@ -387,6 +414,7 @@ export function compileSpellAttack(
             dice_modifiers: [],
         });
     }
+    damage.push(...markDamage(build, null, []));
 
     const name = `${index + 1}. ${spell.name}`;
     return {
@@ -508,6 +536,7 @@ function compileWeaponAttack(
             dice_modifiers: diceModifiers,
         });
     }
+    damage.push(...markDamage(build, weapon.damageType, diceModifiers));
 
     const oncePerTurn: DamageComponentRequest[] =
         sneakAttackStatus(build, scenario, attack, weapon) === 'eligible'
@@ -726,6 +755,14 @@ export function summarizeSaveStep(step: SaveStepRequest): SaveSummary {
             .join(' + '),
         onSuccess: save.on_success,
     };
+}
+
+/** The mark whose 1d6 a compiled attack adds ("Hex" or "Hunter's Mark"), or null. */
+export function stepMark(step: AttackStepRequest): string | null {
+    const marked = step.attack.damage.components.find(
+        (c) => c.source.kind === 'spell' && (c.source.name === HEX.name || c.source.name === HUNTERS_MARK.name),
+    );
+    return marked ? marked.source.name : null;
 }
 
 /** Whether a compiled step makes attack rolls (rather than forcing a save). */

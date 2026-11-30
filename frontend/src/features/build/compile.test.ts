@@ -12,6 +12,7 @@ import {
     describeSaves,
     describeTargetHealth,
     spellSaveDc,
+    stepMark,
     summarizeSaveStep,
     compileAttack,
     compileBuild,
@@ -51,6 +52,7 @@ import {
     makesAttackRolls,
     type Build,
     type Hand,
+    type Mark,
     type OffHand,
     type Scenario,
     type SpellAttackCast,
@@ -1016,6 +1018,63 @@ describe('save spells from the catalog', () => {
 
         expect(buildRequest(WARLOCK, fresh, DEFAULT_RUN_SETTINGS)).toEqual(warlockFixture);
         expect(buildRequest(ROGUE, fresh, DEFAULT_RUN_SETTINGS)).toEqual(fixture);
+    });
+});
+
+describe('Hex and Hunter\'s Mark on the target', () => {
+    const WARLOCK = AGONISING_WARLOCK.build;
+    const marked = (build: Build, mark: Mark) => updateTurn(build, { mark });
+    const markOf = (s: AttackStepRequest) =>
+        s.attack.damage.components.filter((c) => c.source.name === 'Hex' || c.source.name === "Hunter's Mark");
+
+    test('Hex adds 1d6 necrotic to an Eldritch Blast step, so each of its beams gets it', () => {
+        const s = step(marked(WARLOCK, 'hex'));
+
+        expect(markOf(s)).toEqual([
+            { source: { kind: 'spell', name: 'Hex' }, flat_bonus: 0, pool_label: '1d6', damage_type: 'necrotic', dice_modifiers: [] },
+        ]);
+        expect(s.attack_count).toBe(2);
+        expect(summarizeStep(s).damage).toBe('1d10 + 4 force + 1d6 necrotic');
+        expect(stepMark(s)).toBe('Hex');
+        expect(stepMark(step(WARLOCK))).toBeNull();
+    });
+
+    test('Hex adds to every weapon hit, melee, off hand or ranged, with the weapon dice modifiers', () => {
+        const rogue = marked(ROGUE, 'hex');
+        const fighter = marked(FIGHTER, 'hex');
+
+        expect(markOf(step(rogue, DEFAULT_SCENARIO, 0))).toHaveLength(1);
+        expect(markOf(step(rogue, DEFAULT_SCENARIO, 1))).toHaveLength(1);
+        expect(markOf(step(marked(soldier('shortbow'), 'hex')))[0]).toMatchObject({ damage_type: 'necrotic' });
+        // The Champion's greataxe: Great Weapon Fighting and Savage Attacker reroll its dice too.
+        expect(markOf(step(fighter))[0].dice_modifiers).toEqual(['great_weapon_fighting', 'savage_attacker']);
+        // Sneak Attack is still once per turn, on its own.
+        expect(step(rogue).attack.once_per_turn_damage).toEqual(step(ROGUE).attack.once_per_turn_damage);
+    });
+
+    test("Hunter's Mark adds 1d6 of the weapon's type to weapon hits, and nothing to spells", () => {
+        const rogue = marked(ROGUE, 'hunters_mark');
+
+        expect(markOf(step(rogue, DEFAULT_SCENARIO, 1))).toEqual([
+            {
+                source: { kind: 'spell', name: "Hunter's Mark" },
+                flat_bonus: 0,
+                pool_label: '1d6',
+                damage_type: 'piercing',
+                dice_modifiers: [],
+            },
+        ]);
+        expect(markOf(step(marked(FIGHTER, 'hunters_mark')))[0].damage_type).toBe('slashing');
+        expect(markOf(step(marked(WARLOCK, 'hunters_mark')))).toEqual([]);
+    });
+
+    test('saves never get a mark, and no mark leaves the fixtures unchanged', () => {
+        const fireball = setSpell(marked(WARLOCK, 'hex'), 'attack-1', 'fireball');
+        const compiled = compileAttack(fireball, DEFAULT_SCENARIO, fireball.turn.attacks[0], 0);
+
+        expect(isAttackStep(compiled)).toBe(false);
+        expect(JSON.stringify(compiled)).not.toContain('Hex');
+        expect(buildRequest(marked(WARLOCK, 'none'), DEFAULT_SCENARIO, DEFAULT_RUN_SETTINGS)).toEqual(warlockFixture);
     });
 });
 

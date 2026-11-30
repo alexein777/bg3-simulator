@@ -84,7 +84,10 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
    and any extra damage on hit.
 4. **Your turn:** add main-hand attacks (Action), off-hand attacks (Bonus
    action) and spells (a whole Action each), or press **Fill turn**. Set
-   advantage on each one. Each card shows what the engine will roll, e.g.
+   advantage on each one, and pick a **Mark on the target**: Hex (+1d6
+   necrotic on every hit from an attack roll, weapon or spell, each beam) or
+   Hunter's Mark (+1d6 on every weapon hit), assumed cast on an earlier turn.
+   Each card shows what the engine will roll, e.g.
    `+7 to hit · 1d4 + 5 piercing`, or `+7 to hit · 1d10 + 4 force` with
    "2 beams".
    - A spell card picks a cantrip (Fire Bolt, Ray of Frost, Bone Chill,

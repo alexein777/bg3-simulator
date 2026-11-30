@@ -11,6 +11,7 @@ import {
     isAttackStep,
     plannedAttackTitle,
     sneakAttackStatus,
+    stepMark,
     summarizeSaveStep,
     summarizeStep,
     type SneakAttackStatus,
@@ -149,6 +150,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
     // A weapon attack compiles only when its hand holds a weapon.
     const step = context || attack.kind === 'spell' ? compileAttack(build, scenario, attack, index) : null;
     const summary = step && isAttackStep(step) ? summarizeStep(step) : null;
+    const mark = step && isAttackStep(step) ? stepMark(step) : null;
     const saveSummary = step && !isAttackStep(step) ? summarizeSaveStep(step) : null;
     const sneakAttackFirst = firstSneakAttackId(build, scenario) === attack.id;
     const sneakNote =
@@ -265,6 +267,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                         ) : null}
                         {custom ? <li className="chip">Spell attack</li> : null}
                         {slot !== null ? <li className="chip">Level {slot} slot</li> : null}
+                        {mark ? <li className="chip chip-gold">{mark} +1d6</li> : null}
                         {summary.sneakAttack ? (
                             <li className="chip chip-gold">
                                 Sneak Attack {summary.sneakAttack}{' '}

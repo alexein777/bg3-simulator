@@ -68,6 +68,7 @@ export const THIEF_ROGUE: Preset = {
             ],
             actionSurge: false,
             blessed: false,
+            mark: 'none',
         },
     },
 };
@@ -98,6 +99,7 @@ export const CHAMPION_FIGHTER: Preset = {
             attacks: [{ id: 'attack-1', kind: 'weapon', hand: 'main', rollMode: 'normal' }],
             actionSurge: false,
             blessed: false,
+            mark: 'none',
         },
     },
 };
@@ -128,6 +130,7 @@ export const AGONISING_WARLOCK: Preset = {
             attacks: [{ id: 'attack-1', kind: 'spell', spellId: 'eldritch_blast', rollMode: 'normal' }],
             actionSurge: false,
             blessed: false,
+            mark: 'none',
         },
     },
 };

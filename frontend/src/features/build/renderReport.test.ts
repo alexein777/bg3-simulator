@@ -187,6 +187,17 @@ test('a catalog save spell reports its save, slot and the target health it needs
     expect(text(doc.querySelector('.report-conditions'))).toContain('save bonuses +0 · a target at full health ·');
 });
 
+test('the report names the mark on the target, and the cards it adds to', () => {
+    const hexed = updateTurn(AGONISING_WARLOCK.build, { mark: 'hex' });
+    const { doc } = render({ run: finishedRun(hexed, 16.5), baseline: null, generatedAt: AT });
+    const build = doc.querySelector('section[aria-label="Build: Agonising Warlock 5"]');
+
+    expect(text(build?.querySelector('.attack-card'))).toBe(
+        '1 Eldritch Blast Action +7 to hit · 1d10 + 4 force + 1d6 necrotic 2 beams, each rolls to hit Hex +1d6',
+    );
+    expect(text(build ?? undefined)).toContain('Mark on the target Hex (+1d6 necrotic on every hit from an attack roll)');
+});
+
 test('a leveled spell shows its slot in the report', () => {
     const ray = setSpellSlot(setSpell(AGONISING_WARLOCK.build, 'attack-1', 'scorching_ray'), 'attack-1', 4);
     const { doc } = render({ run: finishedRun(ray, 20), baseline: null, generatedAt: AT });

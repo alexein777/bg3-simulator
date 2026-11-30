@@ -28,6 +28,7 @@ import {
     plannedAttackTitle,
     spellAttack,
     spellSaveDc,
+    stepMark,
     summarizeSaveStep,
     summarizeStep,
     weaponLabel,
@@ -39,6 +40,7 @@ import {
     makesAttackRolls,
     offHandWeapon,
     type Build,
+    type Mark,
     type PlannedAttack,
     type WeaponSlot,
 } from '../model';
@@ -497,11 +499,19 @@ function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
                 <dd>{yesNo(build.turn.actionSurge)}</dd>
                 <dt>Blessed (+1d4 to attack rolls)</dt>
                 <dd>{yesNo(build.turn.blessed)}</dd>
+                <dt>Mark on the target</dt>
+                <dd>{MARK_FACTS[build.turn.mark]}</dd>
             </dl>
             <TurnAttacks record={record} />
         </Panel>
     );
 }
+
+const MARK_FACTS: Record<Mark, string> = {
+    none: 'None',
+    hex: 'Hex (+1d6 necrotic on every hit from an attack roll)',
+    hunters_mark: "Hunter's Mark (+1d6 of the weapon's type on every weapon hit)",
+};
 
 const ROLL_MODE_LABELS = Object.fromEntries(ROLL_MODE_OPTIONS.map((option) => [option.value, option.label]));
 
@@ -581,6 +591,7 @@ function AttackStepText({
                 ) : null}
                 {castSlot(attack) !== null ? <li className="chip">Level {castSlot(attack)} slot</li> : null}
                 {mode !== 'normal' ? <li className="chip">{ROLL_MODE_LABELS[mode]}</li> : null}
+                {stepMark(step) ? <li className="chip chip-gold">{stepMark(step)} +1d6</li> : null}
                 {summary.sneakAttack ? (
                     <li className="chip chip-gold">
                         Sneak Attack {summary.sneakAttack} {sneakAttackFirst ? 'on a hit' : 'if not used yet'}

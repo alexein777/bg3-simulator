@@ -16,6 +16,7 @@ import {
     DEFENSES,
     FIGHTING_STYLES,
     ITERATION_PRESETS,
+    MARKS,
     SPELLCASTING_ABILITIES,
     type AbilityScores,
     type Build,
@@ -336,6 +337,7 @@ function parseTurn(raw: unknown, path: string): Turn {
         attacks,
         actionSurge: bool(field(turn, 'actionSurge', false), `${path}.actionSurge`),
         blessed: bool(field(turn, 'blessed', false), `${path}.blessed`),
+        mark: oneOf(field(turn, 'mark', 'none'), `${path}.mark`, MARKS),
     };
 }
 
