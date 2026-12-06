@@ -1,0 +1,83 @@
+# Project Structure Breakdown
+
+Generated on 2026-03-12 15:02:48 CET.
+
+```text
+pyproject.toml
+data
+README.md
+docs
+    base_project_structure.md
+    conceptual_graph.md
+    project_structure_breakdown.md
+scripts
+tests
+    engine
+        test_damage.py
+        test_rng.py
+        test_action_economy.py
+        test_attack.py
+        test_resolution.py
+        test_turn.py
+        test_simulation.py
+        test_dice_modifiers.py
+        test_rolls.py
+    domain
+        test_damages.py
+        test_dice.py
+        test_predicates.py
+        test_attacks.py
+        test_turns.py
+        test_validation.py
+    reporting
+        test_math.py
+        test_plots.py
+        test_metrics.py
+        test_aggregate.py
+outputs
+TODO.md
+src
+    bg3_sim.egg-info
+        entry_points.txt
+        SOURCES.txt
+        PKG-INFO
+        top_level.txt
+        dependency_links.txt
+        requires.txt
+    bg3sim
+        engine
+            attack.py
+            turn.py
+            rolls.py
+            simulation.py
+            damage.py
+            rng.py
+            resolution.py
+            __init__.py
+            action_economy.py
+            dice_modifiers.py
+        domain
+            dice.py
+            turns.py
+            d20.py
+            __init__.py
+            types.py
+            sources.py
+            validation.py
+            predicates.py
+            damages.py
+            attacks.py
+        reporting
+            math.py
+            metrics.py
+            plots.py
+            __init__.py
+            aggregate.py
+        scenarios
+            sweep.py
+            __init__.py
+notebooks
+    tmp.ipynb
+    rogue_vs_fighter.ipynb
+.gitignore
+```
