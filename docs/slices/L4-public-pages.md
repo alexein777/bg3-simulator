@@ -1,6 +1,6 @@
 # L4: Public pages
 
-**Status:** in progress: L4a done (2026-12-06), L4b done (2026-12-06, `bff24e5`), L4c next · **Size:** M, in three parts · **Depends on:**
+**Status:** done (2026-12-06): L4a `8bb369b`, L4b `bff24e5`, L4c `7d3870a`, `ebc39ab`, `460f358` · **Size:** M, in three parts · **Depends on:**
 D18.1 (name), D18.3 (donation link) and D18.6 (feedback channel) for the
 final text. It can be built with placeholders first.
 

@@ -195,6 +195,26 @@ The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
     - **Found:** IPv6 visitors may arrive as the Docker gateway, so the
       AAAA record waits for a check on the server (runbook, L5).
 
+36. **L4 Public pages (2026-12-06, `main`).** Three parts:
+    - **L4a site shell** (`8bb369b`, `2d69e41`, `95933e6`): routes without a
+      router dependency, header and footer (disclaimer, bg3.wiki credit),
+      Welcome with a carousel of real example results, Donate, Privacy, not
+      found, and example links (`/simulator?example=…&ac=…`).
+    - **L4b Guide** (`bff24e5`): how to build a turn, read every statistic
+      and the chart, compare builds, what isn't modeled, and a worked example
+      (Thief Rogue 4 vs a goblin warrior, AC 13) quoting the stored run.
+    - **L4c polish** (`7d3870a`, `ebc39ab`, `460f358`): link previews
+      (title, description, Open Graph, icons, a 1200×630 picture; absolute
+      tags once `SITE_URL` is set), the version in the footer and the
+      report, the report's disclaimer and credit, and the second accent
+      (D19: teal for the run you compare with).
+    - **Verified:** frontend and backend gates; a build-output test of the
+      page's tags; `tests/site` checks the icons and picture; headless
+      Chromium at 1280 and 390 px on the compose site, with no console
+      errors; the smoke test checks the icons are served as images.
+    - **Open for L5:** the name, domain and `SITE_URL` (D18.1), the donation
+      link and feedback channel (D18.3, D18.6), and 14-day log retention.
+
 ## Fixed issues
 
 Fixed in R0, each with a regression test:
