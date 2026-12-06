@@ -153,7 +153,7 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
      light theme and the statistic whose tab is selected.
    - It also embeds the raw run data, for a later "open report" feature.
 
-The game rules the UI applies are listed in `docs/mechanics.md` ("UI build
+The game rules the UI applies are listed in `docs/rules/mechanics.md` ("UI build
 rules").
 
 ## CORS configuration
@@ -204,6 +204,11 @@ Black is not used.
 
 ## Documentation
 
-- `docs/architecture.md`: layers, resolution order, error mapping, conventions.
-- `docs/mechanics.md`: which rules match documented BG3 behavior, with sources.
-- `docs/agent/`: roadmap and current work state.
+- `docs/architecture/`: layers, resolution order, error mapping, conventions,
+  performance (`architecture.md`), and the original design sketches.
+- `docs/rules/mechanics.md`: which rules match documented BG3 behavior, with
+  sources.
+- `docs/roadmap/`: the roadmap (`roadmap.md`), what was built (`history.md`)
+  and decisions (`decisions.md`).
+- `docs/slices/`: a plan for each upcoming slice.
+- `docs/agent/current-slice.md`: the slice in progress.

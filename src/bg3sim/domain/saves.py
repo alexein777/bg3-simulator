@@ -1,6 +1,6 @@
 """
 Saving throws: effects the target rolls against instead of an attack roll
-(BG3 rules, see docs/mechanics.md, "Saving throws").
+(BG3 rules, see docs/rules/mechanics.md, "Saving throws").
 """
 
 from dataclasses import dataclass

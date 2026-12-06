@@ -1,5 +1,5 @@
 """
-How a saving throw resolves (BG3 rules, see docs/mechanics.md, "Saving
+How a saving throw resolves (BG3 rules, see docs/rules/mechanics.md, "Saving
 throws"): the target rolls d20 + its bonus against the DC. A failure takes the
 damage in full, and a success takes half or none of it. The target's defenses
 apply after the save (roadmap decision D17).

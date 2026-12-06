@@ -40,7 +40,7 @@ class AttackBonusRequestSchema(StrictModel):
 
 class DamageDiceModifier(Enum):
     """
-    BG3 features that change how damage dice roll (see docs/mechanics.md).
+    BG3 features that change how damage dice roll (see docs/rules/mechanics.md).
     They always apply in this declaration order, whatever order a request lists
     them in: Great Weapon Fighting rerolls first, then Savage Attacker.
     """
@@ -141,7 +141,7 @@ class TurnBudgetSpecRequestSchema(StrictModel):
 class TargetDefensesRequestSchema(StrictModel):
     """
     Damage types the target resists, is vulnerable to, or is immune to. A type
-    may be in several lists; BG3's rules resolve it (see docs/mechanics.md).
+    may be in several lists; BG3's rules resolve it (see docs/rules/mechanics.md).
     Untyped damage can't be listed: the domain rejects it as invalid input.
     """
 

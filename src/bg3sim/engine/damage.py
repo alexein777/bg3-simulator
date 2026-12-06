@@ -18,7 +18,7 @@ def roll_damage(
     riders: Sequence[DamageComponent] = (),
 ) -> DamageResult:
     """
-    Roll damage for an attack outcome (BG3 rules, see docs/mechanics.md):
+    Roll damage for an attack outcome (BG3 rules, see docs/rules/mechanics.md):
       - MISS: no damage
       - HIT: each component rolls its dice once and adds its flat bonus
       - CRIT: each component rolls its dice twice; the flat bonus is added once,

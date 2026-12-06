@@ -1,6 +1,6 @@
 """
 How a target's resistances, vulnerabilities and immunities change the damage
-an attack rolled (BG3 rules, see docs/mechanics.md).
+an attack rolled (BG3 rules, see docs/rules/mechanics.md).
 
 This is the last step of damage. It takes rolled amounts and rolls nothing, so
 it never changes the dice a run rolls. ``resolve_attack`` calls

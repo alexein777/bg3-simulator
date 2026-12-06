@@ -1,5 +1,5 @@
 // Spells a turn can cast, from bg3.wiki (cantrips accessed 2026-11-09, leveled
-// spells 2026-11-29; see docs/mechanics.md, "Spells"). Every catalog entry is
+// spells 2026-11-29; see docs/rules/mechanics.md, "Spells"). Every catalog entry is
 // data in one shape: what a cast rolls at its base, and what each growth step
 // adds (a cantrip tier, or a slot above the spell's level). spellAttackAt turns
 // an entry into a SpellAttack, plain numbers that compile.ts compiles without

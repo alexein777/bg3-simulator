@@ -1,0 +1,160 @@
+# History
+
+What was built, in order, with the evidence each slice was checked against.
+The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
+[`decisions.md`](decisions.md).
+
+## Completed milestones
+
+1. (Feb–Mar 2026) Seeded RNG, dice, and dice pools, with label parsing.
+2. (Feb–Mar 2026) d20 tests with advantage/disadvantage and Halfling Luck, and attack resolution.
+3. (Feb–Mar 2026) Damage components with attribution, crit dice doubling, and dice modifiers (GWF, Savage Attacker).
+4. (Feb–Mar 2026) Turn plans, the action economy, plan validation, and conditional steps.
+5. (Feb–Mar 2026) Monte Carlo simulation, metrics, aggregates, plots, and AC sweeps.
+6. (Feb–Mar 2026) Application service, FastAPI, error taxonomy, and CORS.
+7. (Feb–Mar 2026) React UI: the TurnPlan builder form (`67c02aa`).
+8. **R0 clean baseline (2026-11-07, branch `feature/clean-baseline`).** This also completed the former slices S1 and S2:
+   - custom-plan simulation works end to end, and every user error is a 422;
+   - lint, format, and mypy-strict checks pass;
+   - 100% branch coverage;
+   - seeded outputs are identical to before;
+   - the frontend form is split into components, with tests;
+   - build artifacts are untracked.
+9. **S3 Halfling Luck fidelity (2026-11-07, branch `feature/halfling-luck`).** Every d20 showing a natural 1 is rerolled once, matching BG3 patch 6+.
+
+   R0 and S3 were fast-forward merged into `master` on 2026-11-07.
+10. **S4 once-per-turn damage riders (2026-11-07, `master`).** `AttackProfile.once_per_turn_damage` (for example Sneak Attack) applies to the first eligible hit each turn.
+11. **U1 build-based UI redesign (2026-11-08, branch `feature/ux-redesign`, merged).** This also completed S5. Users describe a BG3 character (level, scores, features, feats, weapons) and its turn, and a pure TS build model compiles that into the plan.
+    - The API accepts Sneak Attack riders and named damage-dice modifiers (GWF, Savage Attacker), and returns per-source damage.
+    - Results show a headline DPR, the change since the previous run, and a breakdown.
+    - A shared JSON fixture pins the frontend–backend contract.
+12. **S6 damage vs AC, and the D7 review (2026-11-08, `master`).**
+    - `/sweep/ac` takes custom plans, with one `RNG(seed)` per AC (D4).
+    - Every run charts damage per turn from AC 10 to 36, with the previous run
+      overlaid.
+    - The build has all six ability scores, and the target AC goes up to 36.
+    - The off-hand rules are pinned by tests.
+13. **P1 parallel AC sweep (2026-11-08, `master`).** `/sweep/ac` simulates its
+    ACs in a process pool owned by the app (`BG3SIM_WORKERS`, by default one per
+    CPU). The rows are identical to the serial sweep. The chart's sweep at
+    1,000 turns per AC went from about 2 s to about 1.2 s; at 10,000 per AC,
+    from 21–30 s to 11–12 s.
+14. **P2 engine hot path (2026-11-08, `master`).** Seeded outputs are unchanged.
+    - API runs fold their turns into `TurnStats` instead of keeping every
+      `TurnResult`.
+    - The plan is checked once per run, and the per-roll overhead is cut.
+    - `/turns` is 2.0x faster; the 13-AC × 10,000 sweep goes from 9–11 s to
+      6–9 s.
+    - The chart uses the run's turns at every AC, up to 10,000 (D9).
+15. **S7 build comparison (2026-11-08, `master`).**
+    - Pin a run's build as A. Each later run compares B with A under the same
+      target, ally setting, seed and turns (D10). A reruns only when its
+      compiled request changes.
+    - Swap with A, and Unpin.
+    - Tabs under the chart (DPT, Median, p90, p95, Max, Hit %, Crit %,
+      Whiffed %) switch the plotted statistic, with A's curve alongside. DPT
+      stays the default and the headline.
+16. **U2 saved builds (2026-11-08, `master`).** Fixes #16.
+    - The build, target, run settings and pinned A survive reloads (versioned
+      `localStorage`; every value validated; unreadable data kept aside with
+      a notice).
+    - Save, load and delete named builds.
+17. **D12 margin of error (2026-11-08, `master`).** The headline shows the
+    average's 95% margin, 1.96 × sd / √turns, e.g. "16.21 ±0.14".
+18. **E1 run report (2026-11-08, `master`).** **Download report** saves the
+    latest run, with A if A has a run, as one standalone HTML file (D13).
+19. **R1 target resistances (2026-11-09, `master`).** The target can be
+    resistant, vulnerable or immune to each damage type (D14).
+    - The engine applies this as a separate, pure last step
+      (`engine/defenses.py`), plugged in at one point in `resolve_attack`.
+    - The API takes `target_defenses`.
+    - The Target panel edits it, and runs, charts, A's reruns, saved state and
+      reports all use it.
+    - Seeded results without defenses are unchanged.
+20. **S8 several attack rolls for one cost (2026-11-09, `master`).**
+    `TurnStep.attack_count`, and `attack_count` per step in the API: one cost,
+    then that many attack rolls (Eldritch Blast beams, Scorching Ray rays).
+    Seeded results are unchanged, and the UI doesn't use it until S9.
+21. **S9a cantrips (2026-11-09, `master`).** Attack-roll cantrips in the turn:
+    Fire Bolt, Ray of Frost, Bone Chill, Shocking Grasp, Thorn Whip, and
+    Eldritch Blast with its beams.
+    - A spellcasting ability, Agonising Blast and Spell Sniper.
+    - Improved Critical Hit applies to spells (D15).
+    - An "Actions" meter.
+    - The Agonising Warlock 5 example, with a shared fixture pinned by the
+      API.
+22. **S9g a generic spell attack (2026-11-11, `master`).** Every spell is
+    data in one shape: base rolls, growth per cantrip tier, an Agonising Blast
+    flag. A cast resolves into a `SpellAttack` in plain numbers, and
+    `compileSpellAttack` compiles it with no rule keyed on a spell's id. Asked
+    for by the product owner ("build cantrips and spells on top of existing
+    logic as predefined presets"). No behavior change: 864 compiled cases are
+    byte-identical before and after.
+23. **S9c custom spell attacks (2026-11-11, `master`).** A spell card can be
+    "Custom spell attack": name, damage dice, die, damage type and attack
+    rolls, rolled exactly as typed (D16). It starts as a copy of the card's
+    spell. It's saved with the build and shown in the report.
+24. **S11a saving throws in the engine and API (2026-11-11, `master`).** A
+    turn step can force a save (`SaveProfile`: DC, ability, damage, half or
+    none on a success). The target has a save bonus per ability
+    (`target_saves`). Halve first, then defenses (D17). There are no crits
+    and no riders on saves. Damage statistics include saves; the rates stay
+    about attack rolls. Checked against exact odds (2d6: 11/2) and a live
+    run (8d6 Fireball: 22.33 against 22.30).
+25. **S11s save statistics (2026-11-29, `master`).** The new
+    `failed_save_rate` and `mean_damage_per_save` sit apart from the attack
+    rates, which are now null when a run made no attack rolls. A plan of
+    only saves runs, which lifts the S11a rule. API only; the UI shows them
+    with S11d.
+26. **S11c custom save spells and target save bonuses (2026-11-29,
+    `master`).** A spell card can be a custom saving-throw spell (dice,
+    type, save ability, half or none) against the spell save DC; the Target
+    panel sets six save bonuses. A shared fixture (Warlock + Fireball vs DEX
+    +2) is posted to the real API: 34.33 against an analytic 34.25. For now,
+    a turn of only saves is blocked until S11d.
+27. **S11d save statistics in the results (2026-11-29, `master`).** A
+    "Saving throws" tile group (failed saves, damage per save), in the app
+    and the report, and save rows in the comparison with A. Empty attack
+    rates show "–" and their chart tabs are disabled. Turns of only saves
+    run. Saves get no chart tab, because they don't depend on AC.
+28. **S9b leveled attack spells (2026-11-29, `master`).** Guiding Bolt,
+    Chromatic Orb (with its damage types), Inflict Wounds and Scorching Ray
+    as catalog templates, with a slot picker from the spell's level to 6.
+    There is a non-blocking full-caster hint, and slots aren't spent (D15).
+    No engine or compile change. Chrome: 32.65 per turn against an analytic
+    32.83.
+29. **S11b save spells as templates (2026-11-30, `master`).** Sacred Flame,
+    Toll the Dead and Fireball (with a slot) in the spell list, compiled to
+    the custom save spell's step. A Target toggle, "The target is already
+    hurt" (on by default), sets Toll the Dead's d12 or d8. Chrome: 31.42 per
+    turn against an analytic 31.40. Guiding Bolt and Chromatic Orb are
+    confirmed ranged (product owner).
+30. **S10 Hex and Hunter's Mark (2026-11-30, `master`).** "Mark on the
+    target" in the turn: Hex adds 1d6 necrotic to every attack-roll hit
+    (weapon and spell, per beam); Hunter's Mark adds 1d6 of the weapon's
+    type to weapon hits. It's assumed cast earlier, one at a time. Neither is
+    ranged-only (bg3.wiki). Chrome: Warlock with Hex 16.45 against an
+    analytic 16.50.
+
+## Fixed issues
+
+Fixed in R0, each with a regression test:
+
+- #1 flat-only damage crashed;
+- #2 and #3 user errors returned 500;
+- #5 sweeps consumed a generator twice;
+- #7 noisy static checks;
+- #8 tracked build artifacts;
+- #9 silent `pay` fallback;
+- #10 broken console script (removed);
+- #12 typing slips;
+- damage-type plot labels;
+- a test that never ran because of a `tet_` typo.
+
+Fixed in S6: #6, for the API. Each AC now has its own `RNG(seed)` (`sweep_ac_seeded`). The notebook's `sweep_ac` keeps its shared stream on purpose.
+
+Fixed in U2: #16, UI state was lost on reload.
+
+Fixed in S3: #4, Halfling Luck rerolled only the first d20. It now matches BG3 patch 6+, checked against the bg3.wiki probability table.
+
+Fixed 2026-11-07: #14, VS Code formatted on save with Black, so `ruff format` never ran in the editor. Black's `--skip-string-normalization` meant quotes were kept, not flipped. The Black extension was removed, and the Ruff extension is now the formatter: in user settings, and pinned for this repo by `.vscode/settings.json`.

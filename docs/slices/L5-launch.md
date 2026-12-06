@@ -1,0 +1,73 @@
+# L5: Launch
+
+**Status:** planned · **Size:** S (mostly steps, little code) · **Depends on:**
+L1–L4, and D18 answered. Every public-facing step needs the product owner's
+approval.
+
+## Goal
+
+The site is live on the product owner's domain over HTTPS:
+- smoke-tested;
+- monitored;
+- with a rollback that has been tried once.
+
+## Why
+
+Phase 3 of the roadmap. L1–L4 make the app safe and ready; this slice puts it
+on the internet, in an order where every step can be checked before the next.
+
+## Scope
+
+- **In:**
+  - the domain and DNS;
+  - the server;
+  - the first deploy;
+  - monitoring;
+  - a soft launch.
+- **Out:** promotion beyond the soft launch (the product owner's call
+  afterwards).
+
+## Design: the steps
+
+Each step lists who does it. **PO** is the product owner; **agent** is the
+coding agent. The runbook from L3 has the exact commands.
+
+1. **PO:** buy the domain and the server (D18.1, D18.2). Give the agent SSH
+   access, or run the runbook commands with the agent.
+2. **Agent, with PO approval:** prepare the server per the runbook: updates,
+   firewall, deploy user, SSH keys only, Docker.
+3. **PO:** DNS A (and AAAA) records to the server. Optionally put Cloudflare's
+   free proxy in front, for caching and attack protection. If so, the
+   trusted-proxy setting (L1) must include it.
+4. **Agent, with PO approval for the public deploy:**
+   - deploy with compose;
+   - Caddy gets the certificate;
+   - run the smoke test against `https://<domain>`.
+5. **Agent:**
+   - set up a free uptime monitor on `/health`, alerting the PO by email;
+   - check log rotation, and the retention from L4;
+   - check disk use.
+6. **Agent:** a rollback drill: deploy the previous tag, smoke-test, then
+   roll forward.
+7. **PO:** soft launch to a few players. **Agent:** watch CPU, response times
+   and the 429 and 503 counts for a week, and tune the L1 and L2 settings if
+   needed.
+8. **PO:** wider launch (for example a post on r/BG3Builds) when the soft
+   launch is quiet.
+
+## Acceptance criteria
+
+1. `https://<domain>` serves the app with a valid certificate, and `http`
+   redirects to it.
+2. The smoke test passes against the live site, including the 162,088
+   contract total.
+3. The uptime monitor is active, and its alert reached the PO once (a test
+   alert).
+4. The rollback drill worked; its timing is noted in the runbook.
+5. A week of soft-launch numbers is recorded in `history.md`, with any
+   setting changes.
+
+## Open questions
+
+All of D18. Also: whether to put Cloudflare's proxy in front (recommended,
+free).

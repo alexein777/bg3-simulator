@@ -1,5 +1,5 @@
 // Character rules the build compiler needs. Sources and evidence classes are in
-// docs/mechanics.md ("UI build rules").
+// docs/rules/mechanics.md ("UI build rules").
 import type { DamageType } from '../../api/types';
 
 export const MIN_LEVEL = 1;

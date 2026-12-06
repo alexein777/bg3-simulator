@@ -1,7 +1,7 @@
 # Architecture
 
 Snapshot as of 2026-11-07, after the R0 clean-baseline refactor. This file
-describes what exists. `docs/base_project_structure.md` is the original
+describes what exists. `docs/architecture/base_project_structure.md` is the original
 *aspirational* template, and several files it lists (`stats.py`,
 `combatants.py`, `cli/`) don't exist.
 

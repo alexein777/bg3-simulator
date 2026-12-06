@@ -31,7 +31,7 @@ def classify_attack_roll(
     natural_roll: int, total: int, target_ac: int, crit_min: int = 20
 ) -> HitOutcome:
     """
-    Decide the outcome of an attack roll (BG3 rules, see docs/mechanics.md):
+    Decide the outcome of an attack roll (BG3 rules, see docs/rules/mechanics.md):
       - a natural 1 always misses
       - a natural roll >= crit_min always crits (and therefore hits)
       - otherwise the attack hits when total >= target AC

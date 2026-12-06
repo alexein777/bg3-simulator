@@ -1,102 +1,57 @@
 # Current slice
 
-**S10: Hex and Hunter's Mark on the target**
+**D-restructure: the docs restructure and the launch roadmap**
 
-**Status:** `verified` (2026-11-30). The commit follows this file.
+**Status:** `verified` (2026-12-06). The commit follows this file.
 
-**Goal:** a turn can have Hex or Hunter's Mark already on the target (cast on
-an earlier turn). Every qualifying hit then adds 1d6, per attack roll, so
-each beam or ray that hits gets it.
+**Goal:** no Markdown file sits in the `docs/` root. The roadmap is written
+out in full, including the public launch track, and each upcoming slice has
+its own plan file.
 
-Product owner, 2026-11-30: "Go. If i recall, it applies only to ranged
-attacks, so no melee attacks should be affected?" bg3.wiki says otherwise
-(below), so the slice follows the wiki and the report says so.
+Product owner, 2026-12-06: "Create and write the entire roadmap in docs/.
+Also, restructure docs/ so it doesn't contain .md files in its root … put a
+project roadmap plan where you see fit, and additionally … docs/slices where
+you can create .md files with plan for next steps".
 
-## Rules (bg3.wiki, accessed 2026-11-30)
+## What moved where
 
-- **Hex** (level 1, bonus action, concentration):
-  - "only triggered by hitting the target with a successful Attack Roll";
-  - melee or ranged weapon attacks, and spell attacks: each Eldritch Blast
-    beam and each Scorching Ray ray that hits;
-  - not saves (Fireball) or other damage;
-  - +1d6 necrotic.
-- **Hunter's Mark** (level 1, bonus action, concentration):
-  - "whenever you hit it with a weapon attack": melee or ranged;
-  - not unarmed attacks or spells;
-  - +1d6 of the weapon's damage type ("Weapon").
-- **Neither is ranged-only.**
-- **Project rules:**
-  - **one at a time:** both need concentration, so the turn picks None, Hex
-    or Hunter's Mark;
-  - **already on the target:** the toggle means it was cast on an earlier
-    turn, so this turn spends no bonus action on it. Casting it this turn
-    isn't modeled;
-  - **crits double its dice,** like every damage die of an attack. Inferred:
-    the wiki doesn't say;
-  - **GWF and Savage Attacker:** on a weapon attack they apply to its dice
-    too, as they do to extra weapon damage. Inferred;
-  - it's part of the attack's damage instance for resistances (as extra
-    weapon damage is).
+| Before | After |
+|---|---|
+| `docs/architecture.md` | `docs/architecture/architecture.md` |
+| `docs/base_project_structure.md` | `docs/architecture/base_project_structure.md` |
+| `docs/conceptual_graph.md` | `docs/architecture/conceptual_graph.md` |
+| `docs/mechanics.md` | `docs/rules/mechanics.md` |
+| `docs/agent/roadmap.md`, completed milestones and fixed issues | `docs/roadmap/history.md` (moved with git, text unchanged) |
+| `docs/agent/roadmap.md`, decisions and working agreement | `docs/roadmap/decisions.md`, plus D18 (open: the launch) and the do-not-touch list |
+| `docs/agent/roadmap.md`, goal, backlog and known issues | `docs/roadmap/roadmap.md`, rewritten forward-looking: phases, the L1–L6 launch track, costs, backlog |
+| (new) | `docs/slices/`: README (convention, template, index) and plans L1–L6 |
+| `docs/agent/roadmap.md` | a short pointer to the new location, kept for tools that look for the old path |
 
-## Design
+`docs/project_structure_breakdown.md` is the product owner's untracked file,
+and stays in the root untouched (working agreement). It's the one exception,
+until the product owner says where it goes.
 
-- **Model:**
-  - `Turn.mark`: `'none' | 'hex' | 'hunters_mark'`, `'none'` by default;
-  - storage reads it with that default.
-- **Compile:**
-  - `markDamage(build, weaponType | null, diceModifiers)` adds a component:
-    `{kind: 'spell', name: 'Hex'}` 1d6 necrotic on every attack-roll step,
-    or `{kind: 'spell', name: "Hunter's Mark"}` 1d6 of the weapon's type on
-    weapon steps;
-  - save steps are unchanged.
-- **UI:**
-  - the Turn panel gets "Mark on the target: None / Hex / Hunter's Mark",
-    with a hint per choice;
-  - cards show a chip ("Hex", "Hunter's Mark"), and the damage line shows
-    "+ 1d6 necrotic";
-  - the report has a Turn fact.
-- **Engine and API:** unchanged.
+## Acceptance evidence (2026-12-06)
 
-## Acceptance criteria
+1. Apart from that file, `docs/` has no Markdown file in its root
+   (`find docs -maxdepth 1 -name '*.md'`).
+2. Every reference to the old paths is updated:
+   - the README;
+   - `architecture.md`;
+   - code comments in 10 files: `compile.ts`, `rules.ts`, `spells.ts`,
+     `simulation.py`, `saves.py` (domain and engine), `damage.py`,
+     `defenses.py`, `resolution.py` and `rolls.py`;
+   - the report's visible About text in `RunReport.tsx`.
 
-1. Compile:
-   - Hex on weapon attacks (main and off hand) and spell attacks (2 beams
-     each get it), never on saves;
-   - Hunter's Mark on weapon attacks only, with the weapon's type;
-   - dice modifiers follow the weapon attack;
-   - Sneak Attack is unaffected;
-   - `none` leaves every fixture unchanged.
-2. Model and storage: the default, round-trip, rejection.
-3. UI test: pick Hex on the Warlock, then the card and request; Hunter's
-   Mark on the Rogue. Report fact.
-4. Gates are green, and a real Chrome check with an analytic value.
-
-## Acceptance evidence (2026-11-30)
-
-1. **Compile** (4 tests):
-   - Hex adds 1d6 necrotic to Eldritch Blast (2 beams), the Rogue's daggers
-     and a shortbow, with the greataxe's GWF and Savage Attacker;
-   - Hunter's Mark is the weapon's type, and isn't on spells;
-   - no mark on Fireball;
-   - no mark leaves the fixtures equal.
-2. **Storage:** round-trip, the 'none' default, and a rejection.
-3. **UI** (2 tests): Hex on the Warlock (card, hint, request); Hunter's Mark
-   on the Rogue (not on a cantrip). The report test checks the chip and the
-   fact.
+   `git grep` finds no old path outside the original template, which shows
+   the 2025 layout on purpose.
+3. Every relative Markdown link under `docs/` and in the README resolves (a
+   link-check script over all of them).
 4. **Gates:**
-   - vitest 444/444; `tsc -b`; `vite build` (228.7 kB);
-   - pytest 433; the backend and fixtures are unchanged;
-   - one load flake passed on rerun.
-5. **Real Chrome against the user's servers:**
-   - Warlock 5 with Hex: 16.45 ±0.21 per turn against 16.50;
-   - Hex 4.54 against 4.55;
-   - at 390 px everything fits.
-
-## Open points (minor)
-
-- Casting the mark this turn (a bonus action) isn't modeled.
-- Crit doubling and GWF or Savage Attacker on the mark's die are inferred.
+   - vitest and `tsc -b` (one rendered report sentence changed);
+   - ruff check and format, mypy, and pytest (docstrings changed).
 
 ## Immediate next action
 
-The spell plan is done; the next slice is the product owner's pick.
+L1 (request limits) when the product owner says go. D18 answers are needed
+before L4's final text and before L5.

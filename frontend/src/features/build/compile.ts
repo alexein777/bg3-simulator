@@ -1,5 +1,5 @@
 // Turn a build into the engine's turn plan. Each rule here is listed with its
-// evidence in docs/mechanics.md ("UI build rules"). Run validateSimulation
+// evidence in docs/rules/mechanics.md ("UI build rules"). Run validateSimulation
 // first: compiling an invalid build throws.
 import type {
     AttackBonusComponentRequest,

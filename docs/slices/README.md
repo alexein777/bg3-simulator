@@ -1,0 +1,66 @@
+# Slice plans
+
+One file per planned slice: a small, independently checkable step that leaves
+the app working. The order lives in
+[`docs/roadmap/roadmap.md`](../roadmap/roadmap.md); this folder holds the
+plans.
+
+| Slice | Plan | Status |
+|---|---|---|
+| L1 | [Request limits](L1-request-limits.md) | planned |
+| L2 | [Cost per click](L2-cost-per-click.md) | planned |
+| L3 | [Packaging and CI](L3-packaging-and-ci.md) | planned |
+| L4 | [Public pages](L4-public-pages.md) | planned |
+| L5 | [Launch](L5-launch.md) | planned; needs D18 |
+| L6 | [Share links](L6-share-links.md) | planned |
+
+Slices before these (R0, S1–S11, P1–P2, E1, R1, U1–U2) were planned in the
+old single roadmap file. Their outcomes are in
+[`docs/roadmap/history.md`](../roadmap/history.md).
+
+## How a slice moves
+
+1. **Planned:** its file here, written ahead, with what is known.
+2. **In progress:** when it starts, the plan is checked against the code and
+   updated. The working state (design details, evidence as it comes in) goes
+   in [`docs/agent/current-slice.md`](../agent/current-slice.md).
+3. **Done:** this file's status line gets the date and the commit. The
+   roadmap marks it done, and `history.md` gets a short entry.
+
+If a slice turns out too big, it's split here (L2a, L2b) before building, not
+during.
+
+## Template
+
+```markdown
+# <ID>: <title>
+
+**Status:** planned | in progress | done (date, commit) · **Size:** S | M | L
+· **Depends on:** <slices or decisions>
+
+## Goal
+
+One sentence: what a user or the product owner can do afterwards.
+
+## Why
+
+The problem, with evidence (code, measurements, decisions).
+
+## Scope
+
+- In: …
+- Out: … (and where it goes instead)
+
+## Design
+
+How, at the level of files and behavior. Rules or numbers it relies on, with
+sources.
+
+## Acceptance criteria
+
+Numbered, each checkable by a test, a measurement or a look in the browser.
+
+## Open questions
+
+What the product owner decides, with the recommendation.
+```

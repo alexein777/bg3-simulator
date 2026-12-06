@@ -11,7 +11,7 @@ def roll_d20_test(rng: RandomSource, spec: D20TestSpec) -> int:
     Roll a d20 test applying advantage/disadvantage and optional Halfling Luck,
     returning the natural face value (1..20).
 
-    Halfling Luck (BG3 patch 6+, see docs/mechanics.md): every d20 that shows a
+    Halfling Luck (BG3 patch 6+, see docs/rules/mechanics.md): every d20 that shows a
     natural 1 is rerolled once and the new value is kept, even if it is 1 again.
     With advantage or disadvantage each die is rerolled independently, so two
     1s means both dice are rerolled.

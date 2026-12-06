@@ -662,7 +662,7 @@ function About({ run, hasBaseline }: { run: RunRecord; hasBaseline: boolean }) {
                 ) : null}
                 <li>
                     Rules follow Baldur's Gate 3 where its behavior is documented. Each rule and
-                    approximation is listed in the simulator's docs/mechanics.md.
+                    approximation is listed in the simulator's docs/rules/mechanics.md.
                 </li>
             </ul>
         </Panel>
