@@ -108,9 +108,17 @@ go with L3".
     dev`, as CI does.
 - **Evidence:** CI's four backend steps in the locked env: ruff, format,
   mypy (110 files), pytest 493 passed, 100%.
-- **Open (product owner):** swap the dev dependency `httpx` for `httpx2`.
-  That restores typed test responses and clears the warning, but changes
-  `uv.lock`.
+- **Swapped `httpx` for `httpx2`** (product owner, 2026-12-06: "Yes,
+  swap"):
+  - the dev extra pins `httpx2>=2.18`. The lock adds httpx2 and httpcore2
+    2.18.0, truststore 0.10.5, and httpx2-jsfetch 1.0 (in-browser Python
+    only), and changes no other version;
+  - `httpx` stays, required by jupyterlab;
+  - `TestClient` responses are typed (`httpx2.Response`), so the test's
+    `int` annotation went back to a plain return;
+  - the deprecation warning is gone: 493 passed, no warnings;
+  - mypy is clean; the API image (no dev extra) rebuilds, and the smoke
+    test passes.
 
 ## Immediate next action
 

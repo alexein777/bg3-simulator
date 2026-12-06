@@ -66,8 +66,8 @@ dev = [
     "ipywidgets>=8.1",
     "ipyprogress>=0.1",
 
-    # HTTP client for testing FastAPI endpoints
-    "httpx>=0.28",
+    # HTTP client for Starlette's TestClient (it prefers httpx2 from 1.10)
+    "httpx2>=2.18",
 ]
 
 # ============================================================
