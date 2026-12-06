@@ -39,6 +39,11 @@ services:
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile
+      args:
+        # The commit shown in the footer: GIT_COMMIT=$(git rev-parse --short HEAD).
+        GIT_COMMIT: ${GIT_COMMIT:-}
+        # The site's public address (https://…), for link previews. In .env.
+        SITE_URL: ${SITE_URL:-}
     restart: unless-stopped
     depends_on:
       api:

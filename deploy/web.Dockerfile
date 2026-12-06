@@ -9,6 +9,11 @@ COPY frontend/ ./
 # Empty: the app calls its own origin (/api/..., /health), which Caddy
 # forwards to the API.
 ENV VITE_API_BASE_URL=
+# The commit the footer and the report show (.git isn't in the build
+# context), and the site's public address for link previews. Both optional;
+# compose passes them (see docs/operations/deploy.md).
+ARG GIT_COMMIT=
+ARG SITE_URL=
 RUN npm run build
 
 FROM caddy:2.10-alpine

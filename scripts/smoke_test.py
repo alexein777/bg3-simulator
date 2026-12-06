@@ -105,6 +105,17 @@ def check_site(base: str) -> None:
     check(
         headers.get('Cache-Control') == 'no-cache', 'the page is revalidated (no-cache)'
     )
+    check(
+        '<meta name="description"' in page and '<meta property="og:title"' in page,
+        'the page has a description and link-preview tags',
+    )
+    # Not the app page: a missing file would fall back to it with a 200.
+    for name in ('favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'social.png'):
+        status, headers, _ = fetch(f'{base}/{name}')
+        check(
+            status == 200 and headers.get('Content-Type', '').startswith('image/'),
+            f'/{name} is served as an image',
+        )
 
     asset = re.search(r'src="(/assets/[^"]+\.js)"', page)
     check(asset is not None, 'the page loads a hashed script')

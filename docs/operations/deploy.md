@@ -78,8 +78,9 @@ Commands run as root unless noted.
    ```bash
    cp deploy/.env.example deploy/.env
    ```
-   Set `SITE_ADDRESS` to the domain (and any limits). `deploy/.env` is
-   ignored by git.
+   Set `SITE_ADDRESS` to the domain, `SITE_URL` to `https://` and the
+   domain (link previews need it), and any limits. `deploy/.env` is ignored
+   by git.
 
 ### DNS
 
@@ -98,9 +99,14 @@ reach an IPv4-only site anyway.
 As `deploy`, in the repository:
 
 ```bash
-docker compose -f deploy/compose.yml up --build --detach --wait
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose -f deploy/compose.yml up --build --detach --wait
 python3 scripts/smoke_test.py https://<domain>
 ```
+
+`GIT_COMMIT` puts the commit in the footer's version, so a report or a bug
+report says which build made it. The image can't read it itself: `.git`
+isn't copied into it. Without it, the footer shows the version and date
+only.
 
 Caddy gets the certificate on the first HTTPS request, which takes a few
 seconds.
@@ -114,7 +120,7 @@ tell visitors apart: stop and fix that before launch.
 
 ```bash
 git pull
-docker compose -f deploy/compose.yml up --build --detach --wait
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose -f deploy/compose.yml up --build --detach --wait
 python3 scripts/smoke_test.py https://<domain>
 ```
 
@@ -127,7 +133,7 @@ Check out the previous good commit, then rebuild:
 
 ```bash
 git checkout <commit>
-docker compose -f deploy/compose.yml up --build --detach --wait
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose -f deploy/compose.yml up --build --detach --wait
 ```
 
 Go back to `main` with `git checkout main` once it's fixed. Tagging each
