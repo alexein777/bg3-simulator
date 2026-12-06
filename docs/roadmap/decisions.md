@@ -163,7 +163,7 @@ agreement. Rules themselves are in
 **Files the agent doesn't change or commit** (the product owner's):
 
 - `notebooks/rogue_vs_fighter.ipynb` (exploratory edits);
-- `docs/project_structure_breakdown.md` (untracked);
+- `docs/project_structure_breakdown.md` (committed by the product owner in `0648d6d`; it stays in the docs root until they say where it goes);
 - `uv.lock`, unless asked (tracked by the product owner since `2d7a03e`);
 - `.claude/` (ignored since `902c2e6`).
 
@@ -171,6 +171,7 @@ agreement. Rules themselves are in
 
 - Commit every verified slice as small, logical commits.
 - Commit messages use conventional types in this repo's style, e.g. `feat: Add ...` or `fix: ...`, with the attribution trailer.
-- Commit directly to `master`. Use a `feature/<name>` branch only for large features, and merge it into `master` when done. Never push.
+- Commit directly to `main` (renamed from `master` on 2026-12-06, when the repository went to GitHub). Use a `feature/<name>` branch only for large features, and merge it into `main` when done. The agent never pushes; the product owner does.
+- The repository is `alexein777/bg3-simulator` on GitHub (private as of 2026-12-06), MIT-licensed (`LICENSE`). CI runs there on every push (C1).
 - Each commit must pass the test suite on its own.
 - If a slice raises a question or ambiguity, don't commit; ask the product owner first.
