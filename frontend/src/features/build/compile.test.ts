@@ -28,6 +28,7 @@ import {
     summarizeStep,
 } from './compile';
 import warlockFixture from './fixtures/agonising-warlock-5.request.json';
+import fighterFixture from './fixtures/champion-fighter-4.request.json';
 import fireballFixture from './fixtures/warlock-fireball.request.json';
 import fixture from './fixtures/thief-rogue-4.request.json';
 import {
@@ -115,6 +116,10 @@ function damageNamed(s: AttackStepRequest, name: string): DamageComponentRequest
 describe('the Thief Rogue example', () => {
     test('compiles to the shared request fixture the backend also tests', () => {
         expect(buildRequest(ROGUE, DEFAULT_SCENARIO, DEFAULT_RUN_SETTINGS)).toEqual(fixture);
+    });
+
+    test('the Champion Fighter example compiles to its shared fixture too', () => {
+        expect(buildRequest(FIGHTER, DEFAULT_SCENARIO, DEFAULT_RUN_SETTINGS)).toEqual(fighterFixture);
     });
 
     test('summarizes like the old hand-built quickstart: +7 to hit, 1d4 + 5 and 1d4 + 1', () => {

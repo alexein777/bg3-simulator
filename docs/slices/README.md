@@ -11,7 +11,7 @@ plans.
 | L1 | [Request limits](L1-request-limits.md) | done (2026-12-06) |
 | L2 | [Cost per click](L2-cost-per-click.md) | done (2026-12-06) |
 | L3 | [Packaging and CI](L3-packaging-and-ci.md) | done (2026-12-06) |
-| L4 | [Public pages](L4-public-pages.md) | planned |
+| L4 | [Public pages](L4-public-pages.md) | in progress: L4a (site shell); then L4b (guide), L4c (previews, version) |
 | L5 | [Launch](L5-launch.md) | planned; needs D18 |
 | L6 | [Share links](L6-share-links.md) | planned |
 

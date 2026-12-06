@@ -1,8 +1,68 @@
 # L4: Public pages
 
-**Status:** planned · **Size:** S–M · **Depends on:** D18.1 (name), D18.3
-(donation link) and D18.6 (feedback channel) for the final text. It can be
-built with placeholders first.
+**Status:** in progress (L4a) · **Size:** M, in three parts · **Depends on:**
+D18.1 (name), D18.3 (donation link) and D18.6 (feedback channel) for the
+final text. It can be built with placeholders first.
+
+## Revised plan (2026-12-06)
+
+The product owner's design: a **Welcome** page (what the site is, that it's
+unofficial, and a rotating carousel to make it lively), a **Guide** (how to
+build a turn, read the statistics, and a worked example: a dual-wielding
+Thief Rogue 4 against a Goblin Camp goblin), the **Simulator**, and a
+**Donate** page. That replaces the About dialog below. The rest of the design
+(footer, privacy, previews, status wording, report) stands.
+
+**Corrections and additions** (the agent's):
+- **The goblin's AC is 13, not 16.** bg3.wiki lists the Shattered Sanctum's
+  goblin warriors (Nrog, Trinzas, Plig, Druk) at AC 13 on Balanced; Druk has
+  15 on Tactician and Honour. The guide uses 13, which also teaches changing
+  the target.
+- **The carousel shows real results, not game art** (criterion 5 below:
+  screenshots and art belong to Larian). Each slide is an example build:
+  - its damage per turn against AC 16 and its damage-vs-AC chart, from the
+    real engine;
+  - a "Try this build" button.
+
+  The carousel pauses on hover, on focus and with its pause button, and
+  doesn't rotate for visitors who ask for reduced motion.
+- **A Privacy page**, linked from the footer, and a not-found page.
+- **The simulator keeps its results across pages**, so a player can read the
+  Guide and come back to the same results.
+- **Routing without a new dependency:** five paths and the History API
+  (`site/router.tsx`). Caddy already serves the app for any path (L3).
+
+**The three parts:**
+
+| Part | Delivers |
+|---|---|
+| **L4a Site shell** | routes, header navigation, footer (disclaimer, rules credit, links), Welcome with the carousel, Donate, Privacy, not found, the server-status wording, examples opened from links (`/simulator?example=…`) |
+| **L4b Guide** | building a turn, reading every statistic and the chart, comparing builds, what is and isn't modeled, the worked example (Thief Rogue 4 vs a goblin warrior, AC 13), with a button that opens it |
+| **L4c Polish** | link previews (title, description, Open Graph, favicon, social image), the version stamp, the disclaimer in the downloaded report |
+
+**L4a acceptance criteria:**
+1. `/`, `/simulator`, `/donate` and `/privacy` each show their page, with its
+   own title. Any other path shows "not found", with links back. The
+   navigation marks the current page. Back and forward work.
+2. The footer is on every page: the disclaimer, the rules credit, and links
+   to Privacy, Donate and Feedback. Feedback shows only once its channel is
+   set.
+3. **The carousel:**
+   - it rotates on a timer and stops while paused, hovered or focused, and
+     for reduced motion;
+   - previous, next and the dots work;
+   - its numbers come from the real engine. A backend test reruns each
+     slide's run and checks the stored average.
+4. "Try this build" opens the simulator with that build and the default
+   target. Results survive a trip to another page.
+5. Donate shows the donation link once it's set, and a "not yet" note until
+   then. Neither D18.3 nor D18.6 is guessed: both live in `site/config.ts`.
+6. The server status reads "Simulator online", or, when unreachable, "The
+   simulator server isn't reachable right now. Your build is safe in this
+   browser.", with a retry.
+7. Real Chrome at desktop width and at 390 px: every page reads well, with
+   no console errors.
+8. No game art or other copyrighted assets.
 
 ## Goal
 

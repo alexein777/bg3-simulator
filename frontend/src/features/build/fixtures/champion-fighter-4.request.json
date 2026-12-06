@@ -1,0 +1,107 @@
+{
+    "iterations": 10000,
+    "seed": 42,
+    "target_ac": 16,
+    "plan": {
+        "steps": [
+            {
+                "name": "1. Main hand: Greataxe +1",
+                "cost": {
+                    "kind": "action",
+                    "amount": 1
+                },
+                "attack": {
+                    "name": "1. Main hand: Greataxe +1",
+                    "attack_bonus": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "attribute",
+                                    "name": "Strength"
+                                },
+                                "flat": 5,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "proficiency",
+                                    "name": "Proficiency"
+                                },
+                                "flat": 2,
+                                "pool_label": null
+                            },
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Weapon enchantment"
+                                },
+                                "flat": 1,
+                                "pool_label": null
+                            }
+                        ]
+                    },
+                    "damage": {
+                        "components": [
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Greataxe (main hand)"
+                                },
+                                "pool_label": "1d12",
+                                "flat_bonus": 0,
+                                "damage_type": "slashing",
+                                "dice_modifiers": [
+                                    "great_weapon_fighting",
+                                    "savage_attacker"
+                                ]
+                            },
+                            {
+                                "source": {
+                                    "kind": "attribute",
+                                    "name": "Strength"
+                                },
+                                "flat_bonus": 5,
+                                "pool_label": null,
+                                "damage_type": "slashing",
+                                "dice_modifiers": []
+                            },
+                            {
+                                "source": {
+                                    "kind": "weapon",
+                                    "name": "Weapon enchantment"
+                                },
+                                "flat_bonus": 1,
+                                "pool_label": null,
+                                "damage_type": "slashing",
+                                "dice_modifiers": []
+                            }
+                        ]
+                    },
+                    "spec": {
+                        "mode": "normal",
+                        "halfling_luck": false
+                    },
+                    "crit_min": 19,
+                    "once_per_turn_damage": []
+                }
+            }
+        ]
+    },
+    "budget_spec": {
+        "actions": 1,
+        "bonus_actions": 1
+    },
+    "target_defenses": {
+        "resistances": [],
+        "vulnerabilities": [],
+        "immunities": []
+    },
+    "target_saves": {
+        "strength": 0,
+        "dexterity": 0,
+        "constitution": 0,
+        "intelligence": 0,
+        "wisdom": 0,
+        "charisma": 0
+    }
+}

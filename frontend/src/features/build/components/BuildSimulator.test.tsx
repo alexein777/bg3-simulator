@@ -127,7 +127,7 @@ describe('BuildSimulator', () => {
         stubApi();
         render(<BuildSimulator />);
 
-        expect(await screen.findByText('Backend connected')).toBeInTheDocument();
+        expect(await screen.findByText('Simulator online')).toBeInTheDocument();
         expect(attackCards()).toHaveLength(3);
         const main = attackCard(1);
         expect(within(main).getByText('Main hand: Dagger +1')).toBeInTheDocument();

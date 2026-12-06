@@ -1,0 +1,200 @@
+{
+    "generated_by": "scripts/showcase.py",
+    "examples": [
+        {
+            "id": "thief-rogue-4",
+            "target_ac": 16,
+            "iterations": 10000,
+            "seed": 42,
+            "mean_damage": 16.2088,
+            "chart": [
+                {
+                    "ac": 10,
+                    "mean_damage": 20.8195
+                },
+                {
+                    "ac": 12,
+                    "mean_damage": 19.3136
+                },
+                {
+                    "ac": 14,
+                    "mean_damage": 17.7803
+                },
+                {
+                    "ac": 16,
+                    "mean_damage": 16.2088
+                },
+                {
+                    "ac": 18,
+                    "mean_damage": 14.345
+                },
+                {
+                    "ac": 20,
+                    "mean_damage": 12.3214
+                },
+                {
+                    "ac": 22,
+                    "mean_damage": 10.0435
+                },
+                {
+                    "ac": 24,
+                    "mean_damage": 7.4601
+                },
+                {
+                    "ac": 26,
+                    "mean_damage": 4.714
+                },
+                {
+                    "ac": 28,
+                    "mean_damage": 3.1386
+                },
+                {
+                    "ac": 30,
+                    "mean_damage": 3.1386
+                },
+                {
+                    "ac": 32,
+                    "mean_damage": 3.1386
+                },
+                {
+                    "ac": 34,
+                    "mean_damage": 3.1386
+                },
+                {
+                    "ac": 36,
+                    "mean_damage": 3.1386
+                }
+            ]
+        },
+        {
+            "id": "champion-fighter-4",
+            "target_ac": 16,
+            "iterations": 10000,
+            "seed": 42,
+            "mean_damage": 10.4968,
+            "chart": [
+                {
+                    "ac": 10,
+                    "mean_damage": 15.0392
+                },
+                {
+                    "ac": 12,
+                    "mean_damage": 13.5573
+                },
+                {
+                    "ac": 14,
+                    "mean_damage": 11.8652
+                },
+                {
+                    "ac": 16,
+                    "mean_damage": 10.4968
+                },
+                {
+                    "ac": 18,
+                    "mean_damage": 9.0975
+                },
+                {
+                    "ac": 20,
+                    "mean_damage": 7.6832
+                },
+                {
+                    "ac": 22,
+                    "mean_damage": 6.1435
+                },
+                {
+                    "ac": 24,
+                    "mean_damage": 4.6106
+                },
+                {
+                    "ac": 26,
+                    "mean_damage": 3.1447
+                },
+                {
+                    "ac": 28,
+                    "mean_damage": 2.3348
+                },
+                {
+                    "ac": 30,
+                    "mean_damage": 2.3348
+                },
+                {
+                    "ac": 32,
+                    "mean_damage": 2.3348
+                },
+                {
+                    "ac": 34,
+                    "mean_damage": 2.3348
+                },
+                {
+                    "ac": 36,
+                    "mean_damage": 2.3348
+                }
+            ]
+        },
+        {
+            "id": "agonising-warlock-5",
+            "target_ac": 16,
+            "iterations": 10000,
+            "seed": 42,
+            "mean_damage": 11.8723,
+            "chart": [
+                {
+                    "ac": 10,
+                    "mean_damage": 17.7157
+                },
+                {
+                    "ac": 12,
+                    "mean_damage": 15.7784
+                },
+                {
+                    "ac": 14,
+                    "mean_damage": 13.7618
+                },
+                {
+                    "ac": 16,
+                    "mean_damage": 11.8723
+                },
+                {
+                    "ac": 18,
+                    "mean_damage": 9.974
+                },
+                {
+                    "ac": 20,
+                    "mean_damage": 8.1164
+                },
+                {
+                    "ac": 22,
+                    "mean_damage": 6.19
+                },
+                {
+                    "ac": 24,
+                    "mean_damage": 4.2948
+                },
+                {
+                    "ac": 26,
+                    "mean_damage": 2.4595
+                },
+                {
+                    "ac": 28,
+                    "mean_damage": 1.4825
+                },
+                {
+                    "ac": 30,
+                    "mean_damage": 1.4825
+                },
+                {
+                    "ac": 32,
+                    "mean_damage": 1.4825
+                },
+                {
+                    "ac": 34,
+                    "mean_damage": 1.4825
+                },
+                {
+                    "ac": 36,
+                    "mean_damage": 1.4825
+                }
+            ]
+        }
+    ]
+}

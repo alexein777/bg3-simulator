@@ -57,6 +57,321 @@ h3 {
     white-space: nowrap;
 }
 
+/* --- Site shell (L4a): header, pages, footer ------------------------------ */
+
+.skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -3rem;
+    z-index: 10;
+    padding: 0.5rem 0.8rem;
+    color: #1b1712;
+    background: var(--gold-strong);
+    border-radius: var(--radius-small);
+    font-weight: 700;
+}
+
+.skip-link:focus {
+    top: 0.75rem;
+}
+
+.site-header,
+.site-footer {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0.9rem 1rem;
+}
+
+.site-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+}
+
+.site-name {
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--gold-strong);
+    text-decoration: none;
+}
+
+.site-nav,
+.footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.site-nav a {
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+    padding: 0.25rem 0;
+    border-bottom: 2px solid transparent;
+}
+
+.site-nav a:hover,
+.site-nav a[aria-current='page'] {
+    color: var(--gold-strong);
+    border-bottom-color: var(--gold);
+}
+
+main:focus {
+    outline: none;
+}
+
+.page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2rem 1rem 3rem;
+}
+
+.prose {
+    max-width: 760px;
+}
+
+.prose h1 {
+    font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+    color: var(--gold-strong);
+    margin-bottom: 1rem;
+}
+
+.prose h2 {
+    font-size: 1.15rem;
+    margin: 1.8rem 0 0.4rem;
+    color: var(--gold-strong);
+}
+
+.prose p {
+    margin: 0 0 0.9rem;
+}
+
+.page a:not(.button-primary),
+.site-footer a {
+    color: var(--gold);
+}
+
+.lead {
+    font-size: 1.1rem;
+    color: var(--text);
+}
+
+.button-primary {
+    display: inline-block;
+    padding: 0.7rem 1.3rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #1b1712;
+    background: linear-gradient(180deg, var(--gold-strong), var(--gold));
+    border-radius: var(--radius-small);
+    text-decoration: none;
+}
+
+.button-primary:hover {
+    filter: brightness(1.08);
+}
+
+.notice {
+    margin: 1.5rem 0;
+    padding: 0.9rem 1.1rem;
+    background: rgba(210, 171, 98, 0.08);
+    border: 1px solid var(--line-strong);
+    border-left: 4px solid var(--gold);
+    border-radius: var(--radius-small);
+}
+
+.notice p {
+    margin: 0;
+}
+
+.hero {
+    padding: 1.5rem 0 0.5rem;
+    max-width: 800px;
+}
+
+.hero h1 {
+    font-size: clamp(2rem, 5vw, 3.1rem);
+    line-height: 1.1;
+    color: var(--gold-strong);
+    margin-bottom: 1rem;
+}
+
+.hero-actions {
+    margin-top: 1.4rem;
+}
+
+.carousel {
+    margin: 2rem 0;
+    padding: 1.2rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.carousel-slide:not([hidden]) {
+    animation: carousel-fade 0.5s ease;
+}
+
+@keyframes carousel-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .carousel-slide:not([hidden]) {
+        animation: none;
+    }
+}
+
+.carousel-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.carousel-arrow,
+.carousel-pause {
+    font: inherit;
+    cursor: pointer;
+    color: var(--gold-strong);
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+}
+
+.carousel-arrow {
+    width: 2.2rem;
+    height: 2.2rem;
+    font-size: 1.3rem;
+    line-height: 1;
+}
+
+.carousel-pause {
+    padding: 0.3rem 0.8rem;
+    font-size: 0.82rem;
+}
+
+.carousel-dots {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.carousel-dot {
+    width: 0.8rem;
+    height: 0.8rem;
+    padding: 0;
+    cursor: pointer;
+    background: transparent;
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+}
+
+.carousel-dot[aria-current='true'] {
+    background: var(--gold);
+}
+
+.showcase {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 1.5rem;
+    align-items: center;
+}
+
+.showcase h3 {
+    font-size: 1.5rem;
+    color: var(--gold-strong);
+}
+
+.showcase-description {
+    color: var(--muted);
+}
+
+.showcase-result strong {
+    font-size: 2.2rem;
+    color: var(--gold-strong);
+    margin-right: 0.3rem;
+}
+
+.showcase-chart {
+    margin: 0;
+}
+
+.showcase-chart svg {
+    width: 100%;
+    height: auto;
+}
+
+.showcase-chart figcaption {
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: center;
+}
+
+.features {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.feature {
+    padding: 1rem 1.1rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.feature h2 {
+    font-size: 1.1rem;
+    color: var(--gold-strong);
+    margin-bottom: 0.4rem;
+}
+
+.feature p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.privacy-line {
+    margin-top: 1.5rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.site-footer {
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding-bottom: 2rem;
+}
+
+.site-footer p {
+    margin: 0.5rem 0;
+}
+
+.api-status .link-button {
+    margin-left: 0.4rem;
+}
+
+@media (max-width: 760px) {
+    .showcase,
+    .features {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* --- Page layout --------------------------------------------------------- */
 
 .app {

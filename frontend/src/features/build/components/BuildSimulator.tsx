@@ -11,7 +11,7 @@ import {
     type RunSettings,
     type Scenario,
 } from '../model';
-import { PRESETS, THIEF_ROGUE } from '../presets';
+import { PRESETS, THIEF_ROGUE, type Preset } from '../presets';
 import { downloadHtml, reportFileName, reportInput } from '../report';
 import {
     baselineNeedsRun,
@@ -101,7 +101,10 @@ async function loadChart(
     }
 }
 
-export function BuildSimulator() {
+/** An example to open, e.g. from a link; a new `key` opens it again. */
+export type ExampleToOpen = { preset: Preset; key: number };
+
+export function BuildSimulator({ example = null }: { example?: ExampleToOpen | null }) {
     const [initial] = useState(startup);
     const [build, setBuild] = useState<Build>(initial.state.build);
     const [scenario, setScenario] = useState<Scenario>(initial.state.scenario);
@@ -130,6 +133,16 @@ export function BuildSimulator() {
             resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
         }
     }, [latestRunId]);
+
+    // An example opened from a link: its build, against the default target.
+    const exampleKey = example?.key;
+    const examplePreset = example?.preset;
+    useEffect(() => {
+        if (examplePreset !== undefined) {
+            setBuild(examplePreset.build);
+            setScenario(DEFAULT_SCENARIO);
+        }
+    }, [exampleKey, examplePreset]);
 
     // Autosave everything the page should keep across reloads.
     const pinnedBuild = baseline?.build ?? null;
@@ -257,7 +270,7 @@ export function BuildSimulator() {
         <div className="app">
             <header className="app-header">
                 <div>
-                    <p className="eyebrow">BG3 Simulator</p>
+                    <p className="eyebrow">Simulator</p>
                     <h1>Damage per turn</h1>
                 </div>
                 <ApiStatus />
