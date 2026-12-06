@@ -224,3 +224,8 @@ frontend/dist/
 frontend/.vite/
 frontend/coverage/
 frontend/*.tsbuildinfo
+
+# Claude
+.claude/
+CLAUDE.md
+CLAUDE.local.md
