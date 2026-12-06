@@ -5,6 +5,7 @@ import { CHART_STATS, chartGeometry, type PlotPoint } from '../features/build/ac
 import { ChartSvg } from '../features/build/components/ChartSvg';
 import { PRESETS, type Preset } from '../features/build/presets';
 import type { Slide } from './Carousel';
+import { exampleHref } from './examples';
 import { Link } from './router';
 import data from './showcase.json';
 
@@ -14,11 +15,6 @@ export type ShowcaseExample = {
     meanDamage: number;
     chart: PlotPoint[];
 };
-
-/** The address that opens the simulator with a preset's build. */
-export function exampleHref(presetId: string): string {
-    return `/simulator?example=${encodeURIComponent(presetId)}`;
-}
 
 function presetById(id: string): Preset {
     const preset = PRESETS.find((candidate) => candidate.id === id);

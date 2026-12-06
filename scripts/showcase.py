@@ -1,5 +1,6 @@
 """
-Write the Welcome page's example results (roadmap L4a).
+Write the Welcome page's example results (roadmap L4a) and the Guide's worked
+example (L4b).
 
 Usage:
     uv run --locked --extra dev python scripts/showcase.py
@@ -8,7 +9,9 @@ Each example build's request fixture is the request the simulator sends for
 that preset with the default target (frontend/src/features/build/
 compile.test.ts checks that). This posts each one to the real API in-process,
 as the app would, and writes the run's average and its damage-vs-AC chart to
-frontend/src/site/showcase.json.
+frontend/src/site/showcase.json. The Guide's example is the Thief Rogue
+against a goblin warrior; its whole response is stored, so the Guide can
+quote any statistic.
 
 Rerun it whenever seeded results change. tests/api/test_showcase.py fails
 until the stored numbers match the engine again.
@@ -33,6 +36,10 @@ EXAMPLES = ('thief-rogue-4', 'champion-fighter-4', 'agonising-warlock-5')
 # 10,000 turns per AC (decision D9).
 CHART_ACS = range(10, 37, 2)
 MAX_CHART_TURNS = 10_000
+# The Guide's example: a Goblin Camp goblin warrior, AC 13 on Balanced
+# (bg3.wiki: Nrog, Trinzas, Plig and Druk in the Shattered Sanctum).
+GUIDE_EXAMPLE = 'thief-rogue-4'
+GUIDE_TARGET_AC = 13
 
 
 def fixture(example_id: str) -> dict[str, Any]:
@@ -81,19 +88,36 @@ def showcase(client: TestClient, example_id: str) -> dict[str, Any]:
     }
 
 
+def guide_example(client: TestClient) -> dict[str, Any]:
+    run = {**fixture(GUIDE_EXAMPLE), 'target_ac': GUIDE_TARGET_AC}
+    return {
+        'id': GUIDE_EXAMPLE,
+        'target_ac': GUIDE_TARGET_AC,
+        'response': post(client, 'turns', run),
+    }
+
+
 def main() -> None:
     app = create_app(sweep_workers=2, settings=ServerSettings(rate_per_minute=0))
     with TestClient(app) as client:
         examples = [showcase(client, example_id) for example_id in EXAMPLES]
+        guide = guide_example(client)
     OUTPUT.write_text(
         json.dumps(
-            {'generated_by': 'scripts/showcase.py', 'examples': examples}, indent=4
+            {
+                'generated_by': 'scripts/showcase.py',
+                'examples': examples,
+                'guide': guide,
+            },
+            indent=4,
         )
         + '\n'
     )
     for example in examples:
         mean, ac = example['mean_damage'], example['target_ac']
         print(f'{example["id"]}: {mean:.2f} at AC {ac}')
+    guide_mean = guide['response']['metrics']['mean_damage']
+    print(f'guide, {GUIDE_EXAMPLE}: {guide_mean:.2f} at AC {GUIDE_TARGET_AC}')
 
 
 if __name__ == '__main__':

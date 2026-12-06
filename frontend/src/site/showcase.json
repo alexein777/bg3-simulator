@@ -196,5 +196,56 @@
                 }
             ]
         }
-    ]
+    ],
+    "guide": {
+        "id": "thief-rogue-4",
+        "target_ac": 13,
+        "response": {
+            "sample_size": 10000,
+            "seed": 42,
+            "metrics": {
+                "mean_damage": 18.5474,
+                "stddev_damage": 5.87498125788313,
+                "median_damage": 19.0,
+                "p90_damage": 25.0,
+                "p95_damage": 27.0,
+                "max_damage": 45,
+                "total_damage": 185474,
+                "zero_damage_rate": 0.0145,
+                "hit_rate": 0.7469333333333333,
+                "crit_rate": 0.04833333333333333,
+                "miss_rate": 0.25306666666666666,
+                "nat1_rate": 0.05246666666666667,
+                "failed_save_rate": null,
+                "mean_damage_per_save": null
+            },
+            "damage_by_source": [
+                {
+                    "kind": "class_feature",
+                    "name": "Sneak Attack",
+                    "mean_damage": 7.3517
+                },
+                {
+                    "kind": "weapon",
+                    "name": "Dagger (off hand)",
+                    "mean_damage": 4.0093
+                },
+                {
+                    "kind": "attribute",
+                    "name": "Dexterity",
+                    "mean_damage": 2.9724
+                },
+                {
+                    "kind": "weapon",
+                    "name": "Weapon enchantment",
+                    "mean_damage": 2.2408
+                },
+                {
+                    "kind": "weapon",
+                    "name": "Dagger (main hand)",
+                    "mean_damage": 1.9732
+                }
+            ]
+        }
+    }
 }

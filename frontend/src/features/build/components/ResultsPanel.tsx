@@ -23,11 +23,13 @@ function comparisonSeries(
         : null;
 }
 
-function percent(value: number | null): string {
+/** A rate as the results show it: "74.7%". */
+export function formatPercent(value: number | null): string {
     return value === null ? NO_VALUE : `${(value * 100).toFixed(1)}%`;
 }
 
-function number(value: number): string {
+/** A turn's damage as the results show it: "19", or "18.5" between whole numbers. */
+export function formatTurnDamage(value: number): string {
     return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
@@ -168,12 +170,12 @@ function Tiles({ tiles, label }: { tiles: Tile[]; label: string }) {
 export function StatGrid({ metrics }: { metrics: TurnMetrics }) {
     const perAttack = metrics.hit_rate === null ? 'no attack rolls' : 'per attack';
     const turn: Tile[] = [
-        ['Typical turn', number(metrics.median_damage), 'median'],
-        ['Good turn', number(metrics.p90_damage), '1 turn in 10 does at least this'],
+        ['Typical turn', formatTurnDamage(metrics.median_damage), 'median'],
+        ['Good turn', formatTurnDamage(metrics.p90_damage), '1 turn in 10 does at least this'],
         ['Best turn', String(metrics.max_damage), 'highest single turn'],
-        ['Whiffed turns', percent(metrics.zero_damage_rate), 'turns with no damage'],
-        ['Hit chance', percent(metrics.hit_rate), perAttack],
-        ['Crit chance', percent(metrics.crit_rate), perAttack],
+        ['Whiffed turns', formatPercent(metrics.zero_damage_rate), 'turns with no damage'],
+        ['Hit chance', formatPercent(metrics.hit_rate), perAttack],
+        ['Crit chance', formatPercent(metrics.crit_rate), perAttack],
     ];
     const { failed_save_rate: failed, mean_damage_per_save: perSave } = metrics;
     return (
@@ -185,7 +187,7 @@ export function StatGrid({ metrics }: { metrics: TurnMetrics }) {
                     <Tiles
                         label="Saving throw statistics"
                         tiles={[
-                            ['Failed saves', percent(failed), 'per save, the same at every AC'],
+                            ['Failed saves', formatPercent(failed), 'per save, the same at every AC'],
                             ['Damage per save', perSave.toFixed(2), 'after halving and resistances'],
                         ]}
                     />

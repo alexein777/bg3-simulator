@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { BuildSimulator, type ExampleToOpen } from './features/build/components/BuildSimulator';
-import { PRESETS } from './features/build/presets';
 import { SITE, type SiteConfig } from './site/config';
+import { exampleFromParams } from './site/examples';
 import { DonatePage } from './site/pages/DonatePage';
 import { NotFoundPage } from './site/pages/NotFoundPage';
 import { PrivacyPage } from './site/pages/PrivacyPage';
@@ -36,17 +36,16 @@ export default function App({ site = SITE }: { site?: SiteConfig }) {
         }
     }, [onSimulator]);
 
-    // `/simulator?example=<preset id>` opens that example once; the address
+    // An example link (site/examples.ts) opens that example once; the address
     // then drops the query, so a reload keeps the player's own edits.
-    const exampleId = onSimulator ? location.params.get('example') : null;
-    const examplePreset = PRESETS.find((preset) => preset.id === exampleId);
-    const example: ExampleToOpen | null =
-        examplePreset === undefined ? null : { preset: examplePreset, key: location.key };
+    const query = onSimulator ? location.params.toString() : '';
+    const link = onSimulator ? exampleFromParams(location.params) : null;
+    const example: ExampleToOpen | null = link === null ? null : { ...link, key: location.key };
     useEffect(() => {
-        if (exampleId !== null) {
+        if (query !== '') {
             navigate(SIMULATOR_PATH, { replace: true });
         }
-    }, [exampleId]);
+    }, [query]);
 
     const title = onSimulator ? 'Simulator' : (page?.title ?? NOT_FOUND.title);
     useEffect(() => {

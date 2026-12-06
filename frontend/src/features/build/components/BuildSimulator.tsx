@@ -101,8 +101,11 @@ async function loadChart(
     }
 }
 
-/** An example to open, e.g. from a link; a new `key` opens it again. */
-export type ExampleToOpen = { preset: Preset; key: number };
+/**
+ * An example to open, e.g. from a link: its build against the default target,
+ * at `targetAc` if given. A new `key` opens it again.
+ */
+export type ExampleToOpen = { preset: Preset; targetAc: number | null; key: number };
 
 export function BuildSimulator({ example = null }: { example?: ExampleToOpen | null }) {
     const [initial] = useState(startup);
@@ -137,12 +140,13 @@ export function BuildSimulator({ example = null }: { example?: ExampleToOpen | n
     // An example opened from a link: its build, against the default target.
     const exampleKey = example?.key;
     const examplePreset = example?.preset;
+    const exampleAc = example?.targetAc ?? DEFAULT_SCENARIO.targetAc;
     useEffect(() => {
         if (examplePreset !== undefined) {
             setBuild(examplePreset.build);
-            setScenario(DEFAULT_SCENARIO);
+            setScenario({ ...DEFAULT_SCENARIO, targetAc: exampleAc });
         }
-    }, [exampleKey, examplePreset]);
+    }, [exampleKey, examplePreset, exampleAc]);
 
     // Autosave everything the page should keep across reloads.
     const pinnedBuild = baseline?.build ?? null;

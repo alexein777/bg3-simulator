@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import { DEFAULT_SCENARIO } from '../features/build/model';
 import { PRESETS } from '../features/build/presets';
-import { SHOWCASE, SHOWCASE_SLIDES, exampleHref } from './showcase';
+import { SHOWCASE, SHOWCASE_SLIDES } from './showcase';
 
 describe('the showcase', () => {
     // The stored runs are each preset's request fixture (compile.test.ts), and
@@ -31,9 +31,5 @@ describe('the showcase', () => {
             'href',
             '/simulator?example=thief-rogue-4',
         );
-    });
-
-    test('example links escape the preset id', () => {
-        expect(exampleHref('a b&c')).toBe('/simulator?example=a%20b%26c');
     });
 });

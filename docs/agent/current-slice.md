@@ -1,82 +1,106 @@
 # Current slice
 
-**L4a: Site shell** (first of L4's three parts)
+**L4b: Guide** (second of L4's three parts; L4a is done, see
+[`history.md`](../roadmap/history.md) once L4 closes, and the L4 plan)
 
-**Status:** `verified` (2026-12-06). L4a is done. The plan, with the product owner's
-page design, the agent's corrections and the acceptance criteria, is in
-[`docs/slices/L4-public-pages.md`](../slices/L4-public-pages.md), "Revised
-plan".
+**Status:** `in_progress` (2026-12-06). The plan and the product owner's
+design are in [`docs/slices/L4-public-pages.md`](../slices/L4-public-pages.md),
+"Revised plan".
 
-Product owner, 2026-12-06: "Let's go to L4. … first page should be a welcome
-page … a carousel of some images … a guide page … the actual simulation
-page. Finally, a donate page."
+## Done so far (committed, gates green)
 
-## Design notes
+- **The worked example's data:**
+  - `scripts/showcase.py` also writes `guide` into
+    `frontend/src/site/showcase.json`: the Thief Rogue 4 fixture at AC 13,
+    the whole `/turns` response;
+  - `tests/api/test_showcase.py` reruns it and compares the whole answer.
+  - The numbers: 18.55 average, sd 5.87 (so ±0.12), median 19, p90 25,
+    max 45, 1.45% whiffed, 74.7% hit, 4.8% crit, at 10,000 turns, seed 42.
+  - Analytic check: a hit on 6+ is 75%; whiffs 0.25³ = 1.56%; average
+    5.75 + 2 × 2.75 + 0.984 × 7.47 = 18.6.
+- **The goblin's AC:** bg3.wiki gives Nrog, Trinzas, Plig and Druk (the
+  Shattered Sanctum's goblin warriors) AC 13 on Balanced. Druk has 15 on
+  Tactician and Honour.
+- **Example links can set the target AC:**
+  - `site/examples.ts`: `exampleHref(id, ac?)` and `exampleFromParams`. An
+    AC outside 1–36 or not whole is ignored;
+  - `App` passes `{ preset, targetAc, key }`; `BuildSimulator` applies the
+    build and `{ ...DEFAULT_SCENARIO, targetAc }`;
+  - any query on `/simulator` is dropped after opening.
+- **Formatters:** `ResultsPanel` exports `formatPercent` and
+  `formatTurnDamage`, so the Guide quotes numbers exactly as the results
+  show them.
 
-- **`site/router.tsx`:** `useLocation` (`useSyncExternalStore` over
-  `popstate` and its own navigations), `navigate`, and `Link`. Plain clicks
-  are intercepted; modifier clicks open as normal links. Each navigation
-  gets a `key`, so opening the same example twice applies it twice.
-- **`App.tsx`:**
-  - picks the page and sets `document.title`;
-  - mounts the simulator on the first visit to `/simulator` and keeps it
-    mounted (hidden) afterwards, so results survive;
-  - `?example=<preset id>` loads that preset's build with the default
-    scenario, then is removed from the address.
-- **`site/config.ts`:** the site name, `donateUrl` and `feedbackUrl` (null
-  until D18.3 and D18.6), and the log retention.
-- **The carousel's data:**
-  - `scripts/showcase.py` runs each example's fixture through the API
-    (`TestClient`, no server) and writes
-    `frontend/src/site/showcase.json`;
-  - `tests/api/test_showcase.py` reruns each stored run and compares its
-    average;
-  - a frontend test checks each stored request equals its preset compiled
-    with the default scenario.
-- **Champion Fighter 4** gets a request fixture like the other two
-  examples.
+## Next steps
 
-## Acceptance evidence (2026-12-06)
-
-1. **Routes:**
-   - `App.test.tsx` (16 tests): each path's page and title; not found; the
-     current-page marker; focus moves to the content.
-   - Caddy serves all five paths (200).
-2. **Footer:** on every page (tested); Feedback only once set.
-3. **Carousel:**
-   - `Carousel.test.tsx` (8 tests): the timer and wrap-around; hover,
-     focus, Pause and Play; the dots; reduced motion;
-   - in Chromium it moved from slide 1 to 2 after 7 s;
-   - `test_showcase.py` (7 tests) fails when a stored average is off by
-     0.01 (checked), and passes again once restored.
-4. **Examples and keep-alive:**
-   - "Try this build" opens the example and resets the target to AC 16, in
-     jsdom and in Chromium;
-   - an unknown example is ignored;
-   - results survive a visit to Donate (tested).
-5. **Donate and Privacy:** both configurations tested (`pages.test.tsx`).
-6. **Status:** the new wording and Try again (`ApiStatus.test.tsx`).
-7. **Chromium at 1280 and 390 px:** all five pages load, with no sideways
-   scrolling, console errors or CSP violations. The screenshots were
-   reviewed by eye. That review found the footer floating mid-screen on
-   short pages; the site is now a full-height column, so it sits at the
-   bottom.
-8. **No game art:** the slides are the app's own charts.
-
-**Gates:**
-- frontend: typecheck, 491 tests, build;
-- backend (locked env): ruff, format, mypy (111 files), 500 tests at 100%;
-- the compose site rebuilt; the smoke test passes.
+1. `site/pages/GuidePage.tsx` at `/guide`, title "Guide". Sections, each
+   with an id, behind a table of contents:
+   1. **Set up a build:** the Character panel (level, abilities, class
+      features, spellcasting ability, feats) and Equipment (hands,
+      enchantment, extra damage on hit). Start from an example; save
+      builds.
+   2. **Plan your turn:** cards cost an action or a bonus action (the
+      green and orange pips). The order is top to bottom; Sneak Attack goes
+      on the first eligible hit. Fill turn adds main-hand, then off-hand
+      attacks until nothing is left. Normal, Advantage or Disadvantage per
+      attack. Action Surge, Blessed, the Mark (Hex or Hunter's Mark,
+      already on the target).
+   3. **Choose the target:** AC 1–36; an ally next to the target (Sneak
+      Attack without advantage); the target already hurt (Toll the Dead
+      d12); resistances, vulnerabilities and immunities; saving throw
+      bonuses.
+   4. **Run:** Quick (1,000), Standard (10,000) or Precise (100,000) turns;
+      Advanced: the seed ("The same seed and build always give the same
+      result").
+   5. **Read the results:**
+      - the average ± its 95% margin from dice luck;
+      - Typical turn (median), Good turn (1 turn in 10 does at least
+        this), Best turn, Whiffed turns (turns with no damage), Hit chance
+        and Crit chance (per attack);
+      - Saving throws: Failed saves, Damage per save;
+      - "Where the damage comes from";
+      - the Damage vs AC chart: its stat tabs, your target marked, "Tap or
+        drag across the chart to read any AC", "Show as a table".
+   6. **Compare builds:** Pin as A, change one thing and run again (the
+      difference is shown, A dashed on the chart); Swap with A; Unpin;
+      Download report (an HTML file; print to save a PDF).
+   7. **Example: a dual-wielding Thief Rogue against a goblin warrior
+      (AC 13):**
+      - an "Open this example" link, `exampleHref('thief-rogue-4', 13)`;
+      - the build: DEX 18, two +1 daggers. Main hand +7 to hit,
+        1d4 + 5; off hand 1d4 + 1, no DEX without Two-Weapon Fighting. Fast
+        Hands gives a second bonus action, so three attacks. Sneak Attack
+        2d6 once, with the ally next to the target;
+      - each attack hits on 6+;
+      - quote the stored numbers (from showcase.json, not typed in), and
+        compare with AC 16's 16.21 from `SHOWCASE`.
+   8. **What's modeled, and what isn't.** Not modeled:
+      - one target only (Fireball hits one);
+      - one turn, so no slots or resources over a fight;
+      - no positioning, height, surfaces or Wet;
+      - no reactions;
+      - advantage sources aren't netted (pick the net roll);
+      - crit-immune targets;
+      - resistance to non-magical damage only;
+      - effects that ignore resistance;
+      - Guiding Bolt's follow-up advantage;
+      - casting Hex or Hunter's Mark mid-turn.
+2. **The guide's tests:**
+   - the stated build facts hold for
+     `buildRequest(THIEF_ROGUE.build, {...DEFAULT_SCENARIO, targetAc: 13},
+     DEFAULT_RUN_SETTINGS)`: it equals the fixture with `target_ac` 13;
+     attack bonus 7; damage flats 5 and 1; costs action, bonus, bonus;
+     Sneak Attack 2d6 once per turn;
+   - the page shows the stored numbers;
+   - "Open this example" loads the Rogue at AC 13 (App test).
+3. **Navigation:** add Guide (Guide · Simulator · Donate), a "Read the guide"
+   button on the Welcome page, and `/guide` in `App`'s pages and its tests.
+4. **Chromium check** at 1280 and 390 px (the script was in the scratchpad,
+   `l4/pages_check.mjs`; add `/guide`).
+5. **Docs:** the L4 plan status, slices README, current-slice. Commit.
 
 ## Open
 
-- **D18.3 and D18.6** (donation link, feedback channel): `site/config.ts`,
-  still null.
-- **Log retention:** the Privacy page promises 14 days. L5 must enforce
-  it; Docker's rotation is by size.
-- **The bundle** is 243 KB (78 KB gzipped), simulator included. Lazy-load
-  it if the Welcome page feels slow.
-
-## Immediate next action
-
-L4b: the Guide, with the goblin warrior at AC 13.
+- D18.3 and D18.6 (donation link, feedback channel) stay null in
+  `site/config.ts`.
+- The Privacy page promises 14-day logs; L5 must enforce that.

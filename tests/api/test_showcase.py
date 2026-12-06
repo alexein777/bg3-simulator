@@ -1,6 +1,6 @@
 """
-The Welcome page's example results (frontend/src/site/showcase.json, L4a)
-still match the engine.
+The Welcome page's example results and the Guide's example
+(frontend/src/site/showcase.json, L4a and L4b) still match the engine.
 
 scripts/showcase.py writes them by posting each example's request fixture to
 the API. These tests rerun the runs, so a change to seeded results fails here
@@ -73,3 +73,14 @@ def test_the_chart_is_the_apps_chart(example: dict[str, Any]) -> None:
     chart_turns = min(request['iterations'], 10_000)
     for ac in (min(points), max(points)):
         assert points[ac] == _mean_at(request, ac, chart_turns)
+
+
+def test_the_guides_example_is_the_engines_whole_answer() -> None:
+    """The Guide quotes this run's statistics: the Rogue against AC 13."""
+    guide = SHOWCASE['guide']
+    request = {**_fixture(guide), 'target_ac': guide['target_ac']}
+
+    response = TestClient(create_app()).post('/api/v1/simulations/turns', json=request)
+
+    assert (guide['id'], guide['target_ac']) == ('thief-rogue-4', 13)
+    assert response.json() == guide['response']
