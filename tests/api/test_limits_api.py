@@ -76,7 +76,8 @@ def test_behind_a_trusted_proxy_each_player_has_their_own_limit() -> None:
 
     def run(player: str) -> int:
         response = client.post(TURNS_URL, json=RUN, headers={'X-Forwarded-For': player})
-        return response.status_code
+        status: int = response.status_code
+        return status
 
     assert run('198.51.100.1') == 200
     assert run('198.51.100.2') == 200

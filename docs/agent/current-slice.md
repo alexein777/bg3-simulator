@@ -90,6 +90,28 @@ go with L3".
 - **Note:** the site is left running locally at http://localhost. Stop it
   with `docker compose -f deploy/compose.yml down`.
 
+## Follow-up: CI's mypy failure (2026-12-06)
+
+- **Failure:** the first push failed the backend job's mypy step:
+  `tests/api/test_limits_api.py:79: Returning Any from function declared to
+  return "int"`.
+- **Cause:**
+  - Starlette 1.10 (locked) imports `httpx2` when type-checking. Only
+    `httpx` is installed, so `TestClient` responses are `Any`. At runtime it
+    falls back to `httpx`, with a `StarletteDeprecationWarning` (the suite's
+    one warning).
+  - It passed locally because my checks ran in the stale `./env` (mypy
+    1.19, Starlette 0.52), not the lock.
+- **Fix:**
+  - the test annotates the status as `int`;
+  - the README and architecture commands now use `uv run --locked --extra
+    dev`, as CI does.
+- **Evidence:** CI's four backend steps in the locked env: ruff, format,
+  mypy (110 files), pytest 493 passed, 100%.
+- **Open (product owner):** swap the dev dependency `httpx` for `httpx2`.
+  That restores typed test responses and clears the warning, but changes
+  `uv.lock`.
+
 ## Immediate next action
 
 The product owner pushes. Check that CI's packaging job passes, then L4

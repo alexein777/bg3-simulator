@@ -196,20 +196,23 @@ defaults are in `api/settings.py`'s docstring and the README.
 keys on the visitor. The runbook is
 [`docs/operations/deploy.md`](../operations/deploy.md).
 
-## Commands (verified 2026-11-08)
+## Commands
 
-Backend (venv at `./env`, Python 3.12.3). Every check below passes clean:
+Backend (verified 2026-12-06). Run every check in the locked environment
+(`.venv`, from `uv.lock`), exactly as CI does. The older `./env` virtualenv
+had drifted from the lock (mypy 1.19 against 2.4, Starlette 0.52 against
+1.10), so it passed a type error CI caught.
 
 ```bash
-./env/bin/pytest                                          # 309 tests
-./env/bin/pytest --cov=bg3sim --cov-report=term-missing   # 100% branch coverage; gate is 95%
-./env/bin/ruff check .                                    # lint (notebooks/ excluded)
-./env/bin/ruff format --check .                           # format (single quotes)
-./env/bin/mypy                                            # strict on src/, test bodies checked
-./env/bin/uvicorn bg3sim.api.app:app --reload --reload-dir src --port 8000 --app-dir src
+uv sync --locked --extra dev                                          # once, and after uv.lock changes
+uv run --locked --extra dev ruff check .                              # lint (notebooks/ excluded)
+uv run --locked --extra dev ruff format --check .                     # format (single quotes)
+uv run --locked --extra dev mypy                                      # strict on src/, test bodies checked
+uv run --locked --extra dev pytest --cov --cov-report=term-missing    # 493 tests, 100% branch coverage; gate is 95%
+uv run --locked --extra dev uvicorn bg3sim.api.app:app --reload --reload-dir src --port 8000 --app-dir src
 ```
 
-Frontend (Node 22, npm 10). Type-checking writes nothing into the repo, because
+Frontend (Node 22, npm 10; verified 2026-11-08). Type-checking writes nothing into the repo, because
 build info goes to `node_modules/.tmp`:
 
 ```bash

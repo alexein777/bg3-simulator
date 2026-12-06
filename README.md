@@ -16,14 +16,17 @@ BG3 Simulator is a Python-first combat simulation engine with a lightweight Fast
 
 ### 1. Install Python dependencies
 
+With [uv](https://docs.astral.sh/uv/), from `uv.lock`, the same versions CI
+uses (into `.venv`):
+
 ```bash
-./env/bin/pip install -e '.[dev]'
+uv sync --locked --extra dev
 ```
 
 ### 2. Start API server
 
 ```bash
-./env/bin/uvicorn bg3sim.api.app:app --reload --reload-dir src --host 0.0.0.0 --port 8000 --app-dir src
+uv run --locked --extra dev uvicorn bg3sim.api.app:app --reload --reload-dir src --host 0.0.0.0 --port 8000 --app-dir src
 ```
 
 - `--reload-dir src` keeps the file watcher out of `node_modules` and the
@@ -204,11 +207,13 @@ BG3SIM_CORS_ORIGINS='http://localhost:5173,http://localhost:3000'
 
 ### Backend
 
+The same commands CI runs, in the locked environment:
+
 ```bash
-./env/bin/pytest                                         # tests
-./env/bin/pytest --cov=bg3sim --cov-report=term-missing  # with coverage (gate: 95%)
-./env/bin/ruff check . && ./env/bin/ruff format --check .
-./env/bin/mypy                                           # strict type check
+uv run --locked --extra dev pytest --cov --cov-report=term-missing  # tests, coverage (gate: 95%)
+uv run --locked --extra dev ruff check .
+uv run --locked --extra dev ruff format --check .
+uv run --locked --extra dev mypy                                    # strict type check
 ```
 
 ### Frontend
