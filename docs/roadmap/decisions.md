@@ -163,7 +163,7 @@ agreement. Rules themselves are in
 **Files the agent doesn't change or commit** (the product owner's):
 
 - `notebooks/rogue_vs_fighter.ipynb` (exploratory edits);
-- `docs/project_structure_breakdown.md` (committed by the product owner in `0648d6d`; it stays in the docs root until they say where it goes);
+- `docs/architecture/project_structure_breakdown.md` (the product owner's file-tree snapshot from 2026-03-12; moved from the docs root on 2026-12-06 at their request, contents unchanged);
 - `uv.lock`, unless asked (tracked by the product owner since `2d7a03e`);
 - `.claude/` (ignored since `902c2e6`).
 

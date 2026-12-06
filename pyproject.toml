@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "bg3-sim"
 version = "0.1.0"
-description = "Baldur's Gate 3 combat simulator for DPR/DPS analysis and probability modeling."
+description = "Unofficial Baldur's Gate 3 damage-per-turn simulator: build a character, simulate thousands of turns, compare builds."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }

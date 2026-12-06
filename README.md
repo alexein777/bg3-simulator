@@ -223,7 +223,8 @@ Black is not used.
 ## Documentation
 
 - `docs/architecture/`: layers, resolution order, error mapping, conventions,
-  performance (`architecture.md`), and the original design sketches.
+  performance (`architecture.md`), the original design sketches, and a
+  file-tree snapshot from March 2026 (`project_structure_breakdown.md`).
 - `docs/rules/mechanics.md`: which rules match documented BG3 behavior, with
   sources.
 - `docs/roadmap/`: the roadmap (`roadmap.md`), what was built (`history.md`)
