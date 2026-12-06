@@ -95,8 +95,11 @@ design are in [`docs/slices/L4-public-pages.md`](../slices/L4-public-pages.md),
    - "Open this example" loads the Rogue at AC 13 (App test).
 3. **Navigation:** add Guide (Guide · Simulator · Donate), a "Read the guide"
    button on the Welcome page, and `/guide` in `App`'s pages and its tests.
-4. **Chromium check** at 1280 and 390 px (the script was in the scratchpad,
-   `l4/pages_check.mjs`; add `/guide`).
+4. **Chromium check** at 1280 and 390 px, with `/guide` added. The last
+   session's script was
+   `/tmp/claude-1000/s/741683069532/scratchpad/l4/pages_check.mjs`. Its
+   libraries were in `…/scratchpad/l3/libroot`. A reboot clears both; then
+   rebuild them as `CLAUDE.md` describes.
 5. **Docs:** the L4 plan status, slices README, current-slice. Commit.
 
 ## Open

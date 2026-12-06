@@ -225,7 +225,6 @@ frontend/.vite/
 frontend/coverage/
 frontend/*.tsbuildinfo
 
-# Claude
+# Claude (CLAUDE.md is tracked: the project's instructions for Claude Code)
 .claude/
-CLAUDE.md
 CLAUDE.local.md
