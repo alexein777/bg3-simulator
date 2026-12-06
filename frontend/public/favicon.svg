@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A twenty-sided die seen face on, in the site's gold. Original art. -->
+  <polygon points="32,4 56.25,18 56.25,46 32,60 7.75,46 7.75,18" fill="#e9c47a" />
+  <g fill="none" stroke="#15120f" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    <polygon points="32,19 44.1,40 19.9,40" />
+    <path d="M32 19 L32 4 M32 19 L7.75 18 M32 19 L56.25 18" />
+    <path d="M44.1 40 L56.25 18 M44.1 40 L56.25 46 M44.1 40 L32 60" />
+    <path d="M19.9 40 L7.75 18 M19.9 40 L7.75 46 M19.9 40 L32 60" />
+  </g>
+</svg>

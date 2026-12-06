@@ -88,6 +88,12 @@
     font-size: 0.88rem;
 }
 
+.report .disclaimer {
+    margin: 0.8rem 0 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
 /* --- Damage vs AC: every statistic is in the file; one is shown at a time --- */
 
 .report-charts {

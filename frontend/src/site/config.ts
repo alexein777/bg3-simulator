@@ -21,3 +21,16 @@ export const SITE: SiteConfig = {
 };
 
 export const RULES_SOURCE_URL = 'https://bg3.wiki/';
+
+/** What the site is, in a few words: the home page's title and link previews. */
+export const SITE_TAGLINE = "Damage per turn for Baldur's Gate 3 builds";
+
+/** One sentence for search results and link previews. */
+export const SITE_DESCRIPTION =
+    "A free damage calculator for Baldur's Gate 3 builds: plan a turn, roll it thousands of times, " +
+    'and compare builds against any armour class. Unofficial fan project.';
+
+/** On every page and in the downloaded report. */
+export const DISCLAIMER =
+    'Unofficial fan project. Not affiliated with or endorsed by Larian Studios or Wizards of the Coast. ' +
+    "Baldur's Gate is a trademark of Wizards of the Coast.";

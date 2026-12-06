@@ -478,6 +478,10 @@ a.button-secondary:hover {
     margin: 0.5rem 0;
 }
 
+.site-footer .version {
+    font-size: 0.78rem;
+}
+
 .api-status .link-button {
     margin-left: 0.4rem;
 }

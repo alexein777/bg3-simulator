@@ -4,8 +4,9 @@ import { afterEach, vi } from 'vitest';
 
 afterEach(() => {
     cleanup();
-    // The app saves to localStorage; each test starts from an empty one.
-    localStorage.clear();
+    // The app saves to localStorage; each test starts from an empty one. (Tests
+    // in the node environment, such as the build test, have none.)
+    globalThis.localStorage?.clear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });

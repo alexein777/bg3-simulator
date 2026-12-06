@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { AcSweepRequest, TurnMetrics } from './api/types';
 import App from './App';
-import { SITE, type SiteConfig } from './site/config';
+import { DISCLAIMER, SITE, type SiteConfig } from './site/config';
+import { BUILD, versionText } from './site/version';
 
 const METRICS: TurnMetrics = {
     mean_damage: 12.34,
@@ -116,15 +117,17 @@ describe('pages', () => {
 
 describe('footer', () => {
     test.each(['/', '/guide', '/simulator', '/donate', '/privacy', '/missing'])(
-        'on %s: the disclaimer, the rules credit, and its links',
+        'on %s: the disclaimer, the rules credit, its links and the version',
         (path) => {
             openAt(path);
             const footer = screen.getByRole('contentinfo');
 
-            expect(footer).toHaveTextContent(
+            expect(DISCLAIMER).toBe(
                 'Unofficial fan project. Not affiliated with or endorsed by Larian Studios or Wizards of the Coast. ' +
                     "Baldur's Gate is a trademark of Wizards of the Coast.",
             );
+            expect(footer).toHaveTextContent(DISCLAIMER);
+            expect(footer).toHaveTextContent(versionText(BUILD));
             expect(within(footer).getByRole('link', { name: 'bg3.wiki' })).toHaveAttribute('href', 'https://bg3.wiki/');
             const links = within(within(footer).getByRole('navigation')).getAllByRole('link');
             expect(links.map((link) => link.textContent)).toEqual(['Privacy', 'Donate']);

@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-import { RULES_SOURCE_URL, type SiteConfig } from './config';
+import { DISCLAIMER, RULES_SOURCE_URL, type SiteConfig } from './config';
 import { Link } from './router';
+import { BUILD, versionText } from './version';
 
 /** The header's links. The site name links home. */
 const NAV_ITEMS = [
@@ -65,10 +66,7 @@ export function SiteLayout({ site, path, children }: SiteLayoutProps) {
 export function SiteFooter({ site }: { site: SiteConfig }) {
     return (
         <footer className="site-footer">
-            <p className="disclaimer">
-                Unofficial fan project. Not affiliated with or endorsed by Larian Studios or Wizards of the Coast.
-                Baldur's Gate is a trademark of Wizards of the Coast.
-            </p>
+            <p className="disclaimer">{DISCLAIMER}</p>
             <p>
                 Rules researched on{' '}
                 <a href={RULES_SOURCE_URL} target="_blank" rel="noopener noreferrer">
@@ -91,6 +89,7 @@ export function SiteFooter({ site }: { site: SiteConfig }) {
                     )}
                 </ul>
             </nav>
+            <p className="version">{versionText(BUILD)}</p>
         </footer>
     );
 }

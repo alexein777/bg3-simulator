@@ -4,6 +4,8 @@
 import type { AttackStepRequest, SaveStepRequest, TurnStepRequest } from '../../../api/types';
 import { Panel } from '../../../components/ui/Panel';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
+import { DISCLAIMER, RULES_SOURCE_URL, SITE } from '../../../site/config';
+import { BUILD, versionText } from '../../../site/version';
 import {
     CHART_STAT_LIST,
     NO_VALUE,
@@ -108,15 +110,15 @@ export function RunReport({ input, css }: RunReportProps) {
             <head>
                 <meta charSet="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
-                <meta name="generator" content="BG3 Simulator" />
-                <title>{`${run.label} vs AC ${run.targetAc} · BG3 Simulator report`}</title>
+                <meta name="generator" content={SITE.name} />
+                <title>{`${run.label} vs AC ${run.targetAc} · ${SITE.name} report`}</title>
                 <style dangerouslySetInnerHTML={{ __html: css }} />
             </head>
             <body>
                 <main className="report">
                     <header className="app-header report-header">
                         <div>
-                            <p className="eyebrow">BG3 Simulator · Run report</p>
+                            <p className="eyebrow">{SITE.name} · Run report</p>
                             <h1>{run.label}</h1>
                             <p className="report-conditions">{conditions(run)}</p>
                             {baseline ? (
@@ -661,10 +663,15 @@ function About({ run, hasBaseline }: { run: RunRecord; hasBaseline: boolean }) {
                     </li>
                 ) : null}
                 <li>
-                    Rules follow Baldur's Gate 3 where its behavior is documented. Each rule and
-                    approximation is listed in the simulator's docs/rules/mechanics.md.
+                    Rules follow Baldur's Gate 3 where its behavior is documented, as researched on{' '}
+                    <a href={RULES_SOURCE_URL}>bg3.wiki</a>, the community wiki. Not every game mechanic is
+                    modeled.
+                </li>
+                <li>
+                    Made with {SITE.name}. {versionText(BUILD)}.
                 </li>
             </ul>
+            <p className="disclaimer">{DISCLAIMER}</p>
         </Panel>
     );
 }

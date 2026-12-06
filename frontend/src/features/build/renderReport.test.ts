@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
 import type { TurnMetrics, TurnSimulationResponse } from '../../api/types';
+import { DISCLAIMER, RULES_SOURCE_URL } from '../../site/config';
+import { BUILD, versionText } from '../../site/version';
 import { chartAcs, type AcChartData } from './acChart';
 import { buildRequest } from './compile';
 import {
@@ -377,6 +379,15 @@ describe('a report with A', () => {
         expect(about).toContain('The ± after the average is its 95% margin from dice luck');
         expect(about).toContain('Seed 42: running this build again with the same seed and settings repeats');
         expect(about).toContain('A ran under the same target, seed and turns.');
+    });
+
+    test('credits its rules, says which version made it, and carries the disclaimer', () => {
+        const about = section(doc, 'About these numbers');
+
+        expect(about?.querySelector('a')?.getAttribute('href')).toBe(RULES_SOURCE_URL);
+        expect(text(about)).toContain("as researched on bg3.wiki , the community wiki.");
+        expect(text(about)).toContain(`Made with BG3 Simulator. ${versionText(BUILD)}.`);
+        expect(text(about)).toContain(DISCLAIMER);
     });
 
     test('embeds its data, which reads back as it was', () => {
