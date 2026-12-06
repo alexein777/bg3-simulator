@@ -1,0 +1,41 @@
+# The site's front door (roadmap L3). SITE_ADDRESS is the domain in
+# production (Caddy then gets and renews a Let's Encrypt certificate), or
+# ":80" for plain HTTP on a laptop.
+{$SITE_ADDRESS::80} {
+	# Access log (JSON, to the container log, rotated by compose): each
+	# visitor's address, the path, the status and the time taken. The
+	# privacy note (L4) states how long they're kept.
+	log
+
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
+	# The API: simulations and the health check.
+	@api path /api/* /health
+	handle @api {
+		reverse_proxy api:8000 {
+			transport http {
+				response_header_timeout 60s
+			}
+		}
+	}
+
+	# The app. Hashed assets never change, so they're cached for a year; the
+	# page itself is revalidated, so a deploy shows at once.
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

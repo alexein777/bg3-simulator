@@ -172,6 +172,19 @@ Open the URL printed by Vite (usually `http://localhost:5173`).
 The game rules the UI applies are listed in `docs/rules/mechanics.md` ("UI build
 rules").
 
+## The whole site with Docker
+
+To run the site the way a server does (the built app and the API behind
+Caddy, on http://localhost):
+
+```bash
+docker compose -f deploy/compose.yml up --build --detach --wait
+python3 scripts/smoke_test.py http://localhost
+```
+
+Deploying to a server, updating and rolling back are in
+[`docs/operations/deploy.md`](docs/operations/deploy.md).
+
 ## CORS configuration
 
 Backend CORS is preconfigured for local Vite hosts:

@@ -1,7 +1,31 @@
 # L3: Packaging and CI
 
-**Status:** planned · **Size:** M · **Depends on:** L1. For CI to run, the
+**Status:** done (2026-12-06) · **Size:** M · **Depends on:** L1. For CI to run, the
 repository must be on GitHub (D18.4); pushing is the product owner's call.
+
+**Outcome:**
+- **Built as designed:** two images, the compose file, the Caddyfile, the
+  smoke test, the CI packaging job, and the runbook in
+  [`docs/operations/deploy.md`](../operations/deploy.md).
+- **Changed from the design:**
+  - uvicorn runs with `--no-proxy-headers`. The API's own trusted-proxy
+    check (L1) reads `X-Forwarded-For`, trusting only Caddy's fixed address;
+  - no `local` profile: `SITE_ADDRESS` defaults to `:80` (plain HTTP), and a
+    domain turns on HTTPS;
+  - `BG3SIM_CORS_ORIGINS` isn't set: the app and the API share one origin
+    behind Caddy, so CORS never applies;
+  - Caddy writes an access log, so the server can show which addresses it
+    sees, and L5 can count 429s and 503s;
+  - criterion 3: the empty API base leaves `localhost:8000` in the bundle
+    as an unreachable fallback. Checked instead in a real browser: every
+    request goes to the site's own origin.
+- **Found:** Docker forwards IPv6 through its proxy, so IPv6 visitors could
+  all arrive as the network gateway and share one rate limit. The runbook
+  and L5 now add the AAAA record only after checking.
+- **Left for later:**
+  - criterion 5 waits for the first CI run after the push;
+  - criterion 6's server half (a fresh server) is L5's step 2. The laptop
+    half was followed as written.
 
 ## Goal
 

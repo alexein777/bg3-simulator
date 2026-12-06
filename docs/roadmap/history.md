@@ -175,6 +175,25 @@ The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
       rate limit.
     - Unseeded requests and failures are never cached. Cached answers are
       byte-identical to fresh ones (tested).
+35. **L3 Packaging and CI (2026-12-06, `main`).**
+    - `deploy/`: an API image (uv from the lockfile, non-root, one uvicorn
+      process, 878 MB because of scipy, pandas and matplotlib) and a site
+      image (the built app in Caddy, 83 MB). Compose runs both. Caddy
+      provides automatic HTTPS, security headers (a self-only CSP), cache
+      headers, an access log, and HTTP/3.
+    - `scripts/smoke_test.py` checks a running site, including the Rogue
+      example's pinned 162,088. CI gained a packaging job that builds the
+      images and runs it.
+    - **Verified locally:**
+      - the smoke test passes over HTTP, and over HTTPS against Caddy's
+        local CA, with HTTP redirected;
+      - in headless Chromium: a run, the chart and the report download,
+        with no console errors or CSP violations, and every request to the
+        site's own origin;
+      - settings reach the container; a forged `X-Forwarded-For` can't
+        escape the rate limit.
+    - **Found:** IPv6 visitors may arrive as the Docker gateway, so the
+      AAAA record waits for a check on the server (runbook, L5).
 
 ## Fixed issues
 

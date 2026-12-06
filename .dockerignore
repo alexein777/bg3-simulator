@@ -1,0 +1,23 @@
+# Keep image builds small and free of local state (deploy/*.Dockerfile).
+.git
+.github
+**/node_modules
+**/__pycache__
+**/*.pyc
+.venv
+env
+venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+notebooks
+data
+outputs
+docs
+tests
+scripts
+tmp.py
+frontend/dist
+deploy/.env

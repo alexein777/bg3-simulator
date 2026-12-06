@@ -36,7 +36,9 @@ coding agent. The runbook from L3 has the exact commands.
    access, or run the runbook commands with the agent.
 2. **Agent, with PO approval:** prepare the server per the runbook: updates,
    firewall, deploy user, SSH keys only, Docker.
-3. **PO:** DNS A (and AAAA) records to the server. Optionally put Cloudflare's
+3. **PO:** a DNS A record to the server. An AAAA record only once the
+   runbook's "Check visitor addresses" shows real IPv6 addresses (L3 found
+   Docker's IPv6 forwarding can hide them). Optionally put Cloudflare's
    free proxy in front, for caching and attack protection. If so, the
    trusted-proxy setting (L1) must include it.
 4. **Agent, with PO approval for the public deploy:**

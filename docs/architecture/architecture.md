@@ -190,6 +190,12 @@ process (L3 keeps it that way); parallelism comes from the sweep pool
 (`SweepPool`, which replaces itself if a worker dies). The variables and their
 defaults are in `api/settings.py`'s docstring and the README.
 
+**Deployed (L3):** Caddy serves the built app and forwards `/api/*` and
+`/health` to the API, both in containers (`deploy/`). The API trusts
+`X-Forwarded-For` only from Caddy's fixed address (`172.30.53.10`), so step 1
+keys on the visitor. The runbook is
+[`docs/operations/deploy.md`](../operations/deploy.md).
+
 ## Commands (verified 2026-11-08)
 
 Backend (venv at `./env`, Python 3.12.3). Every check below passes clean:
