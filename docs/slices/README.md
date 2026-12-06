@@ -7,6 +7,7 @@ plans.
 
 | Slice | Plan | Status |
 |---|---|---|
+| C1 | [CI](C1-ci.md) | done (2026-12-06) |
 | L1 | [Request limits](L1-request-limits.md) | planned |
 | L2 | [Cost per click](L2-cost-per-click.md) | planned |
 | L3 | [Packaging and CI](L3-packaging-and-ci.md) | planned |

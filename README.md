@@ -190,6 +190,24 @@ npm run test
 npm run typecheck
 ```
 
+### CI
+
+`.github/workflows/ci.yml` runs on every push and pull request, once the
+repository is on GitHub:
+
+- **backend:** installs from `uv.lock` (`uv sync --locked --extra dev`, which
+  fails if the lock is out of date), then runs ruff check, ruff format check,
+  strict mypy, and pytest with the 95% coverage gate;
+- **frontend:** `npm ci`, then the type check, tests and production build.
+
+To run the backend checks exactly as CI does:
+
+```bash
+uv sync --locked --extra dev
+uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run pytest --cov --cov-report=term-missing
+```
+
 ## Current API endpoints
 
 - `GET /health`

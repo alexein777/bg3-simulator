@@ -68,6 +68,7 @@ teaches something; the plan file says why.
 
 | # | Slice | Goal | Plan | Status |
 |---|---|---|---|---|
+| – | **C1 CI** | Every push and pull request runs lint, format, types and tests for both halves | [C1](../slices/C1-ci.md) | done 2026-12-06; first GitHub run pending the push |
 | 1 | **L1 Request limits** | No single visitor can tie up the server: size caps, a cap on simultaneous runs with a polite "busy", a per-visitor rate limit, and a self-healing sweep pool | [L1](../slices/L1-request-limits.md) | planned |
 | 2 | **L2 Cost per click** | One click costs a bounded, measured amount of CPU, and repeating a seeded run costs nothing | [L2](../slices/L2-cost-per-click.md) | planned |
 | 3 | **L3 Packaging and CI** | One command runs the whole site (API, built app, HTTPS proxy) the same way on a laptop and the server, and every push is tested | [L3](../slices/L3-packaging-and-ci.md) | planned |
@@ -86,7 +87,7 @@ Rough prices, December 2026; check before buying.
 |---|---|---|
 | Domain (.com) | about $10–15 a year | Cloudflare and Porkbun sell near cost |
 | Server: 2 vCPU, 4 GB | about €4–8 a month | Fixed price; see D18.2 |
-| HTTPS, uptime monitor, CI | free | Let's Encrypt via Caddy, UptimeRobot, GitHub Actions |
+| HTTPS, uptime monitor, CI | free | Let's Encrypt via Caddy, UptimeRobot, GitHub Actions (CI is in place: C1) |
 | Donations | free | A link (D18.3) |
 
 **The product owner:**

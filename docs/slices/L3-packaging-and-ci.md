@@ -62,13 +62,9 @@ CI, so a broken commit is only caught locally.
     is caught at once;
   - a sweep returns 12 rows;
   - `index.html` is served.
-- **CI** (`.github/workflows/ci.yml`):
-  - **backend:** ruff check and format check, mypy strict, pytest with
-    coverage;
-  - **frontend:** `tsc -b`, vitest, `vite build`;
-  - **packaging:** build both images and run the smoke test against
-    `compose up`;
-  - on push and pull request.
+- **CI:** the checks already run in `.github/workflows/ci.yml` ([C1](C1-ci.md)).
+  This slice adds a **packaging** job: build both images, and run the smoke
+  test against `compose up`.
 - **Runbook** (`docs/operations/deploy.md`, created in this slice):
   - preparing a fresh server (updates, firewall 22/80/443, a deploy user, SSH
     keys only);
@@ -87,9 +83,7 @@ CI, so a broken commit is only caught locally.
 3. The production app build calls only its own origin (checked in the built
    files: no `localhost:8000`).
 4. The proxy sends the headers listed above (a smoke-test check).
-5. CI passes on a branch, with every job green. If the repo isn't on GitHub
-   yet, the workflow is validated locally with `act`, or reviewed and
-   committed for the first push.
+5. The packaging job passes in CI, next to C1's jobs.
 6. The runbook was followed from scratch on a local VM or container host, and
    any gaps fixed.
 

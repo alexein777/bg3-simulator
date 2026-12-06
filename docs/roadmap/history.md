@@ -135,6 +135,18 @@ The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
     type to weapon hits. It's assumed cast earlier, one at a time. Neither is
     ranged-only (bg3.wiki). Chrome: Warlock with Hex 16.45 against an
     analytic 16.50.
+31. **Docs restructure (2026-12-06, `master`).** No Markdown file in the docs
+    root: `docs/architecture/`, `docs/rules/`, and `docs/roadmap/` (roadmap,
+    history, decisions); `docs/slices/` holds a plan per slice. The roadmap
+    now includes the public launch track (L1–L6) and the open launch
+    decisions (D18).
+32. **C1 CI (2026-12-06, `master`).** `.github/workflows/ci.yml`:
+    - backend from `uv.lock`: ruff, format check, strict mypy, pytest with
+      the coverage gate;
+    - frontend: `npm ci`, type check, tests, build.
+
+    Every step was run locally from the lockfile and a clean copy. The first
+    GitHub run comes with the product owner's push.
 
 ## Fixed issues
 
