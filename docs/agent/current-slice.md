@@ -2,7 +2,7 @@
 
 **L4a: Site shell** (first of L4's three parts)
 
-**Status:** `verified` (2026-12-06), except the screenshots' visual review (see Open). The plan, with the product owner's
+**Status:** `verified` (2026-12-06). L4a is done. The plan, with the product owner's
 page design, the agent's corrections and the acceptance criteria, is in
 [`docs/slices/L4-public-pages.md`](../slices/L4-public-pages.md), "Revised
 plan".
@@ -57,8 +57,10 @@ page. Finally, a donate page."
 5. **Donate and Privacy:** both configurations tested (`pages.test.tsx`).
 6. **Status:** the new wording and Try again (`ApiStatus.test.tsx`).
 7. **Chromium at 1280 and 390 px:** all five pages load, with no sideways
-   scrolling, console errors or CSP violations. Screenshots are in the
-   scratchpad, not yet reviewed by eye.
+   scrolling, console errors or CSP violations. The screenshots were
+   reviewed by eye. That review found the footer floating mid-screen on
+   short pages; the site is now a full-height column, so it sits at the
+   bottom.
 8. **No game art:** the slides are the app's own charts.
 
 **Gates:**
@@ -68,8 +70,6 @@ page. Finally, a donate page."
 
 ## Open
 
-- **Visual review:** look at the desktop and phone screenshots (or the
-  live site) before calling L4a done.
 - **D18.3 and D18.6** (donation link, feedback channel): `site/config.ts`,
   still null.
 - **Log retention:** the Privacy page promises 14 days. L5 must enforce
@@ -79,5 +79,4 @@ page. Finally, a donate page."
 
 ## Immediate next action
 
-Review the screenshots, then L4b (the Guide, with the goblin warrior at AC
-13).
+L4b: the Guide, with the goblin warrior at AC 13.
