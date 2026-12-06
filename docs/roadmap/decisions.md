@@ -15,6 +15,22 @@ agreement. Rules themselves are in
 
 **Decisions with the product owner** (D18 is open; the rest are answered)
 
+- **D19 (decided 2026-12-06): the second accent colour.** The product owner
+  wanted a second accent for the charts and asked the agent to decide, on
+  design grounds, whether and where. Decided: teal has one job, **the run
+  you compare with** (A, or the previous run): its dashed line and legend
+  swatch, in the app and the report. Gold stays "your build" (the headline,
+  its line, your target) and the interface's accent (buttons, links,
+  navigation). Teal goes nowhere else: the simulator already uses green and
+  orange for actions and green and red for better and worse.
+  - Why not teal for every chart line, with gold only for the target: A
+    would then need a third colour, and the grey A line at teal's lightness
+    is hard to tell apart (normal-vision ΔE 10–13, below the 15 floor).
+  - The shade was checked with a palette validator, not by eye. `#80b9ba`
+    read grey (OKLCH chroma 0.059, floor 0.10). Now `#32afb5` on screen and
+    `#068fa7` in print: against gold, ΔE 15 / 23 (colour-blind / normal) on
+    screen, 18 / 21 in print. Gold itself sits above the validator's
+    lightness band; that's deliberate, since it's the focus line.
 - **D18 (open, asked 2026-12-06): launching publicly.** The product owner is
   considering a public site at its own domain, free to use, with a donation
   link. The launch track (L1–L6, see the roadmap) needs these answers. The

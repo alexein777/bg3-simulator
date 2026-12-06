@@ -10,7 +10,10 @@
     --muted: #a3968a;
     --gold: #d2ab62;
     --gold-strong: #e9c47a;
-    --teal: #80b9ba;
+    /* The second accent has one job: the run you compare with (A, or the
+       previous run). Gold is your build. Checked with a palette validator
+       against gold for colour-blind and normal vision (L4c). */
+    --teal: #32afb5;
     --action: #5cb85c;
     --bonus: #e3913f;
     --danger: #e0675d;
@@ -1479,10 +1482,10 @@ button:disabled {
 
 .chart-line-previous {
     fill: none;
-    stroke: var(--muted);
-    stroke-width: 1.5;
-    stroke-dasharray: 4 3;
-    opacity: 0.8;
+    stroke: var(--teal);
+    stroke-width: 2;
+    stroke-dasharray: 5 4;
+    stroke-linecap: round;
 }
 
 .chart-dot {
@@ -1561,7 +1564,7 @@ button:disabled {
 }
 
 .legend-previous {
-    border-top: 2px dashed var(--muted);
+    border-top: 2px dashed var(--teal);
 }
 
 .legend-target {
