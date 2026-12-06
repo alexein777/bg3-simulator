@@ -1,5 +1,6 @@
 """Shared test helpers: scripted dice, exact roll distributions and builders."""
 
+import os
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from concurrent.futures import Executor, Future
@@ -212,3 +213,12 @@ def action_and_bonus_action_plan() -> tuple[TurnPlan, TurnBudgetSpec]:
         ]
     )
     return plan, TurnBudgetSpec(actions=1, bonus_actions=1)
+
+
+def exit_worker(_: object) -> int:
+    """Kill the process pool worker that runs this, as a crash would."""
+    os._exit(1)
+
+
+def square(value: int) -> int:
+    return value * value

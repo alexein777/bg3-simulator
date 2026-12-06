@@ -56,7 +56,7 @@ drift into it without the product owner's approval.
 | Phase | What | Status |
 |---|---|---|
 | 1. Engine and app | Engine, API, app, spells (R0, S1–S11, P1–P2, E1, R1) | Done: see [history](history.md) |
-| 2. Ready to launch | L1–L4: safe limits, cost per click, packaging, public pages | **Next** |
+| 2. Ready to launch | L1–L4: safe limits, cost per click, packaging, public pages | **In progress:** L1 done |
 | 3. Launch | L5: domain, server, deploy and checks, together with the product owner | After phase 2 |
 | 4. After launch | L6 share links, then slices picked from feedback and the backlog | Later |
 
@@ -69,7 +69,7 @@ teaches something; the plan file says why.
 | # | Slice | Goal | Plan | Status |
 |---|---|---|---|---|
 | – | **C1 CI** | Every push and pull request runs lint, format, types and tests for both halves | [C1](../slices/C1-ci.md) | done 2026-12-06; first GitHub run pending the push |
-| 1 | **L1 Request limits** | No single visitor can tie up the server: size caps, a cap on simultaneous runs with a polite "busy", a per-visitor rate limit, and a self-healing sweep pool | [L1](../slices/L1-request-limits.md) | planned |
+| 1 | **L1 Request limits** | No single visitor can tie up the server: size caps, a cap on simultaneous runs with a polite "busy", a per-visitor rate limit, and a self-healing sweep pool | [L1](../slices/L1-request-limits.md) | done 2026-12-06 |
 | 2 | **L2 Cost per click** | One click costs a bounded, measured amount of CPU, and repeating a seeded run costs nothing | [L2](../slices/L2-cost-per-click.md) | planned |
 | 3 | **L3 Packaging and CI** | One command runs the whole site (API, built app, HTTPS proxy) the same way on a laptop and the server, and every push is tested | [L3](../slices/L3-packaging-and-ci.md) | planned |
 | 4 | **L4 Public pages** | A first-time visitor learns what it does and doesn't model, that it's unofficial, and where to give feedback or donate | [L4](../slices/L4-public-pages.md) | planned |
@@ -142,10 +142,8 @@ Picked up when feedback or the product owner asks; each gets a plan in
 
 | # | Severity | Issue | Where | Slice |
 |---|---|---|---|---|
-| 11 | Major once public | The API allows 2M turns per run, and sweeps of 40 ACs at that size: minutes of CPU from one request. | `api/schemas/simulation.py` | L1 |
 | 13 | Minor | `numpy`, `pandas`, `scipy`, and `typer` are declared dependencies but `src` never imports them. Removing them needs approval. | `pyproject.toml` | backlog |
 | 15 | Minor | The engine doesn't clamp negative damage: a component's flat bonus can push it below 0. The UI avoids this with a minimum ability score of 8. | `engine/damage.py` | backlog |
 | 17 | Minor | After P2, a 3-attack turn takes about 65–100 µs and about 148 Python calls; the same dice as bare ints take 11 µs. The rest is spread out: result objects, the action budget, and `random.randrange` (about 15%). A Standard chart takes 5–7 s on this laptop. | `engine/` | L2 |
-| 18 | Minor | If a sweep worker process dies (for example out of memory), every later sweep fails with a 500 until the server restarts. The pool isn't replaced. | `api/app.py` | L1 |
 
 Fixed issues are listed in [history](history.md#fixed-issues).

@@ -10,7 +10,12 @@ from bg3sim.application.dto.simulation_results import (
     AcSweepRowResult,
     TurnSimulationResult,
 )
-from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidationError
+from bg3sim.application.exceptions import (
+    UseCaseExecutionError,
+    UseCaseUnavailableError,
+    UseCaseValidationError,
+)
+from bg3sim.application.limits import RequestLimits
 from bg3sim.domain.exceptions import DomainError, TurnPlanValidationError
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 from bg3sim.domain.validation import validate_turn_plan
@@ -38,11 +43,21 @@ class SimulationService:
     same either way.
     """
 
-    def __init__(self, sweep_executor: Executor | None = None) -> None:
+    def __init__(
+        self,
+        sweep_executor: Executor | None = None,
+        limits: RequestLimits = RequestLimits(),
+    ) -> None:
+        self._limits = limits
         self._sweep_executor = sweep_executor
 
     def simulate_turns(self, request: TurnSimulationRequest) -> TurnSimulationResult:
         _validate_n_turns(request.n_turns)
+        if request.n_turns > self._limits.max_turns:
+            raise UseCaseValidationError(
+                f'A run can simulate at most {self._limits.max_turns:,} turns; '
+                f'this one asked for {request.n_turns:,}.'
+            )
         if request.target_ac <= 0:
             raise UseCaseValidationError('target_ac must be positive')
         _validate_plan_fits_budget(request.plan, request.budget_spec)
@@ -75,6 +90,17 @@ class SimulationService:
     def sweep_ac(self, request: AcSweepRequest) -> AcSweepResult:
         _validate_n_turns(request.n_turns)
         _validate_ac_values(request.ac_values)
+        limits = self._limits
+        if request.n_turns > limits.max_sweep_turns:
+            raise UseCaseValidationError(
+                f'A chart can simulate at most {limits.max_sweep_turns:,} turns '
+                f'per AC; this one asked for {request.n_turns:,}.'
+            )
+        if len(request.ac_values) > limits.max_sweep_acs:
+            raise UseCaseValidationError(
+                f'A chart can cover at most {limits.max_sweep_acs} ACs; '
+                f'this one asked for {len(request.ac_values)}.'
+            )
         _validate_plan_fits_budget(request.plan, request.budget_spec)
 
         try:
@@ -90,8 +116,14 @@ class SimulationService:
                 defenses=request.defenses,
                 save_bonuses=request.save_bonuses,
             )
-        except (*_EXECUTION_ERRORS, BrokenExecutor) as exc:
-            # BrokenExecutor: a worker process died, e.g. out of memory.
+        except BrokenExecutor as exc:
+            # A worker process died, e.g. out of memory. The pool replaces
+            # itself (api/sweep_pool.py), so a retry should work.
+            raise UseCaseUnavailableError(
+                'A simulation worker stopped and was restarted. '
+                'Run the simulation again.'
+            ) from exc
+        except _EXECUTION_ERRORS as exc:
             raise UseCaseExecutionError(f'Failed to sweep AC: {exc}') from exc
 
         return AcSweepResult(

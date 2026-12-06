@@ -1,8 +1,6 @@
 import os
 from collections.abc import AsyncIterator
-from concurrent.futures import ProcessPoolExecutor
 from contextlib import asynccontextmanager
-from multiprocessing import get_context
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,7 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from bg3sim.api.exceptions import register_exception_handlers
 from bg3sim.api.routers.health import router as health_router
 from bg3sim.api.routers.simulation import router as simulation_router
-from bg3sim.scenarios.sweep import prepare_worker
+from bg3sim.api.settings import ServerSettings
+from bg3sim.api.sweep_pool import SweepPool
+from bg3sim.api.throttle import ConcurrencyGate, RateLimiter
 
 # Local defaults for Vite development and preview servers.
 DEFAULT_CORS_ORIGINS = (
@@ -57,11 +57,8 @@ async def _sweep_pool_lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
         return
 
-    # Spawn, not fork: forking a threaded server is unsafe.
-    pool = ProcessPoolExecutor(max_workers=workers, mp_context=get_context('spawn'))
-    # Start every worker now, so the first sweep doesn't wait for imports.
-    for _ in range(workers):
-        pool.submit(prepare_worker)
+    # It starts its workers now, and replaces itself if one dies (SweepPool).
+    pool = SweepPool(workers)
     app.state.sweep_executor = pool
     try:
         yield
@@ -70,9 +67,12 @@ async def _sweep_pool_lifespan(app: FastAPI) -> AsyncIterator[None]:
         pool.shutdown(cancel_futures=True)
 
 
-def create_app(sweep_workers: int | None = None) -> FastAPI:
+def create_app(
+    sweep_workers: int | None = None, settings: ServerSettings | None = None
+) -> FastAPI:
     """
-    Build the API. ``sweep_workers`` overrides ``BG3SIM_WORKERS``. The sweep
+    Build the API. ``sweep_workers`` overrides ``BG3SIM_WORKERS``, and
+    ``settings`` the other ``BG3SIM_*`` variables (api/settings.py). The sweep
     pool only exists while the app's lifespan runs, as it does under a server
     or a ``with TestClient(app)`` block; otherwise sweeps run in-process.
     """
@@ -83,12 +83,20 @@ def create_app(sweep_workers: int | None = None) -> FastAPI:
         _resolve_sweep_workers() if sweep_workers is None else sweep_workers
     )
     app.state.sweep_executor = None
+    resolved = settings if settings is not None else ServerSettings.from_env(os.environ)
+    app.state.settings = resolved
+    app.state.gate = ConcurrencyGate(
+        resolved.concurrency_slots(app.state.sweep_workers), resolved.queue_seconds
+    )
+    app.state.rate_limiter = RateLimiter(resolved.rate_per_minute)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_resolve_cors_origins(),
         allow_credentials=True,
         allow_methods=['*'],
         allow_headers=['*'],
+        # So the app, on another origin in development, can read how long to wait.
+        expose_headers=['Retry-After'],
     )
     register_exception_handlers(app)
     app.include_router(health_router)

@@ -1,12 +1,13 @@
 """The API's process pool for AC sweeps: configuration, lifespan, and wiring."""
 
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 
 import pytest
 from fastapi.testclient import TestClient
 
 from bg3sim.api.app import create_app
-from tests.support import InlineExecutor
+from bg3sim.api.sweep_pool import SweepPool
+from tests.support import InlineExecutor, exit_worker, square
 
 SWEEP_URL = '/api/v1/simulations/sweep/ac'
 SWEEP = {'iterations': 200, 'seed': 3, 'ac_values': [18, 12, 15]}
@@ -40,7 +41,7 @@ def test_a_running_app_sweeps_in_a_process_pool_with_the_same_results() -> None:
     app = create_app(sweep_workers=2)
     with TestClient(app) as client:
         pool = app.state.sweep_executor
-        assert isinstance(pool, ProcessPoolExecutor)
+        assert isinstance(pool, SweepPool)
         assert _rows(client) == serial
 
     assert app.state.sweep_executor is None
@@ -78,3 +79,53 @@ def test_a_bad_bg3sim_workers_setting_fails_at_startup(
 
     with pytest.raises(ValueError, match='BG3SIM_WORKERS must be a positive integer'):
         create_app()
+
+
+# --- A pool that heals after a worker dies (roadmap L1, known issue #18) ---------
+
+
+def test_the_pool_replaces_itself_when_a_worker_dies() -> None:
+    pool = SweepPool(workers=2)
+    try:
+        assert list(pool.map(square, [2, 3])) == [4, 9]
+
+        with pytest.raises(BrokenProcessPool):
+            list(pool.map(exit_worker, [1]))
+
+        assert pool.restarts == 1
+        assert list(pool.map(square, [4, 5])) == [16, 25]
+    finally:
+        pool.shutdown()
+
+
+def test_a_pool_that_broke_elsewhere_heals_on_the_next_submit() -> None:
+    pool = SweepPool(workers=1)
+    try:
+        crash = pool.submit(exit_worker, 1)
+        with pytest.raises(BrokenProcessPool):
+            crash.result()
+
+        # The broken pool refuses new work once; that refusal replaces it.
+        with pytest.raises(BrokenProcessPool):
+            pool.submit(square, 2)
+
+        assert pool.restarts == 1
+        assert pool.submit(square, 3).result() == 9
+    finally:
+        pool.shutdown()
+
+
+def test_many_threads_seeing_one_crash_replace_the_pool_once() -> None:
+    pool = SweepPool(workers=1)
+    try:
+        broken = pool._pool
+        broken.shutdown()
+
+        # Two requests both report the same broken pool.
+        pool._replace(broken)
+        pool._replace(broken)
+
+        assert pool.restarts == 1
+        assert pool._pool is not broken
+    finally:
+        pool.shutdown()

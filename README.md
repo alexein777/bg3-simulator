@@ -31,6 +31,21 @@ BG3 Simulator is a Python-first combat simulation engine with a lightweight Fast
 - AC sweeps (the damage-vs-AC chart) run in a pool of worker processes, by
   default one per CPU. Set `BG3SIM_WORKERS=1` to sweep in the server process
   instead.
+- **Limits for a shared server** (all optional; the defaults suit a public
+  site):
+
+  | Variable | Default | What it limits |
+  |---|---|---|
+  | `BG3SIM_MAX_TURNS` | 100000 | turns in one run |
+  | `BG3SIM_MAX_SWEEP_TURNS` | 10000 | turns per AC in a chart |
+  | `BG3SIM_MAX_SWEEP_ACS` | 20 | ACs in one chart |
+  | `BG3SIM_MAX_CONCURRENT` | one per sweep worker, at least 2 | simulations at once |
+  | `BG3SIM_QUEUE_SECONDS` | 10 | wait for a free slot before "busy" (503) |
+  | `BG3SIM_RATE_PER_MINUTE` | 60 | simulation requests per client a minute; `0` turns it off |
+  | `BG3SIM_TRUSTED_PROXIES` | none | proxies whose `X-Forwarded-For` is believed (addresses or networks, comma-separated) |
+
+  One click on Run is 2 requests, or 4 with A pinned. If the limit gets in
+  the way while you develop, start the server with `BG3SIM_RATE_PER_MINUTE=0`.
 
 ### 3. Verify API
 

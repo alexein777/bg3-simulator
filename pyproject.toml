@@ -102,6 +102,7 @@ select = ["E", "F", "I", "B", "UP", "C4", "SIM", "ANN"]
 # Frozen value objects and FastAPI dependency markers are safe as default arguments.
 extend-immutable-calls = [
     "fastapi.Depends",
+    "bg3sim.application.limits.RequestLimits",
     "bg3sim.domain.d20.D20TestSpec",
     "bg3sim.domain.defenses.DamageDefenses",
     "bg3sim.domain.saves.SaveBonuses",

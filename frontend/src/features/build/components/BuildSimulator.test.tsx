@@ -42,7 +42,7 @@ function response(mean: number): TurnSimulationResponse {
     };
 }
 
-type Reply = { ok: boolean; body: unknown };
+type Reply = { ok: boolean; body: unknown; status?: number; headers?: Record<string, string> };
 
 /** One row per requested AC, with damage falling by 0.5 per AC. */
 function sweepReply(request: AcSweepRequest): Reply {
@@ -68,14 +68,15 @@ function stubApiWith({ turns, sweeps = [] }: { turns: Reply[]; sweeps?: Reply[] 
     const sweepQueue = [...sweeps];
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
         if (url.endsWith('/health')) {
-            return { ok: true, status: 200, json: async () => ({ status: 'ok' }) };
+            return { ok: true, status: 200, headers: new Headers(), json: async () => ({ status: 'ok' }) };
         }
         const reply = url.endsWith('/sweep/ac')
             ? (sweepQueue.shift() ?? sweepReply(JSON.parse(init?.body as string) as AcSweepRequest))
             : (turnQueue.shift() ?? { ok: false, body: 'no reply queued' });
         return {
             ok: reply.ok,
-            status: reply.ok ? 200 : 422,
+            status: reply.status ?? (reply.ok ? 200 : 422),
+            headers: new Headers(reply.headers),
             json: async () => reply.body,
             text: async () => (typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body)),
         };
@@ -728,12 +729,12 @@ describe('BuildSimulator', () => {
         const fetchMock = stubApiWith({ turns: [{ ok: true, body: turn }] });
         fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
             if (url.endsWith('/health')) {
-                return { ok: true, status: 200, json: async () => ({ status: 'ok' }) };
+                return { ok: true, status: 200, headers: new Headers(), json: async () => ({ status: 'ok' }) };
             }
             const reply = url.endsWith('/sweep/ac')
                 ? sweep(JSON.parse(init?.body as string) as AcSweepRequest)
                 : { ok: true, body: turn };
-            return { ok: true, status: 200, json: async () => reply.body, text: async () => '' };
+            return { ok: true, status: 200, headers: new Headers(), json: async () => reply.body, text: async () => '' };
         });
         const user = userEvent.setup();
         render(<BuildSimulator />);
@@ -753,6 +754,31 @@ describe('BuildSimulator', () => {
         expect(within(results).getAllByText('no attack rolls')).toHaveLength(2);
         expect(screen.getByRole('radio', { name: 'Hit %' })).toBeDisabled();
         expect(screen.getByText('60% failed saves')).toBeInTheDocument();
+    });
+
+    test("a limit the server enforces shows the server's message, not a status code", async () => {
+        stubApi({
+            ok: false,
+            status: 429,
+            headers: { 'Retry-After': '20' },
+            body: {
+                error: {
+                    code: 'rate_limited',
+                    message: "You're running simulations faster than the server allows. Try again in 20 seconds.",
+                },
+            },
+        });
+        const user = userEvent.setup();
+        render(<BuildSimulator />);
+
+        await user.click(runButton());
+
+        expect(
+            await screen.findByText(
+                "You're running simulations faster than the server allows. Try again in 20 seconds.",
+            ),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/API request failed/)).toBeNull();
     });
 
     test('character changes update the attack summaries', async () => {

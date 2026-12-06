@@ -147,6 +147,23 @@ The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
 
     Every step was run locally from the lockfile and a clean copy. The first
     GitHub run comes with the product owner's push.
+33. **L1 Request limits (2026-12-06, `main`).** The simulation routes are
+    guarded:
+    - request caps (100,000 turns a run, 10,000 per chart AC, 20 ACs) as 422s
+      that name the limit;
+    - a per-client rate limit (60 a minute, `Retry-After`, believing
+      `X-Forwarded-For` only from trusted proxies) as a 429;
+    - a cap on simultaneous simulations, with a 503 "busy" after a 10 s wait;
+    - a sweep pool that replaces itself after a worker crash (one 503, then
+      working again).
+
+    All are environment variables. The app shows the API's messages instead
+    of "API request failed (503)".
+
+    Real server: over the cap gave 422; request 5 at 4 a minute gave 429
+    with `Retry-After: 59`; a killed worker gave one 503, then a 200 on new
+    workers. Tests: 478 backend (100% coverage), 451 frontend. Fixes known
+    issues #11 and #18.
 
 ## Fixed issues
 
@@ -164,6 +181,8 @@ Fixed in R0, each with a regression test:
 - a test that never ran because of a `tet_` typo.
 
 Fixed in S6: #6, for the API. Each AC now has its own `RNG(seed)` (`sweep_ac_seeded`). The notebook's `sweep_ac` keeps its shared stream on purpose.
+
+Fixed in L1: #11, the API allowed 2M turns per run (now capped, by environment variable), and #18, a dead sweep worker broke every later sweep (the pool now replaces itself).
 
 Fixed in U2: #16, UI state was lost on reload.
 

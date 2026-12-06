@@ -1,7 +1,14 @@
 # L1: Request limits
 
-**Status:** planned · **Size:** M · **Depends on:** nothing. D18.5 sets the
-final numbers; the defaults below work without it.
+**Status:** done (2026-12-06) · **Size:** M · **Depends on:** nothing. D18.5
+can still change the numbers; they're environment variables.
+
+**Built as planned, with two corrections found while building:**
+- the app's chart sends 13–14 ACs, not 12;
+- the rate limit default is 60 requests a minute, not 30. One click with A
+  pinned is 4 requests.
+
+Evidence is in [`history.md`](../roadmap/history.md), entry 33.
 
 ## Goal
 

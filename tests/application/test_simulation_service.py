@@ -9,7 +9,12 @@ from bg3sim.application.dto.simulation_requests import (
     AcSweepRequest,
     TurnSimulationRequest,
 )
-from bg3sim.application.exceptions import UseCaseExecutionError, UseCaseValidationError
+from bg3sim.application.exceptions import (
+    UseCaseExecutionError,
+    UseCaseUnavailableError,
+    UseCaseValidationError,
+)
+from bg3sim.application.limits import RequestLimits
 from bg3sim.application.services.simulation_service import SimulationService
 from bg3sim.domain.defenses import DamageDefenses
 from bg3sim.domain.exceptions import TurnPlanValidationError
@@ -192,15 +197,71 @@ def test_sweep_ac_simulates_every_ac_on_the_sweep_executor() -> None:
     assert result == SERVICE.sweep_ac(_sweep_request())
 
 
-def test_sweep_ac_reports_a_dead_worker_process_as_an_execution_error(
+def test_sweep_ac_reports_a_dead_worker_process_as_worth_retrying(
     mocker: MockerFixture,
 ) -> None:
+    # The pool replaces itself (SweepPool), so the next sweep should work.
+    crash = BrokenProcessPool('a worker process died')
     mocker.patch(
         'bg3sim.application.services.simulation_service.sweep_ac_seeded',
-        side_effect=BrokenProcessPool('a worker process died'),
+        side_effect=crash,
     )
 
-    with pytest.raises(
-        UseCaseExecutionError, match='Failed to sweep AC: a worker process died'
-    ):
+    with pytest.raises(UseCaseUnavailableError, match='was restarted') as exc_info:
         SERVICE.sweep_ac(_sweep_request())
+
+    assert exc_info.value.retry_after == 1
+    assert exc_info.value.__cause__ is crash
+
+
+# --- Request limits (roadmap L1) -------------------------------------------------
+
+SMALL = SimulationService(
+    limits=RequestLimits(max_turns=300, max_sweep_turns=200, max_sweep_acs=3)
+)
+
+
+def test_runs_and_sweeps_at_the_limits_are_served() -> None:
+    assert SMALL.simulate_turns(_turn_request(n_turns=300)).sample_size == 300
+    assert len(SMALL.sweep_ac(_sweep_request(n_turns=200)).rows) == 3
+
+
+@pytest.mark.parametrize(
+    ('call', 'message'),
+    [
+        (
+            lambda: SMALL.simulate_turns(_turn_request(n_turns=301)),
+            'A run can simulate at most 300 turns; this one asked for 301.',
+        ),
+        (
+            lambda: SMALL.sweep_ac(_sweep_request(n_turns=201)),
+            'A chart can simulate at most 200 turns per AC; this one asked for 201.',
+        ),
+        (
+            lambda: SMALL.sweep_ac(_sweep_request(ac_values=[10, 12, 14, 16])),
+            'A chart can cover at most 3 ACs; this one asked for 4.',
+        ),
+    ],
+)
+def test_requests_over_the_limits_are_client_errors(call: Any, message: str) -> None:
+    with pytest.raises(UseCaseValidationError) as exc_info:
+        call()
+
+    assert str(exc_info.value) == message
+
+
+def test_the_default_limits_fit_everything_the_app_sends() -> None:
+    limits = RequestLimits()
+
+    # Precise runs, and a chart of up to 14 ACs at 10,000 turns each (D9).
+    assert (limits.max_turns, limits.max_sweep_turns) == (100_000, 10_000)
+    assert limits.max_sweep_acs >= 14
+    assert SERVICE.simulate_turns(_turn_request(n_turns=300)).sample_size == 300
+    with pytest.raises(UseCaseValidationError, match='at most 100,000 turns'):
+        SERVICE.simulate_turns(_turn_request(n_turns=100_001))
+
+
+@pytest.mark.parametrize('field', ['max_turns', 'max_sweep_turns', 'max_sweep_acs'])
+def test_limits_must_be_positive(field: str) -> None:
+    with pytest.raises(ValueError, match=f'{field} must be at least 1'):
+        RequestLimits(**{field: 0})

@@ -143,20 +143,46 @@ Each layer has its own hierarchy:
 - engine: `EngineError`
 - reporting: `ReportingError`
 - scenarios: `ScenarioError`
-- application: `ApplicationError`, with `UseCaseValidationError` and
-  `UseCaseExecutionError`
+- application: `ApplicationError`, with `UseCaseValidationError`,
+  `UseCaseExecutionError` and `UseCaseUnavailableError`
+- API (server capacity, L1): `RetryLaterError`, with `RateLimitedError` and
+  `ServerBusyError` (`api/throttle.py`)
 
-`SimulationService` checks n_turns, the AC values, and plan-vs-budget **before**
-executing, raising `UseCaseValidationError`. Only failures during execution
-become `UseCaseExecutionError`.
+`SimulationService` checks n_turns, the AC values, plan-vs-budget and the
+request limits (`RequestLimits`, L1) **before** executing, raising
+`UseCaseValidationError`. Only failures during execution become
+`UseCaseExecutionError`, except a crashed sweep worker, which is
+`UseCaseUnavailableError`: the pool has replaced itself, so a retry works.
+
+Errors worth retrying carry `retry_after` (seconds); the handler sends it as a
+`Retry-After` header, which CORS exposes to the app.
 
 | Raised | HTTP | `error.code` |
 |---|---|---|
 | Pydantic schema failure, including unknown enum values or fields | 422 | FastAPI default body |
 | `InvalidInputError` (domain constructors, dice labels) | 422 | `invalid_input` |
 | Domain `ValidationError` (if one escapes) | 422 | `validation_error` |
-| `UseCaseValidationError` (bad parameters, plan over budget) | 422 | `use_case_validation_error` |
+| `UseCaseValidationError` (bad parameters, plan over budget, over a request limit) | 422 | `use_case_validation_error` |
 | `UseCaseExecutionError` | 500 | `use_case_execution_error` |
+| `RateLimitedError` (a client over its requests per minute) | 429 + `Retry-After` | `rate_limited` |
+| `ServerBusyError` (no simulation slot within the queue time) | 503 + `Retry-After: 5` | `server_busy` |
+| `UseCaseUnavailableError` (a sweep worker died; the pool was replaced) | 503 + `Retry-After: 1` | `service_unavailable` |
+
+## Server limits (L1, `api/settings.py`)
+
+Simulation routes go through `guard_simulation` (`api/dependencies.py`):
+
+1. the client's rate limit, a one-minute sliding window per address
+   (`RateLimiter`). Behind a trusted proxy, the address is the last one in
+   `X-Forwarded-For` the proxy didn't add (`client_address`);
+2. one of the server's simulation slots, held until the response is ready
+   (`ConcurrencyGate`). A request waits at most `BG3SIM_QUEUE_SECONDS` for one.
+
+Then the service checks the request against `RequestLimits`. `/health` is not
+limited. All state is in memory, which holds because the API runs as one
+process (L3 keeps it that way); parallelism comes from the sweep pool
+(`SweepPool`, which replaces itself if a worker dies). The variables and their
+defaults are in `api/settings.py`'s docstring and the README.
 
 ## Commands (verified 2026-11-08)
 

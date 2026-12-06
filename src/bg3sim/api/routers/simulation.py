@@ -1,6 +1,10 @@
 from fastapi import APIRouter, Depends
 
-from bg3sim.api.dependencies import get_default_turn_plan, get_simulation_service
+from bg3sim.api.dependencies import (
+    get_default_turn_plan,
+    get_simulation_service,
+    guard_simulation,
+)
 from bg3sim.api.mappers import (
     to_budget_spec,
     to_damage_defenses,
@@ -22,7 +26,12 @@ from bg3sim.application.dto.simulation_requests import (
 from bg3sim.application.services.simulation_service import SimulationService
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 
-router = APIRouter(prefix='/api/v1/simulations', tags=['simulations'])
+# Every simulation route is rate-limited and takes a simulation slot (L1).
+router = APIRouter(
+    prefix='/api/v1/simulations',
+    tags=['simulations'],
+    dependencies=[Depends(guard_simulation)],
+)
 
 
 def _plan_and_budget(
