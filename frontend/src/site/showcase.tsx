@@ -1,6 +1,7 @@
 // The Welcome page's carousel: each example build with its real result.
 // The numbers come from scripts/showcase.py (the engine, via the API), and
 // tests/api/test_showcase.py reruns them; nothing here is made up.
+import type { TurnSimulationResponse } from '../api/types';
 import { CHART_STATS, chartGeometry, type PlotPoint } from '../features/build/acChart';
 import { ChartSvg } from '../features/build/components/ChartSvg';
 import { PRESETS, type Preset } from '../features/build/presets';
@@ -30,6 +31,20 @@ export const SHOWCASE: readonly ShowcaseExample[] = data.examples.map((example) 
     meanDamage: example.mean_damage,
     chart: example.chart.map((point) => ({ ac: point.ac, value: point.mean_damage })),
 }));
+
+/** The Guide's worked example: one stored run, the API's whole answer. */
+export type GuideExample = {
+    preset: Preset;
+    targetAc: number;
+    response: TurnSimulationResponse;
+};
+
+export const GUIDE_EXAMPLE: GuideExample = {
+    preset: presetById(data.guide.id),
+    targetAc: data.guide.target_ac,
+    // JSON imports type `kind` as any string; the backend test checks the shape.
+    response: data.guide.response as TurnSimulationResponse,
+};
 
 const MINI_CHART = { width: 360, height: 190 };
 

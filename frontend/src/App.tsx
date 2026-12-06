@@ -4,6 +4,7 @@ import { BuildSimulator, type ExampleToOpen } from './features/build/components/
 import { SITE, type SiteConfig } from './site/config';
 import { exampleFromParams } from './site/examples';
 import { DonatePage } from './site/pages/DonatePage';
+import { GuidePage } from './site/pages/GuidePage';
 import { NotFoundPage } from './site/pages/NotFoundPage';
 import { PrivacyPage } from './site/pages/PrivacyPage';
 import { WelcomePage } from './site/pages/WelcomePage';
@@ -17,6 +18,7 @@ type Page = { title: string; render: (site: SiteConfig) => ReactNode };
 /** Every page but the simulator, which App keeps mounted (see below). */
 const PAGES: Record<string, Page> = {
     '/': { title: "Damage per turn for Baldur's Gate 3 builds", render: () => <WelcomePage /> },
+    '/guide': { title: 'Guide', render: () => <GuidePage /> },
     '/donate': { title: 'Donate', render: (site) => <DonatePage site={site} /> },
     '/privacy': { title: 'Privacy', render: (site) => <PrivacyPage site={site} /> },
 };

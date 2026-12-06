@@ -5,6 +5,7 @@ import { Link } from './router';
 
 /** The header's links. The site name links home. */
 const NAV_ITEMS = [
+    { path: '/guide', label: 'Guide' },
     { path: '/simulator', label: 'Simulator' },
     { path: '/donate', label: 'Donate' },
 ] as const;

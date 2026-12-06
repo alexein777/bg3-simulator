@@ -17,6 +17,9 @@ export function WelcomePage() {
                     <Link className="button-primary" to="/simulator">
                         Open the simulator
                     </Link>
+                    <Link className="button-secondary" to="/guide">
+                        Read the guide
+                    </Link>
                 </div>
             </section>
 
