@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from bg3sim.api.dependencies import (
     get_default_turn_plan,
     get_simulation_service,
-    guard_simulation,
+    limit_rate,
 )
 from bg3sim.api.mappers import (
     to_budget_spec,
@@ -11,6 +11,7 @@ from bg3sim.api.mappers import (
     to_save_bonuses,
     to_turn_plan,
 )
+from bg3sim.api.result_cache import ResultCache, cache_key, serve
 from bg3sim.api.schemas.simulation import (
     AcSweepRequestSchema,
     AcSweepResponseSchema,
@@ -26,11 +27,12 @@ from bg3sim.application.dto.simulation_requests import (
 from bg3sim.application.services.simulation_service import SimulationService
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 
-# Every simulation route is rate-limited and takes a simulation slot (L1).
+# Every simulation route is rate-limited (L1). A seeded request's answer is
+# cached (L2); only a miss takes a simulation slot and simulates.
 router = APIRouter(
     prefix='/api/v1/simulations',
     tags=['simulations'],
-    dependencies=[Depends(guard_simulation)],
+    dependencies=[Depends(limit_rate)],
 )
 
 
@@ -49,6 +51,7 @@ def _plan_and_budget(
 @router.post('/turns', response_model=TurnSimulationResponseSchema)
 def simulate_turns(
     request: TurnSimulationRequestSchema,
+    http: Request,
     service: SimulationService = Depends(get_simulation_service),
     default_plan: TurnPlan = Depends(get_default_turn_plan),
 ) -> TurnSimulationResponseSchema:
@@ -56,23 +59,30 @@ def simulate_turns(
     plan, budget_spec = _plan_and_budget(
         request.plan, request.budget_spec, default_plan
     )
-    result = service.simulate_turns(
-        TurnSimulationRequest(
-            plan=plan,
-            target_ac=request.target_ac,
-            n_turns=request.iterations,
-            seed=request.seed,
-            budget_spec=budget_spec,
-            defenses=to_damage_defenses(request.target_defenses),
-            save_bonuses=to_save_bonuses(request.target_saves),
+
+    def simulate() -> TurnSimulationResponseSchema:
+        result = service.simulate_turns(
+            TurnSimulationRequest(
+                plan=plan,
+                target_ac=request.target_ac,
+                n_turns=request.iterations,
+                seed=request.seed,
+                budget_spec=budget_spec,
+                defenses=to_damage_defenses(request.target_defenses),
+                save_bonuses=to_save_bonuses(request.target_saves),
+            )
         )
-    )
-    return TurnSimulationResponseSchema.from_application_result(result)
+        return TurnSimulationResponseSchema.from_application_result(result)
+
+    state = http.app.state
+    cache: ResultCache[TurnSimulationResponseSchema] = state.turns_cache
+    return serve(cache, cache_key('turns', request), state.gate, simulate)
 
 
 @router.post('/sweep/ac', response_model=AcSweepResponseSchema)
 def simulate_ac_sweep(
     request: AcSweepRequestSchema,
+    http: Request,
     service: SimulationService = Depends(get_simulation_service),
     default_plan: TurnPlan = Depends(get_default_turn_plan),
 ) -> AcSweepResponseSchema:
@@ -85,15 +95,21 @@ def simulate_ac_sweep(
     plan, budget_spec = _plan_and_budget(
         request.plan, request.budget_spec, default_plan
     )
-    result = service.sweep_ac(
-        AcSweepRequest(
-            plan=plan,
-            ac_values=request.ac_values,
-            n_turns=request.iterations,
-            seed=request.seed,
-            budget_spec=budget_spec,
-            defenses=to_damage_defenses(request.target_defenses),
-            save_bonuses=to_save_bonuses(request.target_saves),
+
+    def simulate() -> AcSweepResponseSchema:
+        result = service.sweep_ac(
+            AcSweepRequest(
+                plan=plan,
+                ac_values=request.ac_values,
+                n_turns=request.iterations,
+                seed=request.seed,
+                budget_spec=budget_spec,
+                defenses=to_damage_defenses(request.target_defenses),
+                save_bonuses=to_save_bonuses(request.target_saves),
+            )
         )
-    )
-    return AcSweepResponseSchema.from_application_result(result)
+        return AcSweepResponseSchema.from_application_result(result)
+
+    state = http.app.state
+    cache: ResultCache[AcSweepResponseSchema] = state.sweep_cache
+    return serve(cache, cache_key('sweep/ac', request), state.gate, simulate)

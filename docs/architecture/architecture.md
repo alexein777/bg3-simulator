@@ -168,18 +168,24 @@ Errors worth retrying carry `retry_after` (seconds); the handler sends it as a
 | `ServerBusyError` (no simulation slot within the queue time) | 503 + `Retry-After: 5` | `server_busy` |
 | `UseCaseUnavailableError` (a sweep worker died; the pool was replaced) | 503 + `Retry-After: 1` | `service_unavailable` |
 
-## Server limits (L1, `api/settings.py`)
+## Server limits and the result cache (L1, L2; `api/settings.py`)
 
-Simulation routes go through `guard_simulation` (`api/dependencies.py`):
+A simulation request goes through, in order:
 
-1. the client's rate limit, a one-minute sliding window per address
-   (`RateLimiter`). Behind a trusted proxy, the address is the last one in
-   `X-Forwarded-For` the proxy didn't add (`client_address`);
-2. one of the server's simulation slots, held until the response is ready
-   (`ConcurrencyGate`). A request waits at most `BG3SIM_QUEUE_SECONDS` for one.
+1. **The client's rate limit** (`limit_rate` in `api/dependencies.py`, a
+   one-minute sliding window per address, `RateLimiter`). Cached answers
+   count too. Behind a trusted proxy, the address is the last one in
+   `X-Forwarded-For` the proxy didn't add (`client_address`).
+2. **The result cache** (`serve` in `api/result_cache.py`, L2): a seeded
+   request's answer is kept per route, keyed by a hash of the route and the
+   request's JSON. A repeat is answered from memory, without a slot.
+   Unseeded requests and failures are never cached.
+3. **On a miss, one of the server's simulation slots** (`ConcurrencyGate`),
+   held while it simulates. A request waits at most `BG3SIM_QUEUE_SECONDS`
+   for one.
+4. **The service's request limits** (`RequestLimits`), then the simulation.
 
-Then the service checks the request against `RequestLimits`. `/health` is not
-limited. All state is in memory, which holds because the API runs as one
+`/health` is not limited. All state is in memory, which holds because the API runs as one
 process (L3 keeps it that way); parallelism comes from the sweep pool
 (`SweepPool`, which replaces itself if a worker dies). The variables and their
 defaults are in `api/settings.py`'s docstring and the README.
@@ -240,7 +246,36 @@ npm run build       # typecheck + vite build to dist/ (gitignored)
     hand-built quickstart. Swept through `/sweep/ac`, its AC 16 row matches
     the single run exactly, which is the damage-vs-AC chart's contract.
 
-## Performance (measured 2026-11-07, default single-attack plan)
+## Performance
+
+### Cost per click (measured 2026-12-06, L2)
+
+- **Setup:**
+  - `scripts/measure_click.py` against the API with `BG3SIM_WORKERS=2`,
+    pinned to two CPUs on separate cores (`taskset -c 0,2`), approximating a
+    2-vCPU server; the rate limit off; this laptop idle;
+  - a click is what the app sends: the run, then its 13–14 AC chart at up to
+    10,000 turns per AC.
+- **Without the cache** (before L2):
+
+| Example | Quick | Standard | Precise |
+|---|---|---|---|
+| Thief Rogue 4 (3 attacks, Sneak Attack) | 0.21 s | 1.68 s | 3.92 s |
+| Agonising Warlock 5 (2 beams) | 0.10 s | 0.91 s | 2.04 s |
+| Warlock 5 + Fireball (beams and a save) | 0.22 s | 2.35 s | 4.00 s |
+
+- **With the cache:**
+  - the same click again takes 0.00–0.01 s;
+  - a Precise click after a Standard one reuses the Standard chart (the
+    same 10,000 turns per AC), so it costs only its run: 1.5–2.7 s.
+- **Capacity:** the chart uses both workers, so a first Standard click is
+  about 4.5 CPU-seconds. Two CPUs serve about 25 new Standard clicks a
+  minute, or half that with A pinned.
+- **Decision:** charts stay at 10,000 turns per AC (D9).
+- **Caveat:** laptop cores aren't a server's. Rerun the script on the real
+  server at launch (L5).
+
+### Engine (measured 2026-11-07, default single-attack plan)
 
 | Turns | Pre-refactor, idle machine | Refactored vs pre-refactor, same load |
 |---|---|---|

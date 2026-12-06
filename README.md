@@ -43,6 +43,7 @@ BG3 Simulator is a Python-first combat simulation engine with a lightweight Fast
   | `BG3SIM_QUEUE_SECONDS` | 10 | wait for a free slot before "busy" (503) |
   | `BG3SIM_RATE_PER_MINUTE` | 60 | simulation requests per client a minute; `0` turns it off |
   | `BG3SIM_TRUSTED_PROXIES` | none | proxies whose `X-Forwarded-For` is believed (addresses or networks, comma-separated) |
+  | `BG3SIM_CACHE_ENTRIES` | 256 | answers to seeded requests kept per route, so a repeat is instant; `0` turns the cache off |
 
   One click on Run is 2 requests, or 4 with A pinned. If the limit gets in
   the way while you develop, start the server with `BG3SIM_RATE_PER_MINUTE=0`.

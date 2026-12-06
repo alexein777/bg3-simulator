@@ -6,8 +6,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from bg3sim.api.exceptions import register_exception_handlers
+from bg3sim.api.result_cache import ResultCache
 from bg3sim.api.routers.health import router as health_router
 from bg3sim.api.routers.simulation import router as simulation_router
+from bg3sim.api.schemas.simulation import (
+    AcSweepResponseSchema,
+    TurnSimulationResponseSchema,
+)
 from bg3sim.api.settings import ServerSettings
 from bg3sim.api.sweep_pool import SweepPool
 from bg3sim.api.throttle import ConcurrencyGate, RateLimiter
@@ -89,6 +94,10 @@ def create_app(
         resolved.concurrency_slots(app.state.sweep_workers), resolved.queue_seconds
     )
     app.state.rate_limiter = RateLimiter(resolved.rate_per_minute)
+    app.state.turns_cache = ResultCache[TurnSimulationResponseSchema](
+        resolved.cache_entries
+    )
+    app.state.sweep_cache = ResultCache[AcSweepResponseSchema](resolved.cache_entries)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_resolve_cors_origins(),

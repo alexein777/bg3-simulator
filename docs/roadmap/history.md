@@ -164,6 +164,17 @@ The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
     with `Retry-After: 59`; a killed worker gave one 503, then a 200 on new
     workers. Tests: 478 backend (100% coverage), 451 frontend. Fixes known
     issues #11 and #18.
+34. **L2 Cost per click (2026-12-06, `main`).**
+    - `scripts/measure_click.py` times a click (run plus chart) against a
+      live API. On two pinned CPUs, a first Standard click takes 0.9–2.4 s
+      and a Precise one 2.0–4.0 s, so charts stay at 10,000 turns per AC
+      (D9).
+    - A per-route LRU cache of answers to seeded requests
+      (`BG3SIM_CACHE_ENTRIES`, default 256) makes a repeated click 0.00–0.01
+      s. A cache hit skips the simulation slot; it still counts toward the
+      rate limit.
+    - Unseeded requests and failures are never cached. Cached answers are
+      byte-identical to fresh ones (tested).
 
 ## Fixed issues
 

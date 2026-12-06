@@ -1,6 +1,15 @@
 # L2: Cost per click
 
-**Status:** planned · **Size:** M · **Depends on:** L1 (the gate and caps)
+**Status:** done (2026-12-06) · **Size:** M · **Depends on:** L1 (the gate and caps)
+
+**Outcome:**
+- **Measured:** a first Standard click costs 0.9–2.4 s on two CPUs, and a
+  Precise one 2.0–4.0 s, so charts stay at 10,000 turns per AC (no D19);
+- **the cache:** the same click again takes 0.00–0.01 s;
+- **dropped:** the engine version constant (design item 4), because the
+  cache is in-process and empties on every deploy.
+
+Numbers are in [`architecture.md`](../architecture/architecture.md#cost-per-click-measured-2026-12-06-l2).
 
 ## Goal
 

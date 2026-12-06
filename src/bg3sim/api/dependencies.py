@@ -1,4 +1,3 @@
-from collections.abc import Iterator
 from concurrent.futures import Executor
 
 from fastapi import Request
@@ -20,16 +19,14 @@ def get_simulation_service(request: Request) -> SimulationService:
     )
 
 
-def guard_simulation(request: Request) -> Iterator[None]:
+def limit_rate(request: Request) -> None:
     """
-    Admit a simulation request (roadmap L1): count it against its client's
-    rate limit, then hold one of the server's simulation slots until the
-    response is ready. Raises RateLimitedError (429) or ServerBusyError (503).
+    Count a simulation request against its client's rate limit (L1), cached or
+    not. Raises RateLimitedError (429). A simulation slot is taken later, only
+    when the answer isn't cached (result_cache.serve).
     """
     state = request.app.state
     state.rate_limiter.check(client_address(request, state.settings.trusted_proxies))
-    with state.gate.slot():
-        yield
 
 
 def get_default_turn_plan() -> TurnPlan:

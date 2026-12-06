@@ -14,6 +14,8 @@ with a message naming the variable.
   (default 60; 0 turns the limit off).
 - ``BG3SIM_TRUSTED_PROXIES``: comma-separated addresses or networks of
   reverse proxies whose ``X-Forwarded-For`` is believed (default none).
+- ``BG3SIM_CACHE_ENTRIES``: answers to seeded requests kept per route (L2;
+  default 256; 0 turns the cache off).
 """
 
 from collections.abc import Mapping
@@ -33,6 +35,7 @@ class ServerSettings:
     queue_seconds: int = 10
     rate_per_minute: int = 60
     trusted_proxies: tuple[IPNetwork, ...] = ()
+    cache_entries: int = 256
 
     def concurrency_slots(self, sweep_workers: int) -> int:
         """How many simulations may run at once."""
@@ -65,6 +68,9 @@ class ServerSettings:
                 environ, 'BG3SIM_RATE_PER_MINUTE', defaults.rate_per_minute, 0
             ),
             trusted_proxies=_networks(environ, 'BG3SIM_TRUSTED_PROXIES'),
+            cache_entries=_whole(
+                environ, 'BG3SIM_CACHE_ENTRIES', defaults.cache_entries, 0
+            ),
         )
 
 
