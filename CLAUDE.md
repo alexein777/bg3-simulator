@@ -21,8 +21,8 @@ engineer.
 
 - `docs/agent/current-slice.md`: the handoff for the slice in progress.
 - `docs/roadmap/roadmap.md`: goal and slice order. `history.md`: what was
-  built and when. `decisions.md`: decisions D1–D19 (D18, the public launch,
-  is partly open) and the working agreement (D2).
+  built and when. `decisions.md`: decisions D1–D19 (D18 is the public
+  launch) and the working agreement (D2).
 - `docs/slices/*.md`: one plan per slice. `README.md` has their status.
 - `docs/rules/mechanics.md`: every rule, its source and status, including
   what isn't modeled. bg3.wiki is the authority for BG3 rules.
@@ -50,8 +50,7 @@ engineer.
 
 Pushing; deploying or publishing; anything paid; deleting data or rewriting
 history; editing agent instructions (this file, `.claude/`); major
-dependency upgrades; open product decisions (D18: name, donation link,
-feedback channel).
+dependency upgrades; open product decisions.
 
 ## Commands
 
