@@ -69,7 +69,7 @@ import { STAT_TABS } from './AcChart';
 import { DICE_MODIFIER_LABELS, ROLL_MODE_OPTIONS, SAVE_OUTCOME_LABELS } from './AttackCard';
 import {
     ATTACKS_PER_ACTION_LABELS,
-    CRIT_LABELS,
+    critLabel,
     FEAT_TOGGLES,
     FIGHTING_STYLE_LABELS,
 } from './CharacterPanel';
@@ -428,7 +428,6 @@ function offHandText(build: Build) {
 function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
     const { build } = record;
     const { character } = build;
-    const crit = (CRIT_LABELS as Record<number, string>)[character.critThreshold];
     const features = [
         character.fastHands ? 'Fast Hands (an extra bonus action)' : null,
         character.halflingLuck ? 'Halfling Luck (natural 1s are rerolled)' : null,
@@ -468,7 +467,7 @@ function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
                 <dt>Attacks per Attack action</dt>
                 <dd>{ATTACKS_PER_ACTION_LABELS[character.attacksPerAction - 1]}</dd>
                 <dt>Critical hits on</dt>
-                <dd>{crit ?? `${character.critThreshold}–20`}</dd>
+                <dd>{critLabel(character.critThreshold)}</dd>
                 <dt>Fighting style</dt>
                 <dd>{FIGHTING_STYLE_LABELS[character.fightingStyle]}</dd>
                 {casts ? (

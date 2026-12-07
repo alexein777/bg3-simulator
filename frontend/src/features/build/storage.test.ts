@@ -85,6 +85,12 @@ describe('parseBuild', () => {
         }
     });
 
+    test.each([10, 17, 20])('keeps a crit threshold of %i', (critThreshold) => {
+        expect(parseBuild(edited(ROGUE, (b) => (b.character.critThreshold = critThreshold))).character.critThreshold).toBe(
+            critThreshold,
+        );
+    });
+
     test('keeps spell casts and spellcasting settings', () => {
         const warlock = AGONISING_WARLOCK.build;
 
@@ -256,7 +262,9 @@ describe('parseBuild', () => {
         ['an unknown weapon', (b) => (b.mainHand.weaponId = 'lightsaber'), 'build.mainHand.weaponId should be one of'],
         ['a too-high enchantment', (b) => (b.offHand.weapon.enchantment = 4), 'build.offHand.weapon.enchantment'],
         ['an unknown fighting style', (b) => (b.character.fightingStyle = 'kung_fu'), 'build.character.fightingStyle'],
-        ['an unknown crit threshold', (b) => (b.character.critThreshold = 17), 'build.character.critThreshold'],
+        ['a crit threshold below 10', (b) => (b.character.critThreshold = 9), 'build.character.critThreshold should be a whole number from 10 to 20'],
+        ['a crit threshold above 20', (b) => (b.character.critThreshold = 21), 'build.character.critThreshold should be a whole number from 10 to 20'],
+        ['a fractional crit threshold', (b) => (b.character.critThreshold = 17.5), 'build.character.critThreshold'],
         ['too many extra damage dice', (b) => (b.mainHand.extraDamage = [roll({ count: 21, damageType: 'fire' })]), 'build.mainHand.extraDamage[0].count should be a whole number from 0 to 20'],
         ['bad old extra damage', (b) => (b.mainHand.extraDamage = [{ dice: '11', damageType: 'fire' }]), 'build.mainHand.extraDamage[0].dice'],
         ['bonuses that are not an object', (b) => (b.bonuses = []), 'build.bonuses should be an object'],

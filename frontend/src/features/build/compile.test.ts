@@ -605,6 +605,8 @@ describe('cantrips', () => {
         expect(step(sniper(19, false)).attack.crit_min).toBe(19);
         expect(step(sniper(20, true)).attack.crit_min).toBe(19);
         expect(step(sniper(18, true)).attack.crit_min).toBe(17);
+        // At the UI's lowest threshold, Spell Sniper still lowers spells by one.
+        expect(step(sniper(10, true)).attack.crit_min).toBe(9);
         // A weapon attack by the same character ignores Spell Sniper.
         const mixed = addAttack(updateTurn(sniper(19, true), { actionSurge: true }), 'main');
         expect(step(mixed, DEFAULT_SCENARIO, 1).attack.crit_min).toBe(19);

@@ -321,6 +321,35 @@ describe('BuildSimulator', () => {
         expect(screen.getByLabelText('Name')).toHaveValue('Champion Fighter 4');
     });
 
+    test('crits can go down to 10–20, and the threshold is sent', async () => {
+        const fetchMock = stubApi({ ok: true, body: response(20) });
+        const user = userEvent.setup();
+        render(<BuildSimulator />);
+        const crit = screen.getByLabelText('Critical hits on');
+
+        const options = within(crit).getAllByRole('option');
+        expect(options.map((option) => option.textContent)).toEqual([
+            'Natural 20',
+            '19–20: Improved Critical Hit (Champion 3)',
+            '18–20: lowered by 2',
+            '17–20: lowered by 3',
+            '16–20: lowered by 4',
+            '15–20: lowered by 5',
+            '14–20: lowered by 6',
+            '13–20: lowered by 7',
+            '12–20: lowered by 8',
+            '11–20: lowered by 9',
+            '10–20: lowered by 10',
+        ]);
+        await user.selectOptions(crit, '10');
+
+        expect(within(attackCard(1)).getByText('Crits on 10–20')).toBeInTheDocument();
+        await runAndSettle(user);
+        const [sent] = sentRequests(fetchMock);
+        // The Thief Rogue's three dagger attacks.
+        expect(sent.plan.steps.map((s) => attackStep(s).attack.crit_min)).toEqual([10, 10, 10]);
+    });
+
     test("a weapon's own extra damage, named and typed in, reaches its card", async () => {
         stubApi();
         const user = userEvent.setup();

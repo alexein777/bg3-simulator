@@ -47,14 +47,19 @@ const ATTACKS_PER_ACTION_OPTIONS: SelectOption[] = Array.from(
     (_, i) => ({ value: String(i + 1), label: ATTACKS_PER_ACTION_LABELS[i] }),
 );
 
-export const CRIT_LABELS: Record<(typeof CRIT_THRESHOLDS)[number], string> = {
-    20: 'Natural 20',
-    19: '19–20: Improved Critical Hit (Champion 3)',
-    18: '18–20: two crit-range effects',
-};
+/** How a crit threshold reads. Effects lower it by different amounts, so past 19 only the total is named. */
+export function critLabel(threshold: number): string {
+    if (threshold === 20) {
+        return 'Natural 20';
+    }
+    if (threshold === 19) {
+        return '19–20: Improved Critical Hit (Champion 3)';
+    }
+    return `${threshold}–20: lowered by ${20 - threshold}`;
+}
 const CRIT_OPTIONS: SelectOption[] = CRIT_THRESHOLDS.map((threshold) => ({
     value: String(threshold),
-    label: CRIT_LABELS[threshold],
+    label: critLabel(threshold),
 }));
 
 export const FIGHTING_STYLE_LABELS: Record<FightingStyle, string> = {

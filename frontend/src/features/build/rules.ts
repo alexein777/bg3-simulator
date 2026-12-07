@@ -11,8 +11,18 @@ export const MAX_ABILITY_SCORE = 30;
 export const MAX_NAME_LENGTH = 60;
 export const MAX_SNEAK_ATTACK_DICE = 6;
 export const MAX_ATTACKS_PER_ACTION = 3;
-/** Lowest natural roll that crits: 20, 19 (Improved Critical Hit) or 18 (two crit-range effects). */
-export const CRIT_THRESHOLDS = [20, 19, 18] as const;
+/**
+ * The lowest natural roll that crits. BG3's crit-range effects lower it and
+ * stack, with no stated floor; the UI goes down to 10 (product owner,
+ * 2026-12-07).
+ */
+export const MIN_CRIT_THRESHOLD = 10;
+export const MAX_CRIT_THRESHOLD = 20;
+/** From a natural 20 down to MIN_CRIT_THRESHOLD. */
+export const CRIT_THRESHOLDS: readonly number[] = Array.from(
+    { length: MAX_CRIT_THRESHOLD - MIN_CRIT_THRESHOLD + 1 },
+    (_, i) => MAX_CRIT_THRESHOLD - i,
+);
 export const MAX_ENCHANTMENT = 3;
 // Custom spell attacks (S9c). BG3's largest within level 12 (bg3.wiki, accessed
 // 2026-11-11): Inflict Wounds at slot 6 rolls 8d10 (3d10, +1d10 per slot above
