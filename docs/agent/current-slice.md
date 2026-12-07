@@ -7,29 +7,30 @@
 
 ## Done
 
-- **L5a, the site's D18 settings** (`f90d825`, 2026-12-07):
-  - `site/config.ts`: `donateUrl` (PayPal), `issuesUrl`, `contactEmail`,
-    `sourceUrl` (the public GitHub repository). `feedbackUrl` is gone.
-  - Every footer: "Found a bug or have an idea? Open an issue on GitHub, or
-    email …", and the links Privacy · Donate · Source code.
-  - Donate: the PayPal button; "report anything that looks wrong" opens the
-    issues. Privacy: questions by email, since issues are public.
-  - Evidence: frontend typecheck, tests and build pass. Headless Chromium on
-    the compose site at 1280 and 390 px: the footer fits with no sideways
-    scroll, and has no console errors.
+- **L5a, the site's D18 settings** (`f90d825`): PayPal donations; feedback
+  by GitHub issues or email in every footer; a source code link.
+- **S12, bonuses from gear and effects** (`50575cf`), done in between at the
+  product owner's request: see [`S12-bonuses.md`](../slices/S12-bonuses.md)
+  and `history.md` entry 37.
+- **Step 1, partly:** `bg3simulator.com` is bought (Cloudflare Registrar).
+  The product owner's SSH key is `~/.ssh/id_ed25519` (ed25519; the public
+  half is `~/.ssh/id_ed25519.pub`).
 
-## Next: the product owner's step 1
+## Next
 
-1. Confirm the domain is `bg3simulator.com`: the answer said
-   `b3simulator.com`, read as a typo. Both were free on 2026-12-07.
-2. Buy it at Cloudflare Registrar (about $11 a year; WHOIS privacy on).
-3. Create a Hetzner Cloud server: CX23 (or CAX11 if CX23 can't be ordered),
-   Ubuntu 24.04, with the product owner's SSH key, in Germany or Finland.
-4. Then step 2 (the agent, with approval): prepare the server per the
-   runbook. It needs SSH access, or the product owner runs the commands.
-
-On the server, `deploy/.env` gets `SITE_URL=https://bg3simulator.com`, so
-the link previews get their picture and address.
+1. **Waiting:** Hetzner is verifying the product owner's identity (passport
+   sent 2026-12-07).
+2. Then walk the product owner through creating the server, one screen at
+   a time: Hetzner Cloud console → a project → Add server; location
+   Falkenstein, Nuremberg or Helsinki; Ubuntu 24.04; type CX23 (shared
+   vCPU, x86), or CAX11 (Arm) if CX23 can't be ordered; public IPv4 and
+   IPv6 on; paste `~/.ssh/id_ed25519.pub` as the SSH key; no volumes or
+   backups (the server keeps no data); name it `bg3sim-1`.
+3. Then L5 step 2, with approval: prepare the server per the runbook. The
+   product owner runs each command, or gives the agent SSH access.
+4. Step 3: Cloudflare DNS, an A record `bg3simulator.com` → the server's
+   IPv4, "DNS only" (grey cloud). No AAAA record yet (see the plan).
+5. On the server, `deploy/.env` gets `SITE_URL=https://bg3simulator.com`.
 
 ## Open
 

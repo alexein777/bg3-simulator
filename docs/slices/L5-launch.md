@@ -8,7 +8,11 @@ public-facing step needs the product owner's approval.
 - **L5a, done (`f90d825`):** the site shows the D18 answers: the PayPal
   donation link; feedback by GitHub issues or email in every footer; a
   source code link; privacy questions by email.
-- **Next:** the product owner buys the domain and the server (step 1).
+- **Step 1, in progress:** `bg3simulator.com` is bought (2026-12-07). The
+  product owner's SSH key is made, and the Hetzner account awaits identity
+  verification.
+- S12 (bonuses from gear and effects), which the product owner wanted
+  before the first deploy, is done (`50575cf`).
 
 ## Goal
 

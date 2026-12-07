@@ -215,6 +215,23 @@ The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
     - **Open for L5:** the name, domain and `SITE_URL` (D18.1), the donation
       link and feedback channel (D18.3, D18.6), and 14-day log retention.
 
+37. **L5a and S12 (2026-12-07, `main`).**
+    - **D18 answered:** `bg3simulator.com` (bought), Hetzner Cloud,
+      PayPal, the public MIT repository, the recommended limits, and GitHub
+      issues plus email for feedback.
+    - **L5a site links** (`f90d825`): the Donate button opens PayPal; every
+      footer offers GitHub issues or email, and links the source code;
+      privacy questions go to email.
+    - **S12 bonuses from gear and effects** (`50575cf`): an "Other bonuses"
+      panel for weapon attacks and for spells: an attack roll bonus and
+      die, extra damage on a hit (dice or flat), and a spell save DC bonus,
+      e.g. Arcane Acuity. Extra damage can be flat everywhere. The pytest
+      `-q` default is gone (`2db5b44`).
+    - **Verified:** frontend typecheck, 535 tests and the build; headless
+      Chromium at 1280 and 390 px on the compose site (a Warlock with +2 to
+      hit and 2 radiant per beam: 2.78 per turn from the bonus, against 2.8
+      expected); the smoke test.
+
 ## Fixed issues
 
 Fixed in R0, each with a regression test:

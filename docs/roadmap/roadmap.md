@@ -73,7 +73,8 @@ teaches something; the plan file says why.
 | 2 | **L2 Cost per click** | One click costs a bounded, measured amount of CPU, and repeating a seeded run costs nothing | [L2](../slices/L2-cost-per-click.md) | done 2026-12-06 |
 | 3 | **L3 Packaging and CI** | One command runs the whole site (API, built app, HTTPS proxy) the same way on a laptop and the server, and every push is tested | [L3](../slices/L3-packaging-and-ci.md) | done 2026-12-06; the CI packaging job's first run pending the push |
 | 4 | **L4 Public pages** | A first-time visitor learns what it does and doesn't model, that it's unofficial, and where to give feedback or donate | [L4](../slices/L4-public-pages.md) | done (2026-12-06) |
-| 5 | **L5 Launch** | The site is live on the product owner's domain over HTTPS, smoke-tested and monitored, with a known rollback | [L5](../slices/L5-launch.md) | in progress: D18 answered; next the domain and server |
+| 4b | **S12 Bonuses from gear and effects** | A player adds what gear and effects give weapon attacks and spells (attack roll bonus and die, extra damage, spell save DC), e.g. Arcane Acuity | [S12](../slices/S12-bonuses.md) | done (2026-12-07) |
+| 5 | **L5 Launch** | The site is live on the product owner's domain over HTTPS, smoke-tested and monitored, with a known rollback | [L5](../slices/L5-launch.md) | in progress: domain bought; the server waits on Hetzner's verification |
 | 6 | **L6 Share links** | A player can copy a link that opens the app with their build and target filled in, with nothing stored on the server | [L6](../slices/L6-share-links.md) | planned |
 
 L1–L4 don't need D18 answered, except where their plan says so (limit values,

@@ -34,10 +34,9 @@ agreement. Rules themselves are in
 - **D18 (asked 2026-12-06, answered 2026-12-07): launching publicly.** A
   public site at its own domain, free to use, with a donation link. The
   answers:
-  1. **Name and domain:** "BG3 Simulator" at `bg3simulator.com` (the answer
-     said `b3simulator.com`, read as a typo; to confirm before buying). Both
-     were unregistered on 2026-12-07. The "unofficial fan project"
-     disclaimer is on every page (L4).
+  1. **Name and domain:** "BG3 Simulator" at `bg3simulator.com`, confirmed
+     and bought by the product owner on 2026-12-07 (a little under $12 a
+     year). The "unofficial fan project" disclaimer is on every page (L4).
   2. **Hosting:** Hetzner Cloud, chosen on the agent's advice: CX23 (2 vCPU,
      4 GB, x86), about €5.49 a month plus €0.50 for the IPv4 address,
      before VAT, after Hetzner's June 2026 price rise. If CX23 can't be
