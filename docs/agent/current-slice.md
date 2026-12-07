@@ -88,6 +88,11 @@ Done before the post (2026-12-07):
   `printenv` and the smoke test. The rate limit is back at 60.
 - **Disk:** 7% of 75 GB; images about 1 GB, build cache 1.9 GB.
 
+After the post (2026-12-07): the first feedback, a Reddit comment, asked
+for crits below 18–20. `549a52b` lets the UI go down to 10–20 (the engine
+and API already took 1–20). It needs a push and a server update (runbook
+"Updating"), run by the PO.
+
 Next:
 1. **Log retention, by 2026-12-21.** No log line can be older than 14
    days before then, so the Privacy page holds until that date. A likely

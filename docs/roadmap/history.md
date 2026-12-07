@@ -248,6 +248,16 @@ The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
     - **New extra damage rows start at 0 dice** (`987f396`).
     - **Verified:** 523 backend tests at 100% coverage, 548 frontend tests,
       and the message in headless Chromium on the compose site.
+39. **The first deploy, and the first feedback (2026-12-07, `main`).**
+    - **L5's first deploy:** the site went live at
+      `https://bg3simulator.com`, run step by step by the product owner on
+      a Hetzner server. The runbook now has the real steps
+      (`d3d35e0`, `08950fd`). The product owner posted on r/BG3Builds the
+      same day.
+    - **Crits down to 10–20** (`549a52b`), from the first Reddit comment:
+      the UI offered only 20, 19 and 18. BG3's crit-range effects stack
+      with no stated floor; 10 is the product owner's choice.
+    - **Verified:** 554 frontend tests, the type check and the build.
 
 ## Fixed issues
 
