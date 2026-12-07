@@ -10,7 +10,9 @@ public-facing step needs the product owner's approval.
   source code link; privacy questions by email.
 - **Step 1, done (2026-12-07):** `bg3simulator.com` is bought; the
   Hetzner server is made, at `89.167.112.149`, with the product owner's
-  SSH key. The DNS A record (step 3) was asked for the same day.
+  SSH key.
+- **Step 3, done (2026-12-07):** an A record `bg3simulator.com` →
+  `89.167.112.149`, "DNS only"; no AAAA record yet.
 - **Steps 2 onwards:** the product owner runs every server command, to
   learn deploying; the agent explains and checks each step.
 - Done first, at the product owner's request: S12, bonuses from gear and
