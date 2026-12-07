@@ -21,7 +21,7 @@ engineer.
 
 - `docs/agent/current-slice.md`: the handoff for the slice in progress.
 - `docs/roadmap/roadmap.md`: goal and slice order. `history.md`: what was
-  built and when. `decisions.md`: decisions D1–D18 (D18, the public launch,
+  built and when. `decisions.md`: decisions D1–D19 (D18, the public launch,
   is partly open) and the working agreement (D2).
 - `docs/slices/*.md`: one plan per slice. `README.md` has their status.
 - `docs/rules/mechanics.md`: every rule, its source and status, including
@@ -71,10 +71,11 @@ Frontend (Node 22):
 cd frontend && npm run typecheck && npm test && npm run build
 ```
 
-The whole site (Docker Desktop with WSL integration):
+The whole site (Docker Desktop with WSL integration). `GIT_COMMIT` puts
+the commit in the footer's version; the image can't read `.git` itself.
 
 ```bash
-docker compose -f deploy/compose.yml up --build --detach --wait
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose -f deploy/compose.yml up --build --detach --wait
 uv run --locked --extra dev python scripts/smoke_test.py   # http://localhost by default
 docker compose -f deploy/compose.yml down
 ```
@@ -84,6 +85,10 @@ Generated data:
   holds the Welcome page's examples and the Guide's example.
 - Rerun the script when seeded results change.
 - `tests/api/test_showcase.py` fails until the file matches the engine again.
+- `frontend/scripts/render-art.mjs` renders `social.png`,
+  `apple-touch-icon.png` and `favicon.ico` in `frontend/public/` from
+  `favicon.svg` and `showcase.json`, in the headless shell (see
+  Environment). Rerun it after changing the art or the palette.
 
 ## Conventions
 
@@ -106,8 +111,10 @@ Generated data:
   - plain CSS in `frontend/src/styles.css`;
   - Vitest and Testing Library;
   - accessible patterns (WAI-ARIA), with phone and desktop both checked.
-- **The teal accent:** `--teal` exists, but the user wants it left unused
-  until they say otherwise.
+- **Two accents (D19):** gold is your build (the headline, its line, your
+  target) and the interface's accent (buttons, links, navigation). Teal has
+  one job: the run you compare with (A, or the previous run), as its dashed
+  line and legend swatch, in the app and the report. Use teal nowhere else.
 - **Docs and UI text:** plain, short sentences.
 
 ## Reporting

@@ -40,11 +40,6 @@ wait on D18, L6 can come first: ask which they prefer.
 
 ## Open
 
-- `CLAUDE.md` still says to leave teal unused (now superseded by D19), and
-  its Docker command doesn't set `GIT_COMMIT`. Editing it needs the product
-  owner's approval.
 - D18.3 and D18.6 (donation link, feedback channel) stay null in
   `site/config.ts`.
 - The Privacy page promises 14-day logs; L5 must enforce that.
-- `pyproject.toml` already passes `-q` to pytest: adding another `-q`
-  hides the pass count. Run the CLAUDE.md command as written.
