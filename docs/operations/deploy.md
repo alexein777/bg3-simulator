@@ -47,40 +47,85 @@ python3 scripts/smoke_test.py http://localhost
 
 ### Once: prepare the server
 
-For a fresh Ubuntu 24.04 server (2 vCPU, 4 GB is plenty; see the roadmap).
+For a fresh Ubuntu 24.04 or 26.04 server (L5 used 26.04). 2 vCPU and 4 GB
+is plenty; see the roadmap.
 Commands run as root unless noted.
 
 1. **Updates:**
    ```bash
    apt update && apt upgrade -y && apt install -y unattended-upgrades
    ```
-2. **A deploy user with your SSH key; no password logins:**
+2. **A deploy user with your SSH key:**
    ```bash
    adduser --disabled-password deploy
    mkdir -p /home/deploy/.ssh
    cp ~/.ssh/authorized_keys /home/deploy/.ssh/
    chown -R deploy:deploy /home/deploy/.ssh
-   sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
-   systemctl reload ssh
+   chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/authorized_keys
    ```
-3. **Firewall: SSH and web only:**
+   Keep the root session open. From a second terminal, check
+   `ssh deploy@<server>` works.
+3. **No password logins.** sshd reads `/etc/ssh/sshd_config.d/*.conf`
+   before its main file, and the first value wins, so put the setting in
+   its own file there. Don't edit `sshd_config` itself: updates own it.
+   ```bash
+   cat > /etc/ssh/sshd_config.d/10-keys-only.conf <<'EOF'
+   # Keys only: no password logins (bg3-simulator runbook).
+   PasswordAuthentication no
+   KbdInteractiveAuthentication no
+   EOF
+   sshd -t && systemctl reload ssh
+   sshd -T | grep -iE '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|pubkeyauthentication) '
+   ```
+   Expect `passwordauthentication no`, `kbdinteractiveauthentication no`,
+   `permitrootlogin prohibit-password` and `pubkeyauthentication yes`.
+   From a new terminal, `ssh deploy@<server> whoami` prints `deploy`, and
+   `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password
+   deploy@<server>` fails with `Permission denied (publickey)`.
+4. **Firewall: SSH and web only:**
    ```bash
    ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
    ```
-4. **Docker:** use Docker's official apt repository
-   (docs.docker.com/engine/install/ubuntu), then `usermod -aG docker deploy`.
-5. **The code.** As `deploy`, clone the repository into
-   `/home/deploy/bg3-simulator`:
-   - while it's private, use a read-only deploy key: GitHub, Settings →
-     Deploy keys;
-   - check out `main`.
-6. **Settings:**
+5. **Docker,** from Docker's own apt repository. These are the commands
+   from docs.docker.com/engine/install/ubuntu (read 2026-12-07), without
+   `sudo`. Check that page first: it can change.
+   ```bash
+   apt install -y ca-certificates curl
+   install -m 0755 -d /etc/apt/keyrings
+   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+   chmod a+r /etc/apt/keyrings/docker.asc
+   tee /etc/apt/sources.list.d/docker.sources <<EOF
+   Types: deb
+   URIs: https://download.docker.com/linux/ubuntu
+   Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+   Components: stable
+   Architectures: $(dpkg --print-architecture)
+   Signed-By: /etc/apt/keyrings/docker.asc
+   EOF
+   apt update
+   apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+   docker run --rm hello-world && docker image rm hello-world
+   usermod -aG docker deploy
+   ```
+   The group applies from `deploy`'s next login. Being in the `docker`
+   group is as good as root, so guard the `deploy` key like root's.
+6. **The code.** As `deploy`, clone the repository into
+   `/home/deploy/bg3-simulator`. It's public, so HTTPS needs no key:
+   ```bash
+   git clone https://github.com/alexein777/bg3-simulator.git ~/bg3-simulator
+   cd ~/bg3-simulator && git log --oneline -1
+   ```
+   It should show GitHub's `main`. The server only reads from GitHub.
+7. **Settings:**
    ```bash
    cp deploy/.env.example deploy/.env
    ```
    Set `SITE_ADDRESS` to the domain, `SITE_URL` to `https://` and the
    domain (link previews need it), and any limits. `deploy/.env` is ignored
-   by git.
+   by git. Check that compose reads it:
+   ```bash
+   docker compose -f deploy/compose.yml config | grep -E 'SITE_(ADDRESS|URL)'
+   ```
 
 ### DNS
 
@@ -108,13 +153,29 @@ report says which build made it. The image can't read it itself: `.git`
 isn't copied into it. Without it, the footer shows the version and date
 only.
 
-Caddy gets the certificate on the first HTTPS request, which takes a few
-seconds.
+The first build took under a minute on L5's server (2 vCPU). Caddy gets
+the certificate as it starts, within seconds. Then check:
+
+```bash
+docker compose -f deploy/compose.yml logs web | grep -o '"msg":"certificate obtained successfully"[^}]*'
+curl -sI http://<domain> | head -3
+```
+
+The first shows `certificate obtained successfully` for the domain. The
+second shows `308 Permanent Redirect` to `https://<domain>/`. In a
+browser, the certificate is issued to the domain by Let's Encrypt, and the
+footer shows the commit.
 
 Then check visitor addresses: open the site from your phone on mobile data,
 and confirm its public address appears in the access log (the command is in
 "Day to day"). If every request shows `172.30.53.1`, the rate limit can't
-tell visitors apart: stop and fix that before launch.
+tell visitors apart: stop and fix that before launch. Find the phone's
+address at https://ipv4.icanhazip.com. An iPhone with iCloud Private Relay
+shows a different relay address to each site, so compare the range (L5:
+both were Cloudflare `104.28.x.x`). To be sure, count Docker addresses:
+`docker compose -f deploy/compose.yml logs web | grep -c
+'"client_ip":"172.30.53'` should print `0`. Then tag the deploy:
+`git tag deploy-YYYY-MM-DD`.
 
 ### Updating
 
