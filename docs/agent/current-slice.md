@@ -16,23 +16,19 @@ owner's identity on 2026-12-07.
 - **L1b, work caps** (`c126297`, `987f396`), done in between at the product
   owner's request: see [`L1b-work-caps.md`](../slices/L1b-work-caps.md) and
   `history.md` entry 38.
-- **Step 1, partly:** `bg3simulator.com` is bought (Cloudflare Registrar).
-  The product owner's SSH key is `~/.ssh/id_ed25519` (ed25519; the public
-  half is `~/.ssh/id_ed25519.pub`).
+- **Step 1:** `bg3simulator.com` is bought (Cloudflare Registrar). The
+  server `bg3sim-1` exists (Hetzner Cloud, 2026-12-07), at IPv4
+  `89.167.112.149`, with the product owner's SSH key `~/.ssh/id_ed25519`.
+  Everything up to `681d27b` is pushed to GitHub `main`.
 
 ## Next
 
-1. Walk the product owner through creating the server, one screen at a
-   time: Hetzner Cloud console → a project → Add server; location
-   Falkenstein, Nuremberg or Helsinki; Ubuntu 24.04; type CX23 (shared
-   vCPU, x86), or CAX11 (Arm) if CX23 can't be ordered; public IPv4 and
-   IPv6 on; paste `~/.ssh/id_ed25519.pub` as the SSH key; no volumes or
-   backups (the server keeps no data); name it `bg3sim-1`.
-2. Then L5 step 2, with approval: prepare the server per the runbook. The
-   product owner runs each command, or gives the agent SSH access.
-3. Step 3: Cloudflare DNS, an A record `bg3simulator.com` → the server's
-   IPv4, "DNS only" (grey cloud). No AAAA record yet (see the plan).
-4. On the server, `deploy/.env` gets `SITE_URL=https://bg3simulator.com`.
+1. L5 step 2, with approval: prepare the server per the runbook. The
+   product owner runs each command, or gives the agent SSH access (asked
+   2026-12-07).
+2. Step 3: Cloudflare DNS, an A record `bg3simulator.com` →
+   `89.167.112.149`, "DNS only" (grey cloud). No AAAA record yet (see the plan).
+3. On the server, `deploy/.env` gets `SITE_URL=https://bg3simulator.com`.
 
 ## Open
 
