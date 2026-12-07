@@ -1,8 +1,14 @@
 # L5: Launch
 
-**Status:** planned · **Size:** S (mostly steps, little code) · **Depends on:**
-L1–L4, and D18 answered. Every public-facing step needs the product owner's
-approval.
+**Status:** in progress (2026-12-07) · **Size:** S (mostly steps, little
+code) · **Depends on:** L1–L4, and D18 (answered 2026-12-07). Every
+public-facing step needs the product owner's approval.
+
+**Progress:**
+- **L5a, done (`f90d825`):** the site shows the D18 answers: the PayPal
+  donation link; feedback by GitHub issues or email in every footer; a
+  source code link; privacy questions by email.
+- **Next:** the product owner buys the domain and the server (step 1).
 
 ## Goal
 
@@ -71,5 +77,7 @@ coding agent. The runbook from L3 has the exact commands.
 
 ## Open questions
 
-All of D18. Also: whether to put Cloudflare's proxy in front (recommended,
-free).
+None: D18 is answered (see `decisions.md`). Cloudflare's proxy stays off at
+first, so Caddy gets its certificate directly and the logs show real
+visitor addresses. Turn it on if the site is attacked, and add it to the L1
+trusted proxies then.

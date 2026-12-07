@@ -13,7 +13,7 @@ agreement. Rules themselves are in
 - The application layer validates requests before execution, so client mistakes are 422. Execution failures are 500.
 - The metrics helpers were consolidated into `TurnSimulationMetrics.from_result` (R0). The notebook only reads metric attributes and `.summary`, so it's unaffected.
 
-**Decisions with the product owner** (D18 is open; the rest are answered)
+**Decisions with the product owner** (all answered)
 
 - **D19 (decided 2026-12-06): the second accent colour.** The product owner
   wanted a second accent for the charts and asked the agent to decide, on
@@ -31,27 +31,27 @@ agreement. Rules themselves are in
     `#068fa7` in print: against gold, ΔE 15 / 23 (colour-blind / normal) on
     screen, 18 / 21 in print. Gold itself sits above the validator's
     lightness band; that's deliberate, since it's the focus line.
-- **D18 (open, asked 2026-12-06): launching publicly.** The product owner is
-  considering a public site at its own domain, free to use, with a donation
-  link. The launch track (L1–L6, see the roadmap) needs these answers. The
-  agent's recommendation follows each one:
-  1. **Name and domain.** "Baldur's Gate" is a Wizards of the Coast
-     trademark, and BG3 is Larian Studios' game. Fan sites with BG3 in the
-     name are common (bg3.wiki), but a trademarked term in a domain carries
-     some risk, a little more once donations are taken. *Recommendation:* any
-     name, with the "unofficial fan project" disclaimer on every page (L4).
-     This isn't legal advice.
-  2. **Hosting.** *Recommendation:* one small fixed-price server (2 vCPU,
-     4 GB, for example Hetzner, about €4–8 a month). A fixed price means a
-     traffic spike makes the site slow, not the bill high. Not pay-per-use
-     serverless: the simulator is CPU-heavy.
-  3. **Donations.** Ko-fi, PayPal.me, Buy Me a Coffee or GitHub Sponsors. It's
-     a link only: no payment code on the site.
-  4. **Open source.** Make the GitHub repository public, and under which
-     licence? Optional; it lets players report bugs and send fixes.
-  5. **Public limits** (L1). *Recommendation:* keep Precise (100,000 turns),
-     with 10,000 turns per chart point and at most 20 chart ACs.
-  6. **Feedback channel** (L4): GitHub issues, an email address, or both.
+- **D18 (asked 2026-12-06, answered 2026-12-07): launching publicly.** A
+  public site at its own domain, free to use, with a donation link. The
+  answers:
+  1. **Name and domain:** "BG3 Simulator" at `bg3simulator.com` (the answer
+     said `b3simulator.com`, read as a typo; to confirm before buying). Both
+     were unregistered on 2026-12-07. The "unofficial fan project"
+     disclaimer is on every page (L4).
+  2. **Hosting:** Hetzner Cloud, chosen on the agent's advice: CX23 (2 vCPU,
+     4 GB, x86), about €5.49 a month plus €0.50 for the IPv4 address,
+     before VAT, after Hetzner's June 2026 price rise. If CX23 can't be
+     ordered, CAX11 (2 vCPU, 4 GB, ARM, about €5.99): the images and Python
+     wheels exist for ARM, but the first deploy would be the first test. The
+     domain at Cloudflare Registrar (at cost, about $11 a year, free WHOIS
+     privacy and DNS). Cloudflare's proxy stays off at first.
+  3. **Donations:** PayPal, `https://paypal.me/alexxmlad`.
+  4. **Open source:** the repository is public
+     (`github.com/alexein777/bg3-simulator`), under the MIT licence.
+  5. **Public limits:** as recommended: Precise (100,000 turns) kept, 10,000
+     turns per chart point, at most 20 chart ACs.
+  6. **Feedback:** GitHub issues, and email (`a.mladenovic96@gmail.com`).
+     Privacy questions go to email, since issues are public.
 
 - **D3:** Replace the deliberate "first die only" Halfling Luck rule (`bb36495`) with the BG3 patch 6+ behavior? **Approved and done 2026-11-07** (S3).
 - **D4:** Give each AC its own RNG, derived from the request seed? **Done 2026-11-08 (S6), for the API only.** Each AC starts a fresh `RNG(seed)`, so a chart point equals a `/turns` run at that AC. The change applies only to seeded `/sweep/ac` numbers. The notebook's `sweep_ac` is unchanged.
