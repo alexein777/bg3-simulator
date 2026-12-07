@@ -73,19 +73,32 @@ The first deploy's steps are in the runbook now (`deploy.md`, "On a
 server"), with today's lessons. Keep the same way of working: the PO runs
 each server command.
 
-L5's plan, steps 5–8, before any public post:
-1. **Uptime monitor:** a free one on `https://bg3simulator.com/health`
-   that emails the PO (they make the account), with one test alert.
-2. **Log retention** (see Open): settle it with the PO.
-3. **Cost on the server:** `python3 scripts/measure_click.py
-   https://bg3simulator.com` with `BG3SIM_RATE_PER_MINUTE=0` set briefly;
-   record it in `architecture.md`, and check `BG3SIM_MAX_TURN_COST`
-   against it.
-4. **Disk use,** then **the rollback drill** (runbook "Rolling back").
-5. **Soft launch** to a few players, then the wider launch. The PO asked
-   for a r/BG3Builds post on 2026-12-07, and the agent drafted it (the PO
-   keeps the text). The plan puts it after the soft launch; the timing is
-   the PO's call.
+**PO decision (2026-12-07):** post on r/BG3Builds today. Skip the soft
+launch; leave the rollback drill for later.
+
+Done before the post (2026-12-07):
+- **Uptime monitor:** UptimeRobot (free, the PO's account), HTTP(s) on
+  `https://bg3simulator.com/health` every 5 minutes, email alerts. A
+  temporary monitor on a 404 address sent the PO a test alert; it's
+  deleted.
+- **Cost on the server:** measured and recorded in `architecture.md`
+  ("Cost per click on the server"). The server is 1.2–1.5× the laptop.
+  `deploy/.env` on the server now sets `BG3SIM_MAX_TURN_COST=300`, so a
+  Precise run at the cap ends inside Caddy's 60 s; checked with
+  `printenv` and the smoke test. The rate limit is back at 60.
+- **Disk:** 7% of 75 GB; images about 1 GB, build cache 1.9 GB.
+
+Next:
+1. **Log retention, by 2026-12-21.** No log line can be older than 14
+   days before then, so the Privacy page holds until that date. A likely
+   fix: Docker's `journald` log driver with journald's
+   `MaxRetentionSec=14day`; decide with the PO.
+2. **After the post:** watch the 429, 502 and 503 counts and `docker
+   stats`. Many 503s mean more CPUs (a Hetzner resize, the PO's call).
+3. **The rollback drill** (runbook "Rolling back"), later.
+4. Maybe make 300 the code's default turn-cost cap, so a laptop matches
+   the server.
+5. Then close L5: its acceptance criteria, `history.md`, the slice index.
 
 ## Open
 
@@ -93,7 +106,5 @@ L5's plan, steps 5–8, before any public post:
   but Docker rotates them by size (3 × 10 MB), which can hold more than 14
   days at low traffic. Make them match before the soft launch: a change in
   the code or `compose.yml`, or the Privacy page, with the product owner.
-- **L1b's cost weights** were measured on the laptop. Re-measure on the
-  server (Next, 3).
 - **IPv6:** no AAAA record until "Check visitor addresses" shows real IPv6
   addresses (L3, runbook "DNS").

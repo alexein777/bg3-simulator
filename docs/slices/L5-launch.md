@@ -20,6 +20,12 @@ public-facing step needs the product owner's approval.
   certificate is valid, `http` redirects, and the smoke test passes. The
   runbook now has the lessons (Ubuntu 26.04, SSH settings in their own
   file, Docker's exact commands, the certificate checks).
+- **Step 5, mostly done (2026-12-07):** an UptimeRobot monitor on
+  `/health`, with a test alert received; the click cost measured on the
+  server, and the turn-cost cap set to 300 there; disk at 7%. Log
+  retention is due by 2026-12-21.
+- **The product owner's call (2026-12-07):** the r/BG3Builds post goes out
+  today, without the soft launch; the rollback drill (step 6) comes later.
 - Done first, at the product owner's request: S12, bonuses from gear and
   effects (`50575cf`, `71b2469`), and L1b, work caps (`c126297`).
 
