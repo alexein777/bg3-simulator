@@ -122,7 +122,9 @@ Commands run as root unless noted.
    ```
    Set `SITE_ADDRESS` to the domain, `SITE_URL` to `https://` and the
    domain (link previews need it), and any limits. `deploy/.env` is ignored
-   by git. Check that compose reads it:
+   by git. On a 2-vCPU server, set `BG3SIM_MAX_TURN_COST=300`, so a
+   Precise run at the cap ends inside Caddy's 60 s (`architecture.md`,
+   "Cost per click on the server"). Check that compose reads the file:
    ```bash
    docker compose -f deploy/compose.yml config | grep -E 'SITE_(ADDRESS|URL)'
    ```

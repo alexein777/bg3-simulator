@@ -303,6 +303,31 @@ npm run build       # typecheck + vite build to dist/ (gitignored)
 - **Caveat:** laptop cores aren't a server's. Rerun the script on the real
   server at launch (L5).
 
+### Cost per click on the server (measured 2026-12-07, L5)
+
+- **Setup:** `scripts/measure_click.py https://bg3simulator.com`, run on
+  the server itself (Hetzner, 2 vCPU x86, `BG3SIM_WORKERS` default), through
+  Caddy and TLS, the rate limit off for the run, the cache empty.
+- **Results:** each Precise click came after the Standard one, so it reused
+  the chart and cost only its run.
+
+| Example | Quick | Standard | Precise (run only) |
+|---|---|---|---|
+| Thief Rogue 4 | 0.34 s | 2.46 s | 3.44 s |
+| Agonising Warlock 5 | 0.17 s | 1.29 s | 1.80 s |
+| Warlock 5 + Fireball | 0.24 s | 2.10 s | 2.72 s |
+
+- A repeated click took 0.01–0.04 s (the cache).
+- **Compared with the laptop:** Precise runs take 1.2–1.3× as long as the
+  laptop's 1.5–2.7 s, and Standard clicks 0.9–1.5×. Allow 1.5×.
+- **The turn-cost cap:** the cost estimate is 1.0–1.5× the laptop's time,
+  so at the cap of 500 a Precise run could take 43–75 s on the server.
+  That's past Caddy's 60 s `response_header_timeout`: the visitor would get
+  an error while the run still held a slot. So the server sets
+  `BG3SIM_MAX_TURN_COST=300` in `deploy/.env`: 26–45 s at the cap. The
+  heaviest realistic turn measured, a Fighter 12 at 129 µs, stays well
+  under it.
+
 ### Engine (measured 2026-11-07, default single-attack plan)
 
 | Turns | Pre-refactor, idle machine | Refactored vs pre-refactor, same load |
