@@ -149,7 +149,7 @@ Each layer has its own hierarchy:
   `ServerBusyError` (`api/throttle.py`)
 
 `SimulationService` checks n_turns, the AC values, plan-vs-budget and the
-request limits (`RequestLimits`, L1) **before** executing, raising
+request limits (`RequestLimits`, L1, including the turn's cost, L1b) **before** executing, raising
 `UseCaseValidationError`. Only failures during execution become
 `UseCaseExecutionError`, except a crashed sweep worker, which is
 `UseCaseUnavailableError`: the pool has replaced itself, so a retry works.
@@ -163,15 +163,20 @@ Errors worth retrying carry `retry_after` (seconds); the handler sends it as a
 | `InvalidInputError` (domain constructors, dice labels) | 422 | `invalid_input` |
 | Domain `ValidationError` (if one escapes) | 422 | `validation_error` |
 | `UseCaseValidationError` (bad parameters, plan over budget, over a request limit) | 422 | `use_case_validation_error` |
+| A body over `BG3SIM_MAX_BODY_BYTES` (`BodySizeLimit`, before parsing) | 413 | `request_too_large` |
 | `UseCaseExecutionError` | 500 | `use_case_execution_error` |
 | `RateLimitedError` (a client over its requests per minute) | 429 + `Retry-After` | `rate_limited` |
 | `ServerBusyError` (no simulation slot within the queue time) | 503 + `Retry-After: 5` | `server_busy` |
 | `UseCaseUnavailableError` (a sweep worker died; the pool was replaced) | 503 + `Retry-After: 1` | `service_unavailable` |
 
-## Server limits and the result cache (L1, L2; `api/settings.py`)
+## Server limits and the result cache (L1, L1b, L2; `api/settings.py`)
 
 A simulation request goes through, in order:
 
+0. **The body's size** (`BodySizeLimit` in `api/body_limit.py`, L1b): the
+   body is read up to `BG3SIM_MAX_BODY_BYTES` before anything parses it;
+   over it, a 413. The app's largest request is about 48 KB (a test in
+   `compile.test.ts` keeps it under 64 KB).
 1. **The client's rate limit** (`limit_rate` in `api/dependencies.py`, a
    one-minute sliding window per address, `RateLimiter`). Cached answers
    count too. Behind a trusted proxy, the address is the last one in
@@ -184,6 +189,14 @@ A simulation request goes through, in order:
    held while it simulates. A request waits at most `BG3SIM_QUEUE_SECONDS`
    for one.
 4. **The service's request limits** (`RequestLimits`), then the simulation.
+   One of them is the turn's estimated cost (L1b): `TurnWork.of(plan)`
+   counts, over every roll of a turn, its attack rolls and saves, to-hit and
+   damage parts, and dice, and which take Great Weapon Fighting or Savage
+   Attacker. `cost` weighs them in estimated microseconds a turn (weights in
+   `application/limits.py`, measured 2026-12-07; it errs high, at 1.0–1.5×
+   the measured time). Over `BG3SIM_MAX_TURN_COST` (500), a 422 says how
+   far over it is and what to remove. Counts alone couldn't do this: a part
+   costs about 1 µs, or about 4.5 µs when its dice take those modifiers.
 
 `/health` is not limited. All state is in memory, which holds because the API runs as one
 process (L3 keeps it that way); parallelism comes from the sweep pool
@@ -281,6 +294,12 @@ npm run build       # typecheck + vite build to dist/ (gitignored)
   about 4.5 CPU-seconds. Two CPUs serve about 25 new Standard clicks a
   minute, or half that with A pinned.
 - **Decision:** charts stay at 10,000 turns per AC (D9).
+- **Heavier turns** (L1b, 2026-12-07, one process): the examples cost
+  12–29 µs a turn; a Fighter 12 with Action Surge, Bless, Hunter's Mark, GWM
+  and two bonuses, 129 µs; two custom spells of 10 rolls of 20d12, 226 µs.
+  At the turn-cost cap (500), a Precise run is about 50 s of CPU and a chart
+  about 65 CPU-seconds, about 35 s on two workers. Before L1b, a turn had no
+  bound.
 - **Caveat:** laptop cores aren't a server's. Rerun the script on the real
   server at launch (L5).
 

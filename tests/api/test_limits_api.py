@@ -1,26 +1,32 @@
 """
-Request limits over HTTP (roadmap L1): caps are 422s, a full server is a 503
-and a busy client a 429, each with a message for the player and, when it's
-worth retrying, a Retry-After header.
+Request limits over HTTP (roadmap L1, L1b): caps are 422s, a body over its
+size cap a 413, a full server a 503 and a busy client a 429, each with a
+message for the player and, when it's worth retrying, a Retry-After header.
 """
 
+import json
 from concurrent.futures import Executor
 from concurrent.futures.process import BrokenProcessPool
 from ipaddress import ip_network
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from bg3sim.api.app import create_app
+from bg3sim.api.mappers import to_turn_plan
+from bg3sim.api.schemas.simulation import TurnPlanRequestSchema
 from bg3sim.api.settings import ServerSettings
-from bg3sim.application.limits import RequestLimits
+from bg3sim.application.limits import RequestLimits, TurnWork
 
 TURNS_URL = '/api/v1/simulations/turns'
 SWEEP_URL = '/api/v1/simulations/sweep/ac'
 # The default plan: cheap to simulate.
 RUN = {'target_ac': 16, 'iterations': 20, 'seed': 1}
 SWEEP = {'ac_values': [12, 16], 'iterations': 20, 'seed': 1}
+JSON_HEADERS = {'Content-Type': 'application/json'}
+FIXTURES = Path(__file__).resolve().parents[2] / 'frontend/src/features/build/fixtures'
 
 
 def _app(**settings: Any) -> FastAPI:
@@ -50,6 +56,50 @@ def test_requests_over_the_caps_are_422s_saying_what_the_limit_is() -> None:
     assert too_wide.status_code == 422
     assert (
         _error(too_wide)[1] == 'A chart can cover at most 2 ACs; this one asked for 3.'
+    )
+
+
+def test_a_turn_over_the_cost_cap_is_a_422_on_both_routes() -> None:
+    client = TestClient(_app(limits=RequestLimits(max_turn_cost=5)))
+
+    for url, body in ((TURNS_URL, RUN), (SWEEP_URL, SWEEP)):
+        response = client.post(url, json=body)
+
+        assert response.status_code == 422
+        code, message = _error(response)
+        assert code == 'use_case_validation_error'
+        assert message.startswith('This turn is too big to simulate: about ')
+        assert message.endswith('Remove some attacks, bonuses or dice.')
+
+
+def test_every_example_costs_a_small_part_of_the_default_cap() -> None:
+    client = TestClient(_app())
+
+    for fixture in sorted(FIXTURES.glob('*.request.json')):
+        request = json.loads(fixture.read_text())
+        plan = to_turn_plan(TurnPlanRequestSchema.model_validate(request['plan']))
+
+        # 16-31 a turn, against a cap of 500.
+        assert TurnWork.of(plan).cost < 50, fixture.name
+        assert (
+            client.post(TURNS_URL, json={**request, 'iterations': 20}).status_code
+            == 200
+        )
+
+
+def test_a_body_over_the_size_cap_is_a_413_before_it_is_parsed() -> None:
+    client = TestClient(_app(max_body_bytes=1024))
+    # Padded with spaces, which JSON allows: the size is all that changes.
+    at_cap = json.dumps(RUN).ljust(1024).encode()
+
+    served = client.post(TURNS_URL, content=at_cap, headers=JSON_HEADERS)
+    refused = client.post(TURNS_URL, content=at_cap + b' ', headers=JSON_HEADERS)
+
+    assert served.status_code == 200
+    assert refused.status_code == 413
+    assert _error(refused) == (
+        'request_too_large',
+        'The request is too large: the most is 1 KB.',
     )
 
 

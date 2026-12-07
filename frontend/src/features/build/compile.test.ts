@@ -37,6 +37,7 @@ import {
     addAttack,
     addSpell,
     equipMainHand,
+    fillTurn,
     setOffHand,
     setRollMode,
     setSpell,
@@ -49,6 +50,7 @@ import {
     updateFeats,
     updateTargetSave,
     updateMainHand,
+    updateOffHandWeapon,
     updateSpellBonuses,
     updateTurn,
     updateWeaponBonuses,
@@ -64,7 +66,15 @@ import {
     type WeaponAttack,
 } from './model';
 import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
-import { fullCasterMaxSlot, type BonusDie } from './rules';
+import {
+    MAX_ATTACKS_PER_ACTION,
+    MAX_BONUS_DICE,
+    MAX_BONUS_FLAT,
+    MAX_BONUS_ROWS,
+    MAX_NAME_LENGTH,
+    fullCasterMaxSlot,
+    type BonusDie,
+} from './rules';
 import type { CustomSave, CustomSpell, SpellAttack, SpellId } from './spells';
 import { weaponById } from './weapons';
 
@@ -1224,6 +1234,32 @@ describe('bonuses from gear and effects (S12)', () => {
         expect(spellSaveDc(geared)).toBe(8 + 3 + 4 + 3);
         expect(compiled.save.dc).toBe(18);
         expect(compiled.save.damage.components).toHaveLength(1);
+    });
+});
+
+describe('the request size (L1b)', () => {
+    test("the largest turn the app allows stays far under the server's 128 KB body cap", () => {
+        // Every list full, every name and number at its most, on 8 weapon attacks.
+        const name = 'x'.repeat(MAX_NAME_LENGTH);
+        const full = <T,>(row: T): T[] => Array.from({ length: MAX_BONUS_ROWS }, () => row);
+        const roll = { name, count: MAX_BONUS_DICE, die: 'd20', flat: MAX_BONUS_FLAT } as const;
+        const extra = full<ExtraDamage>({ ...roll, damageType: 'lightning' });
+        const geared = updateWeaponBonuses(
+            updateOffHandWeapon(updateMainHand(ROGUE, { extraDamage: extra }), { extraDamage: extra }),
+            { toHit: full<AttackRollBonus>(roll), extraDamage: extra },
+        );
+        const build = fillTurn(
+            updateTurn(updateCharacter(geared, { attacksPerAction: MAX_ATTACKS_PER_ACTION, fastHands: true }), {
+                actionSurge: true,
+                blessed: true,
+            }),
+        );
+
+        const body = JSON.stringify(buildRequest(build, DEFAULT_SCENARIO, DEFAULT_RUN_SETTINGS));
+
+        expect(build.turn.attacks).toHaveLength(8);
+        // Over the cap, the server would answer 413 before its clearer 422 on the turn's cost.
+        expect(body.length).toBeLessThan(64 * 1024);
     });
 });
 

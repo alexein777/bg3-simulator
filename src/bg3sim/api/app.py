@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from bg3sim.api.body_limit import BodySizeLimit
 from bg3sim.api.exceptions import register_exception_handlers
 from bg3sim.api.result_cache import ResultCache
 from bg3sim.api.routers.health import router as health_router
@@ -98,6 +99,8 @@ def create_app(
         resolved.cache_entries
     )
     app.state.sweep_cache = ResultCache[AcSweepResponseSchema](resolved.cache_entries)
+    # Added first, so it runs inside CORS: a 413 still gets the CORS headers.
+    app.add_middleware(BodySizeLimit, max_bytes=resolved.max_body_bytes)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_resolve_cors_origins(),

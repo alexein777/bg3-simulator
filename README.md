@@ -42,6 +42,8 @@ uv run --locked --extra dev uvicorn bg3sim.api.app:app --reload --reload-dir src
   | `BG3SIM_MAX_TURNS` | 100000 | turns in one run |
   | `BG3SIM_MAX_SWEEP_TURNS` | 10000 | turns per AC in a chart |
   | `BG3SIM_MAX_SWEEP_ACS` | 20 | ACs in one chart |
+  | `BG3SIM_MAX_TURN_COST` | 500 | one turn's estimated cost to simulate, in microseconds (its attack rolls, parts and dice) |
+  | `BG3SIM_MAX_BODY_BYTES` | 131072 | a request's size (128 KB); over it, 413 |
   | `BG3SIM_MAX_CONCURRENT` | one per sweep worker, at least 2 | simulations at once |
   | `BG3SIM_QUEUE_SECONDS` | 10 | wait for a free slot before "busy" (503) |
   | `BG3SIM_RATE_PER_MINUTE` | 60 | simulation requests per client a minute; `0` turns it off |

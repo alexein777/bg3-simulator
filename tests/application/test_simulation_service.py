@@ -261,7 +261,45 @@ def test_the_default_limits_fit_everything_the_app_sends() -> None:
         SERVICE.simulate_turns(_turn_request(n_turns=100_001))
 
 
-@pytest.mark.parametrize('field', ['max_turns', 'max_sweep_turns', 'max_sweep_acs'])
+# --- Turn cost (roadmap L1b) -----------------------------------------------------
+
+# The test plan's two rapier attacks cost an estimated 12.4 (TurnWork.cost).
+TOO_BIG = (
+    'This turn is too big to simulate: about {times} times what the server '
+    'allows. It makes 2 attack rolls or saves, with 4 to-hit and damage parts '
+    'and 2 dice in all. Remove some attacks, bonuses or dice.'
+)
+
+
+def test_a_turn_within_the_cost_cap_is_served() -> None:
+    service = SimulationService(limits=RequestLimits(max_turn_cost=13))
+
+    assert service.simulate_turns(_turn_request()).sample_size == 300
+    assert len(service.sweep_ac(_sweep_request()).rows) == 3
+
+
+@pytest.mark.parametrize(
+    ('cap', 'times'),
+    # Rounded up to a tenth: 12.4 / 12 is 1.03, which reads 1.1, not 1.0.
+    [(6, '2.1'), (12, '1.1')],
+)
+def test_a_turn_over_the_cost_cap_is_refused_on_both_routes(
+    cap: int, times: str
+) -> None:
+    service = SimulationService(limits=RequestLimits(max_turn_cost=cap))
+
+    for call in (
+        lambda: service.simulate_turns(_turn_request()),
+        lambda: service.sweep_ac(_sweep_request()),
+    ):
+        with pytest.raises(UseCaseValidationError) as exc_info:
+            call()
+        assert str(exc_info.value) == TOO_BIG.format(times=times)
+
+
+@pytest.mark.parametrize(
+    'field', ['max_turns', 'max_sweep_turns', 'max_sweep_acs', 'max_turn_cost']
+)
 def test_limits_must_be_positive(field: str) -> None:
     with pytest.raises(ValueError, match=f'{field} must be at least 1'):
         RequestLimits(**{field: 0})

@@ -1,3 +1,4 @@
+import math
 from collections.abc import Sequence
 from concurrent.futures import BrokenExecutor, Executor
 
@@ -15,7 +16,7 @@ from bg3sim.application.exceptions import (
     UseCaseUnavailableError,
     UseCaseValidationError,
 )
-from bg3sim.application.limits import RequestLimits
+from bg3sim.application.limits import RequestLimits, TurnWork
 from bg3sim.domain.exceptions import DomainError, TurnPlanValidationError
 from bg3sim.domain.turns import TurnBudgetSpec, TurnPlan
 from bg3sim.domain.validation import validate_turn_plan
@@ -61,6 +62,7 @@ class SimulationService:
         if request.target_ac <= 0:
             raise UseCaseValidationError('target_ac must be positive')
         _validate_plan_fits_budget(request.plan, request.budget_spec)
+        _validate_turn_cost(request.plan, self._limits)
 
         try:
             # Folded turn by turn: the run's results are never all in memory.
@@ -102,6 +104,7 @@ class SimulationService:
                 f'this one asked for {len(request.ac_values)}.'
             )
         _validate_plan_fits_budget(request.plan, request.budget_spec)
+        _validate_turn_cost(request.plan, limits)
 
         try:
             # One fresh RNG(seed) per AC (D4): a row equals simulate_turns at
@@ -147,6 +150,21 @@ def _validate_ac_values(ac_values: Sequence[int]) -> None:
         raise UseCaseValidationError('ac_values cannot be empty')
     if any(ac <= 0 for ac in ac_values):
         raise UseCaseValidationError('ac_values must all be positive')
+
+
+def _validate_turn_cost(plan: TurnPlan, limits: RequestLimits) -> None:
+    """Refuse a turn that costs more to simulate than the cap allows (L1b)."""
+    work = TurnWork.of(plan)
+    if work.cost <= limits.max_turn_cost:
+        return
+    # Rounded up, so a turn just over the cap never reads as "1.0 times".
+    times = math.ceil(work.cost / limits.max_turn_cost * 10) / 10
+    raise UseCaseValidationError(
+        f'This turn is too big to simulate: about {times:.1f} times what the '
+        f'server allows. It makes {work.rolls:,} attack rolls or saves, with '
+        f'{work.parts:,} to-hit and damage parts and {work.dice:,} dice in all. '
+        'Remove some attacks, bonuses or dice.'
+    )
 
 
 def _validate_plan_fits_budget(plan: TurnPlan, budget_spec: TurnBudgetSpec) -> None:
