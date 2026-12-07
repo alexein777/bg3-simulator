@@ -227,10 +227,15 @@ The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
       die, extra damage on a hit (dice or flat), and a spell save DC bonus,
       e.g. Arcane Acuity. Extra damage can be flat everywhere. The pytest
       `-q` default is gone (`2db5b44`).
+    - **S12 follow-up** (`71b2469`), at the product owner's request: each
+      bonus is a named row of typed dice (d4 to d20) plus a flat amount, at
+      most 10 rows per list; each attack card lists its bonuses in small
+      print. `CLAUDE.md` no longer lists D18 as open (`01d7a0c`).
     - **Verified:** frontend typecheck, 535 tests and the build; headless
       Chromium at 1280 and 390 px on the compose site (a Warlock with +2 to
       hit and 2 radiant per beam: 2.78 per turn from the bonus, against 2.8
-      expected); the smoke test.
+      expected); the smoke test. The follow-up: 547 tests, and Staff of
+      Fire 2d6 per beam at 11.23 per turn, against 11.2 expected.
 
 ## Fixed issues
 

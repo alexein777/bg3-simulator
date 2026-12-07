@@ -1,6 +1,6 @@
 # S12: Bonuses from gear and effects
 
-**Status:** done (2026-12-07, `50575cf`) · **Size:** M · **Depends on:** nothing
+**Status:** done (2026-12-07, `50575cf`; follow-up `71b2469`) · **Size:** M · **Depends on:** nothing
 (the API already takes any attack-roll and damage components). Added before
 L5's deploy, at the product owner's request.
 
@@ -41,6 +41,9 @@ extra damage dice, Bless, Hex and Hunter's Mark.
 
 ## Design
 
+As first built. The follow-up at the end replaces the bonus shapes with
+named rows of typed dice.
+
 - `model.ts`: `Build.bonuses = { weapons, spells }`. Each group has
   `attackRoll` (0–10), `attackDie` (`none`, 1d4–1d12) and `extraDamage`;
   spells also `saveDc` (0–10). `ExtraDamage.dice` becomes `amount`: dice
@@ -77,3 +80,39 @@ extra damage dice, Bless, Hex and Hunter's Mark.
 
 None. The design (bonuses by group, not per card) was the agent's call,
 delegated by the product owner.
+
+## Follow-up: typed amounts, names, and the cards (`71b2469`)
+
+The product owner (2026-12-07), after trying S12:
+
+- "Why not allow users to type flat bonus and type the number of dice (but
+  be constrained to only select d4, d6, d8, d10, d12 and d20 dice)?"
+- Custom attacks, spells and bonuses should have optional names, to
+  remember what each one is.
+- Bonuses should be visible on the turn's attack cards, in a smaller font.
+
+What changed:
+
+- **Rows:** each group is a list of rows, not one value of each kind.
+  Weapon attacks: `toHit` and `extraDamage`. Spells: also `saveDc`.
+- **Amounts:** a row is 0–20 dice of d4, d6, d8, d10, d12 or d20, plus a flat
+  0–20 (`BonusRoll`). A save DC row is a flat 0–20. A weapon's own extra
+  damage uses the same rows.
+- **Names:** every row has an optional name (up to 60 characters). A named
+  row is its own source in the request, so the breakdown shows it by name.
+  Custom spell attacks and custom save spells already had optional names.
+- **Cards:** each attack card, in the app and the report, lists its bonuses
+  in small print: "Bonuses: Arcane Acuity +3 to hit · Staff of Fire +2d6
+  fire".
+- **Limits:** at most 10 rows per list, so the cost of a click stays
+  bounded. A row with 0 dice and 0 flat is left out of the request.
+- **Saved builds:** a weapon's extra damage saved before S12 as `dice`
+  becomes a row. S12's first shape (`amount`, `attackRoll`) was never
+  pushed, so it isn't migrated: such a save loads with a notice and keeps a
+  copy, as any unreadable part does.
+
+Verified: frontend typecheck, 547 tests and the build. Headless Chromium on
+the compose site, at 1280 and 390 px: no overflow and no console errors. A
+Warlock run, +10 to hit against AC 16, so each beam hits 75% and crits 5%:
+Staff of Fire 2d6 gave 11.23 per turn (2 × 0.80 × 7 = 11.2 expected); a flat
+2 radiant gave 3.00 (2 × 0.75 × 2 = 3.0). The smoke test passed.

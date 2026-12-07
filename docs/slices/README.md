@@ -14,7 +14,7 @@ plans.
 | L4 | [Public pages](L4-public-pages.md) | done (2026-12-06, last commit `460f358`) |
 | L5 | [Launch](L5-launch.md) | in progress: D18 answered, L5a (site links) done; next the domain and server |
 | L6 | [Share links](L6-share-links.md) | planned |
-| S12 | [Bonuses from gear and effects](S12-bonuses.md) | done (2026-12-07, `50575cf`) |
+| S12 | [Bonuses from gear and effects](S12-bonuses.md) | done (2026-12-07, `50575cf`; follow-up `71b2469`) |
 
 Slices before these (R0, S1–S11, P1–P2, E1, R1, U1–U2) were planned in the
 old single roadmap file. Their outcomes are in

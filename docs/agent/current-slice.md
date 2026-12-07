@@ -9,9 +9,9 @@
 
 - **L5a, the site's D18 settings** (`f90d825`): PayPal donations; feedback
   by GitHub issues or email in every footer; a source code link.
-- **S12, bonuses from gear and effects** (`50575cf`), done in between at the
-  product owner's request: see [`S12-bonuses.md`](../slices/S12-bonuses.md)
-  and `history.md` entry 37.
+- **S12, bonuses from gear and effects** (`50575cf`, follow-up `71b2469`),
+  done in between at the product owner's request: see
+  [`S12-bonuses.md`](../slices/S12-bonuses.md) and `history.md` entry 37.
 - **Step 1, partly:** `bg3simulator.com` is bought (Cloudflare Registrar).
   The product owner's SSH key is `~/.ssh/id_ed25519` (ed25519; the public
   half is `~/.ssh/id_ed25519.pub`).
@@ -37,5 +37,9 @@
 - The Privacy page says logs are deleted after 14 days, but Docker rotates
   them by size (3 × 10 MB), which can hold more than 14 days at low traffic.
   L5 step 5 must make the retention match.
-- `CLAUDE.md` "Ask first" still lists D18 as open product decisions; it
-  needs the product owner's approval to change.
+- **Before launch:** the API has no cap on damage or attack-bonus components
+  per attack, or on request size, and no time limit on a run. The app caps
+  every input (S12's follow-up added at most 10 bonus rows per list), but a
+  direct POST can send far heavier work, and the gate only limits how many
+  run at once. Propose an L1-style cap (e.g. components per attack, dice per
+  turn, body size) before the site is public.
