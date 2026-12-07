@@ -1,12 +1,14 @@
-import { NumberStepper } from '../../../components/ui/NumberStepper';
 import { Panel } from '../../../components/ui/Panel';
-import { SelectField } from '../../../components/ui/SelectField';
-import { updateSpellBonuses, updateWeaponBonuses, type Build } from '../model';
-import { ATTACK_ROLL_DICE, MAX_GEAR_BONUS, type AttackRollDie } from '../rules';
-import { ExtraDamageList } from './ExtraDamageList';
+import {
+    NEW_ATTACK_ROLL_BONUS,
+    NEW_EXTRA_DAMAGE,
+    NEW_SAVE_DC_BONUS,
+    updateSpellBonuses,
+    updateWeaponBonuses,
+    type Build,
+} from '../model';
+import { AddRowButton, AttackRollBonusRows, ExtraDamageRows, SaveDcBonusRows } from './BonusRows';
 import type { BuildUpdater } from './types';
-
-const ATTACK_DIE_OPTIONS = ATTACK_ROLL_DICE.map((die) => ({ value: die, label: die === 'none' ? 'None' : die }));
 
 type BonusesPanelProps = {
     build: Build;
@@ -16,76 +18,89 @@ type BonusesPanelProps = {
 /** What gear and effects add to every weapon attack, and to every spell (S12). */
 export function BonusesPanel({ build, update }: BonusesPanelProps) {
     const { weapons, spells } = build.bonuses;
+    const setWeapons = (changes: Parameters<typeof updateWeaponBonuses>[1]) =>
+        update((b) => updateWeaponBonuses(b, changes));
+    const setSpells = (changes: Parameters<typeof updateSpellBonuses>[1]) =>
+        update((b) => updateSpellBonuses(b, changes));
 
     return (
         <Panel title="Other bonuses" subtitle="From gear and effects, such as a ring or Arcane Acuity">
             <p className="hint">
                 Add only what the build doesn't set elsewhere: enchantment and a weapon's own extra damage are
-                under Equipment, and Bless, Hex and Hunter's Mark under Turn.
+                under Equipment, and Bless, Hex and Hunter's Mark under Turn. Each bonus is dice plus a flat
+                amount, such as 2d6 + 3; set the dice to 0 for a flat amount only.
             </p>
 
             <h3 className="section-title">Weapon attacks</h3>
             <div className="bonus-group">
-                <div className="grid-2">
-                    <NumberStepper
-                        id="weapon-attack-bonus"
-                        label="Attack roll bonus"
-                        value={weapons.attackRoll}
-                        min={0}
-                        max={MAX_GEAR_BONUS}
-                        onChange={(attackRoll) => update((b) => updateWeaponBonuses(b, { attackRoll }))}
+                <AttackRollBonusRows
+                    idPrefix="weapon-to-hit"
+                    label="Weapon attack roll bonus"
+                    example="my gloves"
+                    rows={weapons.toHit}
+                    onChange={(toHit) => setWeapons({ toHit })}
+                />
+                <ExtraDamageRows
+                    idPrefix="weapon-damage"
+                    label="Extra weapon damage"
+                    example="my ring"
+                    rows={weapons.extraDamage}
+                    onChange={(extraDamage) => setWeapons({ extraDamage })}
+                />
+                <div className="bonus-adds">
+                    <AddRowButton
+                        label="+ Attack roll bonus"
+                        rows={weapons.toHit}
+                        onAdd={() => setWeapons({ toHit: [...weapons.toHit, NEW_ATTACK_ROLL_BONUS] })}
                     />
-                    <SelectField
-                        id="weapon-attack-die"
-                        label="Attack roll die"
-                        value={weapons.attackDie}
-                        options={ATTACK_DIE_OPTIONS}
-                        onChange={(die) => update((b) => updateWeaponBonuses(b, { attackDie: die as AttackRollDie }))}
+                    <AddRowButton
+                        label="+ Extra damage on a weapon hit"
+                        rows={weapons.extraDamage}
+                        onAdd={() => setWeapons({ extraDamage: [...weapons.extraDamage, NEW_EXTRA_DAMAGE] })}
                     />
                 </div>
-                <ExtraDamageList
-                    idPrefix="weapon-bonus"
-                    label="Extra weapon damage"
-                    addLabel="+ Extra damage on a weapon hit"
-                    items={weapons.extraDamage}
-                    onChange={(extraDamage) => update((b) => updateWeaponBonuses(b, { extraDamage }))}
-                />
             </div>
 
             <h3 className="section-title">Spells</h3>
             <div className="bonus-group">
-                <div className="grid-2">
-                    <NumberStepper
-                        id="spell-attack-bonus"
-                        label="Spell attack roll bonus"
-                        value={spells.attackRoll}
-                        min={0}
-                        max={MAX_GEAR_BONUS}
-                        onChange={(attackRoll) => update((b) => updateSpellBonuses(b, { attackRoll }))}
+                <AttackRollBonusRows
+                    idPrefix="spell-to-hit"
+                    label="Spell attack roll bonus"
+                    example="Arcane Acuity"
+                    rows={spells.toHit}
+                    onChange={(toHit) => setSpells({ toHit })}
+                />
+                <SaveDcBonusRows
+                    idPrefix="spell-save-dc"
+                    label="Spell save DC bonus"
+                    example="Arcane Acuity"
+                    rows={spells.saveDc}
+                    onChange={(saveDc) => setSpells({ saveDc })}
+                />
+                <ExtraDamageRows
+                    idPrefix="spell-damage"
+                    label="Extra spell damage"
+                    example="my staff"
+                    rows={spells.extraDamage}
+                    onChange={(extraDamage) => setSpells({ extraDamage })}
+                />
+                <div className="bonus-adds">
+                    <AddRowButton
+                        label="+ Spell attack roll bonus"
+                        rows={spells.toHit}
+                        onAdd={() => setSpells({ toHit: [...spells.toHit, NEW_ATTACK_ROLL_BONUS] })}
                     />
-                    <SelectField
-                        id="spell-attack-die"
-                        label="Spell attack roll die"
-                        value={spells.attackDie}
-                        options={ATTACK_DIE_OPTIONS}
-                        onChange={(die) => update((b) => updateSpellBonuses(b, { attackDie: die as AttackRollDie }))}
+                    <AddRowButton
+                        label="+ Spell save DC bonus"
+                        rows={spells.saveDc}
+                        onAdd={() => setSpells({ saveDc: [...spells.saveDc, NEW_SAVE_DC_BONUS] })}
                     />
-                    <NumberStepper
-                        id="spell-save-dc-bonus"
-                        label="Spell save DC bonus"
-                        value={spells.saveDc}
-                        min={0}
-                        max={MAX_GEAR_BONUS}
-                        onChange={(saveDc) => update((b) => updateSpellBonuses(b, { saveDc }))}
+                    <AddRowButton
+                        label="+ Extra damage on a spell hit"
+                        rows={spells.extraDamage}
+                        onAdd={() => setSpells({ extraDamage: [...spells.extraDamage, NEW_EXTRA_DAMAGE] })}
                     />
                 </div>
-                <ExtraDamageList
-                    idPrefix="spell-bonus"
-                    label="Extra spell damage"
-                    addLabel="+ Extra damage on a spell hit"
-                    items={spells.extraDamage}
-                    onChange={(extraDamage) => update((b) => updateSpellBonuses(b, { extraDamage }))}
-                />
                 <p className="hint">
                     Arcane Acuity gives +1 to spell attack rolls and the spell save DC for each turn it has left, up
                     to +10. Extra spell damage is added to each spell attack roll that hits (each Eldritch Blast

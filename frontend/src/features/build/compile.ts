@@ -17,8 +17,10 @@ import type {
     TurnSimulationRequest,
     TurnStepRequest,
 } from '../../api/types';
+import { isEmptyRoll, poolLabel } from './bonuses';
 import type {
     AttackBonuses,
+    AttackRollBonus,
     Build,
     Character,
     Defense,
@@ -51,7 +53,6 @@ import {
     TARGET_DAMAGE_TYPES,
     abilityModifier,
     formatModifier,
-    isFlatAmount,
     proficiencyBonus,
 } from './rules';
 import {
@@ -82,52 +83,68 @@ export const SNEAK_ATTACK: SourceRefRequest = { kind: 'class_feature', name: 'Sn
 const AGONISING_BLAST: SourceRefRequest = { kind: 'class_feature', name: 'Agonising Blast' };
 export const HEX: SourceRefRequest = { kind: 'spell', name: 'Hex' };
 export const HUNTERS_MARK: SourceRefRequest = { kind: 'spell', name: "Hunter's Mark" };
-const WEAPON_BONUSES: SourceRefRequest = { kind: 'other', name: 'Weapon attack bonuses' };
-const SPELL_BONUSES: SourceRefRequest = { kind: 'other', name: 'Spell attack bonuses' };
-
-/** A group's attack roll bonus and die from gear and effects (S12). */
-function gearAttackBonus(source: SourceRefRequest, bonuses: AttackBonuses): AttackBonusComponentRequest[] {
-    const components: AttackBonusComponentRequest[] = [];
-    if (bonuses.attackRoll !== 0) {
-        components.push({ source, flat: bonuses.attackRoll, pool_label: null });
-    }
-    if (bonuses.attackDie !== 'none') {
-        components.push({ source, flat: 0, pool_label: bonuses.attackDie });
-    }
-    return components;
+/** A group's attack roll bonuses from gear and effects (S12), each under its name, if any. */
+function gearAttackBonus(fallbackName: string, bonuses: readonly AttackRollBonus[]): AttackBonusComponentRequest[] {
+    return bonuses
+        .filter((bonus) => !isEmptyRoll(bonus))
+        .map((bonus) => ({
+            source: { kind: 'other', name: bonus.name.trim() || fallbackName },
+            flat: bonus.flat,
+            pool_label: poolLabel(bonus),
+        }));
 }
 
 /**
- * One row of extra damage on a hit. Dice take the attack's dice modifiers and
- * double on a crit; a flat amount is added once and has no dice to modify.
+ * One row of extra damage on a hit: its dice plus its flat amount. The dice
+ * take the attack's dice modifiers and double on a crit; the flat amount is
+ * added once. Null for a row that adds nothing.
  */
 function extraDamageComponent(
     source: SourceRefRequest,
     extra: ExtraDamage,
     diceModifiers: DamageDiceModifier[],
-): DamageComponentRequest {
-    const flat = isFlatAmount(extra.amount);
+): DamageComponentRequest | null {
+    if (isEmptyRoll(extra)) {
+        return null;
+    }
+    const pool = poolLabel(extra);
     return {
         source,
-        flat_bonus: flat ? Number(extra.amount) : 0,
-        pool_label: flat ? null : extra.amount,
+        flat_bonus: extra.flat,
+        pool_label: pool,
         damage_type: extra.damageType,
-        dice_modifiers: flat ? [] : diceModifiers,
+        dice_modifiers: pool === null ? [] : diceModifiers,
     };
 }
 
-/** Extra damage from a group's gear and effects (S12), as its own source per damage type. */
+/** Extra damage rows, each under its name, or `fallbackName` for its type. */
+function extraDamageComponents(
+    kind: SourceRefRequest['kind'],
+    fallbackName: (extra: ExtraDamage) => string,
+    rows: readonly ExtraDamage[],
+    diceModifiers: DamageDiceModifier[],
+): DamageComponentRequest[] {
+    return rows.flatMap((extra) => {
+        const component = extraDamageComponent(
+            { kind, name: extra.name.trim() || fallbackName(extra) },
+            extra,
+            diceModifiers,
+        );
+        return component === null ? [] : [component];
+    });
+}
+
+/** A group's extra damage from gear and effects (S12). */
 function gearDamage(
     group: 'weapon attacks' | 'spells',
     bonuses: AttackBonuses,
     diceModifiers: DamageDiceModifier[],
 ): DamageComponentRequest[] {
-    return bonuses.extraDamage.map((extra) =>
-        extraDamageComponent(
-            { kind: 'other', name: `Bonus ${extra.damageType} damage (${group})` },
-            extra,
-            diceModifiers,
-        ),
+    return extraDamageComponents(
+        'other',
+        (extra) => `Bonus ${extra.damageType} damage (${group})`,
+        bonuses.extraDamage,
+        diceModifiers,
     );
 }
 
@@ -317,19 +334,23 @@ export function compileAttack(
  * modifier, plus any DC bonus from gear and effects (S12).
  */
 export function spellSaveDc(build: Build): number {
-    const { character } = build;
-    return 8 + proficiencyBonus(character.level) + spellAttack(build).modifier + build.bonuses.spells.saveDc;
+    return 8 + proficiencyBonus(build.character.level) + spellAttack(build).modifier + gearSaveDc(build);
+}
+
+/** The spell save DC bonuses from gear and effects, added up (S12). */
+export function gearSaveDc(build: Build): number {
+    return build.bonuses.spells.saveDc.reduce((sum, bonus) => sum + bonus.flat, 0);
 }
 
 /**
  * The spell attack roll's flat parts: d20 + spellcasting modifier +
- * proficiency, plus the flat bonus from gear and effects (`gear`, S12).
- * Dice (Bless, a gear die) come on top.
+ * proficiency, plus the flat bonuses from gear and effects (`gear`, S12).
+ * Dice (Bless, gear dice) come on top.
  */
 export function spellAttack(build: Build): { modifier: number; gear: number; bonus: number } {
     const { character } = build;
     const modifier = abilityModifier(character.abilities[character.spellcastingAbility]);
-    const gear = build.bonuses.spells.attackRoll;
+    const gear = build.bonuses.spells.toHit.reduce((sum, bonus) => sum + bonus.flat, 0);
     return { modifier, gear, bonus: modifier + proficiencyBonus(character.level) + gear };
 }
 
@@ -455,7 +476,7 @@ export function compileSpellAttack(
     if (build.turn.blessed) {
         attackBonus.push({ source: BLESS, flat: 0, pool_label: '1d4' });
     }
-    attackBonus.push(...gearAttackBonus(SPELL_BONUSES, build.bonuses.spells));
+    attackBonus.push(...gearAttackBonus('Spell attack bonus', build.bonuses.spells.toHit));
 
     const damage: DamageComponentRequest[] = [
         {
@@ -538,7 +559,7 @@ function compileWeaponAttack(
     if (build.turn.blessed) {
         addBonus(BLESS, 0, '1d4');
     }
-    attackBonus.push(...gearAttackBonus(WEAPON_BONUSES, build.bonuses.weapons));
+    attackBonus.push(...gearAttackBonus('Weapon attack bonus', build.bonuses.weapons.toHit));
 
     // BG3 order: GWF rerolls first, then Savage Attacker. Both apply to every
     // damage die of the attack (weapon, extra damage and Sneak Attack).
@@ -592,11 +613,9 @@ function compileWeaponAttack(
     if (allInSource) {
         addFlatDamage(allInSource, 10);
     }
-    for (const extra of slot.extraDamage) {
-        damage.push(
-            extraDamageComponent({ kind: 'item', name: `Extra ${extra.damageType} damage` }, extra, diceModifiers),
-        );
-    }
+    damage.push(
+        ...extraDamageComponents('item', (extra) => `Extra ${extra.damageType} damage`, slot.extraDamage, diceModifiers),
+    );
     damage.push(...gearDamage('weapon attacks', build.bonuses.weapons, diceModifiers));
     damage.push(...markDamage(build, weapon.damageType, diceModifiers));
 
@@ -780,13 +799,11 @@ export function summarizeStep(step: AttackStepRequest): AttackSummary {
     // other types are listed on their own, like extra dice ("2 radiant").
     const ownType = (c: DamageComponentRequest) => c.damage_type === weaponDamage.damage_type;
     const damageFlat = attack.damage.components.filter(ownType).reduce((sum, c) => sum + c.flat_bonus, 0);
-    const extraDice = otherDamage.flatMap((c) =>
-        c.pool_label
-            ? [`${c.pool_label} ${c.damage_type}`]
-            : !ownType(c) && c.flat_bonus !== 0
-              ? [`${c.flat_bonus} ${c.damage_type}`]
-              : [],
-    );
+    // Each part names its type: "1d4 fire + 2 fire", so no number reads as the weapon's.
+    const extraDice = otherDamage.flatMap((c) => [
+        ...(c.pool_label ? [`${c.pool_label} ${c.damage_type}`] : []),
+        ...(!ownType(c) && c.flat_bonus !== 0 ? [`${c.flat_bonus} ${c.damage_type}`] : []),
+    ]);
     const flatText =
         damageFlat === 0 ? '' : ` ${damageFlat > 0 ? '+' : '−'} ${Math.abs(damageFlat)}`;
 

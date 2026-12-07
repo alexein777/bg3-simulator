@@ -41,7 +41,6 @@ import {
     isCatalogCast,
     makesAttackRolls,
     offHandWeapon,
-    type AttackBonuses,
     type Build,
     type Mark,
     type PlannedAttack,
@@ -62,6 +61,7 @@ import {
     proficiencyBonus,
     sneakAttackLevels,
 } from '../rules';
+import { attackBonusTexts, extraDamageText, groupTexts, isEmptyRoll } from '../bonuses';
 import type { RunRecord } from '../runs';
 import { spellById } from '../spells';
 import { weaponById, weaponProperties } from '../weapons';
@@ -408,24 +408,12 @@ function listOrNone(items: string[]): string {
 function WeaponText({ slot }: { slot: WeaponSlot }) {
     const weapon = weaponById(slot.weaponId);
     const details = [`${weapon.dice} ${weapon.damageType}`, weaponProperties(weapon)];
-    const extra = slot.extraDamage.map((damage) => `+${damage.amount} ${damage.damageType}`);
+    const extra = slot.extraDamage.filter((damage) => !isEmptyRoll(damage)).map(extraDamageText);
     return (
         <>
             <strong>{weaponLabel(weapon, slot)}</strong>
             {` · ${[...details, ...extra].filter(Boolean).join(' · ')}`}
         </>
-    );
-}
-
-/** What gear and effects add to one group (S12), e.g. "+2 to attack rolls, +1d4 fire on a hit", or "None". */
-function bonusesText(bonuses: AttackBonuses, saveDc = 0): string {
-    return listOrNone(
-        [
-            bonuses.attackRoll > 0 ? `${formatModifier(bonuses.attackRoll)} to attack rolls` : null,
-            bonuses.attackDie !== 'none' ? `+${bonuses.attackDie} to attack rolls` : null,
-            saveDc > 0 ? `spell save DC ${formatModifier(saveDc)}` : null,
-            ...bonuses.extraDamage.map((damage) => `+${damage.amount} ${damage.damageType} on a hit`),
-        ].filter((part): part is string => part !== null),
     );
 }
 
@@ -511,9 +499,9 @@ function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
             <h3 className="section-title">Other bonuses</h3>
             <dl className="report-facts">
                 <dt>Weapon attacks</dt>
-                <dd>{bonusesText(build.bonuses.weapons)}</dd>
+                <dd>{listOrNone(groupTexts(build.bonuses.weapons))}</dd>
                 <dt>Spells</dt>
-                <dd>{bonusesText(build.bonuses.spells, build.bonuses.spells.saveDc)}</dd>
+                <dd>{listOrNone(groupTexts(build.bonuses.spells, build.bonuses.spells.saveDc))}</dd>
             </dl>
 
             <h3 className="section-title">Turn</h3>
@@ -582,6 +570,7 @@ function TurnAttacks({ record }: { record: RunRecord }) {
                             ) : (
                                 <SaveStepText step={step} attack={attack} />
                             )}
+                            <BonusLine build={build} attack={attack} />
                         </li>
                     );
                 })}
@@ -629,6 +618,12 @@ function AttackStepText({
             </ul>
         </>
     );
+}
+
+/** The bonuses from gear and effects that the attack got, in small print as in the app. */
+function BonusLine({ build, attack }: { build: Build; attack: PlannedAttack }) {
+    const bonuses = attackBonusTexts(build, attack);
+    return bonuses.length > 0 ? <p className="hint attack-bonuses">Bonuses: {bonuses.join(' · ')}</p> : null;
 }
 
 /** The slot a leveled catalog spell is cast with, or null for anything else. */

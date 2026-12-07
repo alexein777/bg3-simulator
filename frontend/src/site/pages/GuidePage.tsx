@@ -88,14 +88,15 @@ export function GuidePage() {
                 </p>
                 <p>
                     <strong>Equipment:</strong> the weapon in each hand (or a shield in the off hand), its
-                    enchantment, and any extra damage it deals on a hit, such as 1d4 fire or a flat 2 radiant. The
-                    simulator assumes you're proficient with your weapons.
+                    enchantment, and any extra damage it deals on a hit, such as 1d4 fire or a flat 2 radiant. You
+                    can name each extra damage, such as Flame Tongue. The simulator assumes you're proficient with
+                    your weapons.
                 </p>
                 <p>
                     <strong>Other bonuses:</strong> what your gear and effects add to every weapon attack, or to
-                    every spell: a bonus or a die on the attack roll, and extra damage on a hit. Spells can also get
-                    a higher spell save DC. Arcane Acuity, for example, adds to spell attack rolls and the spell save
-                    DC.
+                    every spell: bonuses to the attack roll, and extra damage on a hit. Spells can also get a higher
+                    spell save DC. Each bonus is dice (d4 to d20) plus a flat amount, such as 2d6 + 3, and can have
+                    a name, such as Arcane Acuity. Each attack card lists the bonuses it gets, in small print.
                 </p>
                 <p>
                     <strong>Saving:</strong> name the build and press Save build. Saved builds stay in this browser.

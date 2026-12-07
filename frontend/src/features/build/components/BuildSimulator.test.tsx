@@ -321,6 +321,26 @@ describe('BuildSimulator', () => {
         expect(screen.getByLabelText('Name')).toHaveValue('Champion Fighter 4');
     });
 
+    test("a weapon's own extra damage, named and typed in, reaches its card", async () => {
+        stubApi();
+        const user = userEvent.setup();
+        render(<BuildSimulator />);
+        await user.click(screen.getByRole('button', { name: 'Champion Fighter 4' }));
+
+        const equipment = screen.getByRole('region', { name: 'Equipment' });
+        await user.click(within(equipment).getByRole('button', { name: '+ Extra damage on hit' }));
+        const extra = within(equipment).getByRole('group', { name: 'Main hand extra damage 1' });
+        await user.type(within(extra).getByLabelText('Name (optional)'), 'Flame Tongue');
+        await user.clear(within(extra).getByLabelText('Dice'));
+        await user.type(within(extra).getByLabelText('Dice'), '2');
+        await user.selectOptions(within(extra).getByLabelText('Die'), 'd6');
+        await user.type(within(extra).getByLabelText('Flat'), '{Backspace}1');
+
+        const card = attackCard(1);
+        expect(card.querySelector('.attack-summary')).toHaveTextContent('1d12 + 6 slashing + 2d6 fire + 1 fire');
+        expect(card.querySelector('.attack-bonuses')).toHaveTextContent('Bonuses: Flame Tongue +2d6 + 1 fire');
+    });
+
     describe('cantrips', () => {
         test('the Agonising Warlock example casts two beams of Eldritch Blast', async () => {
             const fetchMock = stubApi({ ok: true, body: response(11.87) });
@@ -354,7 +374,7 @@ describe('BuildSimulator', () => {
             stubApi();
             const user = userEvent.setup();
             render(<BuildSimulator />);
-            const addCantrip = screen.getByRole('button', { name: /^\+ Spell/ });
+            const addCantrip = screen.getByRole('button', { name: /^\+ Spell\s*Action$/ });
             expect(addCantrip).toBeDisabled();
 
             await user.click(screen.getByLabelText(/Action Surge/));
@@ -384,7 +404,7 @@ describe('BuildSimulator', () => {
 
             await user.selectOptions(screen.getByLabelText('Attacks per Attack action'), '2');
 
-            expect(screen.getByRole('button', { name: /^\+ Spell/ })).toBeDisabled();
+            expect(screen.getByRole('button', { name: /^\+ Spell\s*Action$/ })).toBeDisabled();
             expect(screen.getByRole('button', { name: /Main-hand attack/ })).toBeEnabled();
             expect(
                 screen.getByText(
@@ -401,7 +421,7 @@ describe('BuildSimulator', () => {
             const user = userEvent.setup();
             render(<BuildSimulator />);
             await user.click(screen.getByLabelText(/Action Surge/));
-            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell\s*Action$/ }));
             const cast = attackCard(4);
 
             await user.selectOptions(within(cast).getByLabelText('Spell'), 'shocking_grasp');
@@ -460,25 +480,38 @@ describe('BuildSimulator', () => {
             expect(step.attack.damage.components[0]).toMatchObject({ pool_label: '2d6', damage_type: 'fire' });
         });
 
-        test('bonuses from gear and effects reach the spell card and the request', async () => {
+        test('named bonuses from gear and effects reach the spell card and the request', async () => {
             const fetchMock = stubApi();
             const user = userEvent.setup();
             render(<BuildSimulator />);
             await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
             const bonuses = screen.getByRole('region', { name: 'Other bonuses' });
-            await user.click(within(bonuses).getByRole('button', { name: 'Increase Spell attack roll bonus' }));
+            await user.click(within(bonuses).getByRole('button', { name: '+ Spell attack roll bonus' }));
+            const toHit = within(bonuses).getByRole('group', { name: 'Spell attack roll bonus 1' });
+            await user.type(within(toHit).getByLabelText('Name (optional)'), 'Arcane Acuity');
+            await user.clear(within(toHit).getByLabelText('Flat'));
+            await user.type(within(toHit).getByLabelText('Flat'), '3');
             await user.click(within(bonuses).getByRole('button', { name: '+ Extra damage on a spell hit' }));
+            const extra = within(bonuses).getByRole('group', { name: 'Extra spell damage 1' });
+            await user.type(within(extra).getByLabelText('Name (optional)'), 'Staff of Fire');
+            await user.clear(within(extra).getByLabelText('Dice'));
+            await user.type(within(extra).getByLabelText('Dice'), '2');
+            await user.selectOptions(within(extra).getByLabelText('Die'), 'd6');
 
-            expect(attackCard(1).querySelector('.attack-summary')).toHaveTextContent('+8 to hit · 1d10 + 4 force + 1d4 fire');
+            const card = attackCard(1);
+            expect(card.querySelector('.attack-summary')).toHaveTextContent('+10 to hit · 1d10 + 4 force + 2d6 fire');
+            expect(card.querySelector('.attack-bonuses')).toHaveTextContent(
+                'Bonuses: Arcane Acuity +3 to hit · Staff of Fire +2d6 fire',
+            );
             await runAndSettle(user);
             const step = attackStep(sentRequests(fetchMock)[0].plan.steps[0]);
             expect(step.attack.attack_bonus.components).toContainEqual({
-                source: { kind: 'other', name: 'Spell attack bonuses' },
-                flat: 1,
+                source: { kind: 'other', name: 'Arcane Acuity' },
+                flat: 3,
                 pool_label: null,
             });
             expect(step.attack.damage.components).toContainEqual(
-                expect.objectContaining({ pool_label: '1d4', damage_type: 'fire' }),
+                expect.objectContaining({ source: { kind: 'other', name: 'Staff of Fire' }, pool_label: '2d6' }),
             );
         });
 
@@ -580,7 +613,7 @@ describe('BuildSimulator', () => {
             expect(attackCard(1).querySelector('.attack-summary')).toHaveTextContent('1d4 + 5 piercing + 1d6 piercing');
             expect(within(attackCard(2)).getByText("Hunter's Mark +1d6")).toBeInTheDocument();
             await user.click(screen.getByLabelText(/Action Surge/));
-            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell\s*Action$/ }));
             expect(within(attackCard(4)).queryByText(/Hunter's Mark/)).toBeNull();
         });
     });
@@ -591,7 +624,7 @@ describe('BuildSimulator', () => {
             const user = userEvent.setup();
             render(<BuildSimulator />);
             await user.click(screen.getByLabelText(/Action Surge/));
-            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell\s*Action$/ }));
             const cast = attackCard(4);
 
             await user.selectOptions(within(cast).getByLabelText('Spell'), 'custom');
@@ -663,7 +696,7 @@ describe('BuildSimulator', () => {
             render(<BuildSimulator />);
             await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
             await user.click(screen.getByLabelText(/Action Surge/));
-            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell\s*Action$/ }));
             const cast = attackCard(2);
 
             await user.selectOptions(within(cast).getByLabelText('Spell'), 'custom_save');
@@ -706,7 +739,7 @@ describe('BuildSimulator', () => {
             render(<BuildSimulator />);
             await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
             await user.click(screen.getByLabelText(/Action Surge/));
-            await user.click(screen.getByRole('button', { name: /^\+ Spell/ }));
+            await user.click(screen.getByRole('button', { name: /^\+ Spell\s*Action$/ }));
             const cast = attackCard(2);
             await user.selectOptions(within(cast).getByLabelText('Spell'), 'custom_save');
 

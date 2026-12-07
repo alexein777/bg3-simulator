@@ -29,26 +29,14 @@ export const MAX_SPELL_ATTACK_ROLLS = 10;
 export function fullCasterMaxSlot(characterLevel: number): number {
     return Math.min(6, Math.ceil(characterLevel / 2));
 }
-export const EXTRA_DAMAGE_DICE = ['1d4', '1d6', '1d8', '1d10', '1d12', '2d6'] as const;
-/** Flat extra damage on a hit, e.g. a ring's 2 radiant (S12). */
-export const EXTRA_DAMAGE_FLAT = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] as const;
-/** What one row of extra damage can add: dice, or a flat amount. */
-export const EXTRA_DAMAGE_AMOUNTS: readonly string[] = [...EXTRA_DAMAGE_DICE, ...EXTRA_DAMAGE_FLAT];
-
-/** Whether an extra damage amount is flat (no dice), e.g. '2' but not '1d4'. */
-export function isFlatAmount(amount: string): boolean {
-    return /^\d+$/.test(amount);
-}
-
-/**
- * The largest bonus from gear and effects (S12) to attack rolls or the spell
- * save DC. Arcane Acuity gives +1 per turn it has left, up to 10 turns
- * (bg3.wiki, Arcane Acuity).
- */
-export const MAX_GEAR_BONUS = 10;
-/** A die that gear or an effect adds to attack rolls, like Bless's 1d4. */
-export const ATTACK_ROLL_DICE = ['none', '1d4', '1d6', '1d8', '1d10', '1d12'] as const;
-export type AttackRollDie = (typeof ATTACK_ROLL_DICE)[number];
+/** The dice a bonus or extra damage can roll (S12): BG3's dice from d4 up. */
+export const BONUS_DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20'] as const;
+export type BonusDie = (typeof BONUS_DICE)[number];
+/** The most dice, and the largest flat amount, one bonus row can add (S12). */
+export const MAX_BONUS_DICE = 20;
+export const MAX_BONUS_FLAT = 20;
+/** The most rows in one list of bonuses, so a click's cost stays bounded like every other input. */
+export const MAX_BONUS_ROWS = 10;
 export const EXTRA_DAMAGE_TYPES: readonly DamageType[] = [
     'fire',
     'cold',

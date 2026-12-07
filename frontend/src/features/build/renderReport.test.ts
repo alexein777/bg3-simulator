@@ -109,11 +109,14 @@ test('a spell caster reports its spellcasting and each cast as it ran', () => {
 test('the build lists its other bonuses, and its spell numbers and casts include them', () => {
     const geared = updateWeaponBonuses(
         updateSpellBonuses(AGONISING_WARLOCK.build, {
-            attackRoll: 3,
-            saveDc: 3,
-            extraDamage: [{ amount: '1d4', damageType: 'fire' }],
+            toHit: [{ name: 'Arcane Acuity', count: 0, die: 'd4', flat: 3 }],
+            saveDc: [{ name: 'Arcane Acuity', flat: 3 }],
+            extraDamage: [{ name: 'Staff of Fire', count: 1, die: 'd4', flat: 0, damageType: 'fire' }],
         }),
-        { attackDie: '1d4', extraDamage: [{ amount: '2', damageType: 'radiant' }] },
+        {
+            toHit: [{ name: '', count: 1, die: 'd4', flat: 0 }],
+            extraDamage: [{ name: '', count: 0, die: 'd4', flat: 2, damageType: 'radiant' }],
+        },
     );
 
     const { doc } = render({ run: finishedRun(geared, 14.2), baseline: null, generatedAt: AT });
@@ -121,10 +124,15 @@ test('the build lists its other bonuses, and its spell numbers and casts include
     const build = section(doc, 'Build: Agonising Warlock 5');
     const facts = [...(build?.querySelectorAll('.report-facts') ?? [])].map((list) => text(list)).join(' | ');
     expect(facts).toContain('Spellcasting ability Charisma: spell attacks +10 to hit, spell save DC 18');
-    expect(facts).toContain('Weapon attacks +1d4 to attack rolls, +2 radiant on a hit');
-    expect(facts).toContain('Spells +3 to attack rolls, spell save DC +3, +1d4 fire on a hit');
+    expect(facts).toContain('Weapon attacks +1d4 to hit, +2 radiant');
+    expect(facts).toContain('Spells Arcane Acuity +3 to hit, Arcane Acuity +3 save DC, Staff of Fire +1d4 fire');
+    // The card lists the bonuses it got, in small print.
     expect(text(build?.querySelector('.attack-card'))).toBe(
-        '1 Eldritch Blast Action +10 to hit · 1d10 + 4 force + 1d4 fire 2 beams, each rolls to hit',
+        '1 Eldritch Blast Action +10 to hit · 1d10 + 4 force + 1d4 fire 2 beams, each rolls to hit ' +
+            'Bonuses: Arcane Acuity +3 to hit · Staff of Fire +1d4 fire',
+    );
+    expect(text(build?.querySelector('.attack-card .attack-bonuses'))).toBe(
+        'Bonuses: Arcane Acuity +3 to hit · Staff of Fire +1d4 fire',
     );
     // Without bonuses, both groups say so.
     const plain = render({ run: finishedRun(AGONISING_WARLOCK.build, 11.87), baseline: null, generatedAt: AT });

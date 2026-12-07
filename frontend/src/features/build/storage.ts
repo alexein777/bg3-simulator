@@ -21,6 +21,8 @@ import {
     SPELLCASTING_ABILITIES,
     type AbilityScores,
     type AttackBonuses,
+    type AttackRollBonus,
+    type BonusRoll,
     type Bonuses,
     type Build,
     type Character,
@@ -30,6 +32,7 @@ import {
     type PlannedAttack,
     type RunSettings,
     type SaveBonuses,
+    type SaveDcBonus,
     type Scenario,
     type CatalogSpellCast,
     type SpellAttackCast,
@@ -40,14 +43,15 @@ import {
 import { BASE_CHARACTER } from './presets';
 import {
     ABILITIES,
-    ATTACK_ROLL_DICE,
+    BONUS_DICE,
     CRIT_THRESHOLDS,
-    EXTRA_DAMAGE_AMOUNTS,
     EXTRA_DAMAGE_TYPES,
     MAX_ABILITY_SCORE,
     MAX_ATTACKS_PER_ACTION,
+    MAX_BONUS_DICE,
+    MAX_BONUS_FLAT,
+    MAX_BONUS_ROWS,
     MAX_ENCHANTMENT,
-    MAX_GEAR_BONUS,
     MAX_LEVEL,
     MAX_NAME_LENGTH,
     MAX_SAVE_BONUS,
@@ -206,25 +210,55 @@ function parseCharacter(raw: unknown, path: string): Character {
     };
 }
 
-function parseExtraDamage(raw: unknown, path: string): ExtraDamage {
-    const extra = object(raw, path);
-    // Saves from before S12 call the amount `dice` (it could only be dice then).
-    const key = extra.amount === undefined && extra.dice !== undefined ? 'dice' : 'amount';
+// Saves from before S12 store a weapon's extra damage as `dice`, one of these.
+const OLD_EXTRA_DICE = ['1d4', '1d6', '1d8', '1d10', '1d12', '2d6'] as const;
+
+/** A bonus row's optional name (blank in older saves). */
+function parseName(row: JsonObject, path: string): string {
+    return text(field(row, 'name', ''), `${path}.name`, MAX_NAME_LENGTH);
+}
+
+function parseRoll(row: JsonObject, path: string): BonusRoll {
     return {
-        amount: oneOf(extra[key], `${path}.${key}`, EXTRA_DAMAGE_AMOUNTS),
-        damageType: oneOf(extra.damageType, `${path}.damageType`, EXTRA_DAMAGE_TYPES),
+        count: int(row.count, `${path}.count`, 0, MAX_BONUS_DICE),
+        die: oneOf(row.die, `${path}.die`, BONUS_DICE),
+        flat: int(row.flat, `${path}.flat`, 0, MAX_BONUS_FLAT),
     };
 }
 
-function parseExtraDamageList(raw: unknown, path: string): ExtraDamage[] {
-    return list(raw, path).map((extra, i) => parseExtraDamage(extra, `${path}[${i}]`));
+function parseExtraDamage(raw: unknown, path: string): ExtraDamage {
+    const extra = object(raw, path);
+    const damageType = oneOf(extra.damageType, `${path}.damageType`, EXTRA_DAMAGE_TYPES);
+    if (extra.count === undefined && extra.dice !== undefined) {
+        const [count, sides] = oneOf(extra.dice, `${path}.dice`, OLD_EXTRA_DICE).split('d');
+        return { name: '', count: Number(count), die: oneOf(`d${sides}`, `${path}.dice`, BONUS_DICE), flat: 0, damageType };
+    }
+    return { name: parseName(extra, path), ...parseRoll(extra, path), damageType };
+}
+
+function parseToHit(raw: unknown, path: string): AttackRollBonus {
+    const bonus = object(raw, path);
+    return { name: parseName(bonus, path), ...parseRoll(bonus, path) };
+}
+
+function parseSaveDc(raw: unknown, path: string): SaveDcBonus {
+    const bonus = object(raw, path);
+    return { name: parseName(bonus, path), flat: int(bonus.flat, `${path}.flat`, 0, MAX_BONUS_FLAT) };
+}
+
+/** The rows under `key`, or none when an older save doesn't have them. */
+function rows<T>(raw: JsonObject, key: string, path: string, parse: (row: unknown, path: string) => T): T[] {
+    const items = list(field(raw, key, []), `${path}.${key}`);
+    if (items.length > MAX_BONUS_ROWS) {
+        fail(`${path}.${key}`, `a list of at most ${MAX_BONUS_ROWS}`);
+    }
+    return items.map((row, i) => parse(row, `${path}.${key}[${i}]`));
 }
 
 function parseAttackBonuses(raw: JsonObject, path: string): AttackBonuses {
     return {
-        attackRoll: int(field(raw, 'attackRoll', 0), `${path}.attackRoll`, 0, MAX_GEAR_BONUS),
-        attackDie: oneOf(field(raw, 'attackDie', 'none'), `${path}.attackDie`, ATTACK_ROLL_DICE),
-        extraDamage: parseExtraDamageList(field(raw, 'extraDamage', []), `${path}.extraDamage`),
+        toHit: rows(raw, 'toHit', path, parseToHit),
+        extraDamage: rows(raw, 'extraDamage', path, parseExtraDamage),
     };
 }
 
@@ -236,7 +270,7 @@ function parseBonuses(raw: unknown, path: string): Bonuses {
         weapons: parseAttackBonuses(weapons, `${path}.weapons`),
         spells: {
             ...parseAttackBonuses(spells, `${path}.spells`),
-            saveDc: int(field(spells, 'saveDc', 0), `${path}.spells.saveDc`, 0, MAX_GEAR_BONUS),
+            saveDc: rows(spells, 'saveDc', `${path}.spells`, parseSaveDc),
         },
     };
 }
@@ -246,7 +280,7 @@ function parseWeaponSlot(raw: unknown, path: string): WeaponSlot {
     return {
         weaponId: oneOf(slot.weaponId, `${path}.weaponId`, WEAPON_IDS),
         enchantment: int(field(slot, 'enchantment', 0), `${path}.enchantment`, 0, MAX_ENCHANTMENT),
-        extraDamage: parseExtraDamageList(field(slot, 'extraDamage', []), `${path}.extraDamage`),
+        extraDamage: rows(slot, 'extraDamage', path, parseExtraDamage),
     };
 }
 

@@ -926,6 +926,11 @@ button:disabled {
     border: 0;
 }
 
+.link-button:disabled {
+    color: var(--muted);
+    cursor: not-allowed;
+}
+
 /* --- Equipment ------------------------------------------------------------- */
 
 .hand {
@@ -957,12 +962,42 @@ button:disabled {
     gap: 0.6rem;
 }
 
-.extra-damage-row,
 .defense-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
     gap: 0.45rem;
     align-items: end;
+}
+
+/* A bonus row (S12): its name and remove button on top, then dice, die, flat
+   and type, which wrap two by two when the column is narrow. */
+.bonus-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+    gap: 0.45rem;
+    align-items: start;
+    padding: 0.55rem 0.6rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-small);
+}
+
+.bonus-name {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding-right: 2.6rem;
+}
+
+.bonus-row > .icon-button {
+    grid-column: -2 / -1;
+    grid-row: 1;
+    align-self: end;
+    justify-self: end;
+}
+
+.bonus-adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.1rem;
 }
 
 /* --- Turn -------------------------------------------------------------------- */

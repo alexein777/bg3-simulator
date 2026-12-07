@@ -2,7 +2,7 @@ import { Panel } from '../../../components/ui/Panel';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField';
 import type { Build, OffHand, WeaponSlot } from '../model';
-import { equipMainHand, equipOffHand, updateMainHand, updateOffHandWeapon } from '../model';
+import { NEW_EXTRA_DAMAGE, equipMainHand, equipOffHand, updateMainHand, updateOffHandWeapon } from '../model';
 import { MAX_ENCHANTMENT } from '../rules';
 import {
     WEAPONS,
@@ -11,7 +11,7 @@ import {
     weaponProperties,
     type Weapon,
 } from '../weapons';
-import { ExtraDamageList } from './ExtraDamageList';
+import { AddRowButton, ExtraDamageRows } from './BonusRows';
 import type { BuildUpdater } from './types';
 
 const ENCHANTMENTS = Array.from({ length: MAX_ENCHANTMENT + 1 }, (_, n) => ({
@@ -40,12 +40,14 @@ function offHandValue(offHand: OffHand): string {
 
 type WeaponSlotEditorProps = {
     idPrefix: string;
+    /** The hand, as its rows are named: "Main hand extra damage 1". */
+    hand: 'Main hand' | 'Off hand';
     slot: WeaponSlot;
     onChange: (changes: Partial<WeaponSlot>) => void;
 };
 
 /** Enchantment and extra damage of an equipped weapon. */
-function WeaponSlotDetails({ idPrefix, slot, onChange }: WeaponSlotEditorProps) {
+function WeaponSlotDetails({ idPrefix, hand, slot, onChange }: WeaponSlotEditorProps) {
     const weapon = weaponById(slot.weaponId);
     const properties = weaponProperties(weapon);
 
@@ -62,12 +64,17 @@ function WeaponSlotDetails({ idPrefix, slot, onChange }: WeaponSlotEditorProps) 
                 options={ENCHANTMENTS}
                 onChange={(value) => onChange({ enchantment: Number(value) })}
             />
-            <ExtraDamageList
-                idPrefix={idPrefix}
-                label="Extra damage"
-                addLabel="+ Extra damage on hit"
-                items={slot.extraDamage}
+            <ExtraDamageRows
+                idPrefix={`${idPrefix}-extra`}
+                label={`${hand} extra damage`}
+                example="a fire coating"
+                rows={slot.extraDamage}
                 onChange={(extraDamage) => onChange({ extraDamage })}
+            />
+            <AddRowButton
+                label="+ Extra damage on hit"
+                rows={slot.extraDamage}
+                onAdd={() => onChange({ extraDamage: [...slot.extraDamage, NEW_EXTRA_DAMAGE] })}
             />
         </div>
     );
@@ -95,6 +102,7 @@ export function EquipmentPanel({ build, update }: EquipmentPanelProps) {
                     />
                     <WeaponSlotDetails
                         idPrefix="main-hand"
+                        hand="Main hand"
                         slot={build.mainHand}
                         onChange={(changes) => update((b) => updateMainHand(b, changes))}
                     />
@@ -116,6 +124,7 @@ export function EquipmentPanel({ build, update }: EquipmentPanelProps) {
                     {offHand.kind === 'weapon' ? (
                         <WeaponSlotDetails
                             idPrefix="off-hand"
+                            hand="Off hand"
                             slot={offHand.weapon}
                             onChange={(changes) => update((b) => updateOffHandWeapon(b, changes))}
                         />

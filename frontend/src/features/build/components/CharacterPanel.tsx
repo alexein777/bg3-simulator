@@ -2,7 +2,7 @@ import { NumberStepper } from '../../../components/ui/NumberStepper';
 import { Panel } from '../../../components/ui/Panel';
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField';
 import { ToggleField } from '../../../components/ui/ToggleField';
-import { attackAbilityNote, spellAttack, spellSaveDc } from '../compile';
+import { attackAbilityNote, gearSaveDc, spellAttack, spellSaveDc } from '../compile';
 import type { Build, Character, Feats, FightingStyle, SpellcastingAbility } from '../model';
 import {
     FIGHTING_STYLES,
@@ -220,7 +220,7 @@ export function CharacterPanel({ build, update }: CharacterPanelProps) {
                         `proficiency ${formatModifier(proficiencyBonus(character.level))}` +
                         `${spell.gear > 0 ? `, other bonuses ${formatModifier(spell.gear)}` : ''}). ` +
                         `Spell save DC ${spellSaveDc(build)}` +
-                        `${build.bonuses.spells.saveDc > 0 ? `, with other bonuses ${formatModifier(build.bonuses.spells.saveDc)}` : ''}.`
+                        `${gearSaveDc(build) > 0 ? `, with other bonuses ${formatModifier(gearSaveDc(build))}` : ''}.`
                     }
                 />
             </div>

@@ -2,7 +2,7 @@
 // Every change goes through a pure transition below. compile.ts turns a build
 // into an API request, and validate.ts reports what blocks a run.
 import type { DamageType, RollMode } from '../../api/types';
-import { TARGET_DAMAGE_TYPES, type Ability, type AttackRollDie } from './rules';
+import { TARGET_DAMAGE_TYPES, type Ability, type BonusDie } from './rules';
 import {
     CUSTOM_SAVE_NAME,
     CUSTOM_SPELL_NAME,
@@ -70,10 +70,26 @@ export type Character = {
     agonisingBlast: boolean;
 };
 
-/** Extra damage on a hit, of one type: dice such as 1d4, or a flat amount such as 2. */
-export type ExtraDamage = {
-    amount: string;
+/** Dice plus a flat amount, as typed: `count` dice of `die`, plus `flat` (2d6 + 3). Either part can be 0. */
+export type BonusRoll = {
+    count: number;
+    die: BonusDie;
+    flat: number;
+};
+
+/** A bonus to attack rolls, e.g. "Arcane Acuity" +3 (S12). The name is optional. */
+export type AttackRollBonus = BonusRoll & { name: string };
+
+/** Extra damage on a hit, of one type, e.g. "Flame Tongue" 2d6 fire. The name is optional. */
+export type ExtraDamage = BonusRoll & {
+    name: string;
     damageType: DamageType;
+};
+
+/** A bonus to the spell save DC, e.g. "Arcane Acuity" +3 (S12). The name is optional. */
+export type SaveDcBonus = {
+    name: string;
+    flat: number;
 };
 
 export type WeaponSlot = {
@@ -173,17 +189,15 @@ export type Turn = {
  * build models itself (enchantment, Bless, Hex): a ring, Arcane Acuity.
  */
 export type AttackBonuses = {
-    /** Added to every attack roll. */
-    attackRoll: number;
-    /** A die added to every attack roll, like Bless's 1d4. */
-    attackDie: AttackRollDie;
-    /** Added to the damage of every hit. */
+    /** Each is added to every attack roll. */
+    toHit: AttackRollBonus[];
+    /** Each is added to the damage of every hit. */
     extraDamage: ExtraDamage[];
 };
 
 export type SpellBonuses = AttackBonuses & {
-    /** Added to the spell save DC. */
-    saveDc: number;
+    /** Each is added to the spell save DC. */
+    saveDc: SaveDcBonus[];
 };
 
 /** Bonuses to weapon attacks, and to spells: attack rolls and hits, and save spells' DC. */
@@ -193,9 +207,14 @@ export type Bonuses = {
 };
 
 export const NO_BONUSES: Bonuses = {
-    weapons: { attackRoll: 0, attackDie: 'none', extraDamage: [] },
-    spells: { attackRoll: 0, attackDie: 'none', extraDamage: [], saveDc: 0 },
+    weapons: { toHit: [], extraDamage: [] },
+    spells: { toHit: [], extraDamage: [], saveDc: [] },
 };
+
+/** What a new row starts as (+1 to hit, 1d4 fire, +1 DC), for the player to edit. */
+export const NEW_ATTACK_ROLL_BONUS: AttackRollBonus = { name: '', count: 0, die: 'd4', flat: 1 };
+export const NEW_EXTRA_DAMAGE: ExtraDamage = { name: '', count: 1, die: 'd4', flat: 0, damageType: 'fire' };
+export const NEW_SAVE_DC_BONUS: SaveDcBonus = { name: '', flat: 1 };
 
 export type Build = {
     character: Character;

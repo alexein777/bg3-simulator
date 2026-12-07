@@ -67,6 +67,11 @@ function withCustom(changes: Record<string, unknown>): unknown {
     return { ...cast, custom: { ...cast.custom, ...changes } };
 }
 
+/** A bonus row (1d4 fire, unnamed) with `changes`. */
+function roll(changes: Record<string, unknown>): unknown {
+    return { name: '', count: 1, die: 'd4', flat: 0, damageType: 'fire', ...changes };
+}
+
 /** A custom save spell cast with `changes` to its numbers. */
 function withSave(changes: Record<string, unknown>): unknown {
     const save = { name: 'Fireball', dice: 8, die: 'd6', damageType: 'fire', ability: 'dexterity', onSuccess: 'half' };
@@ -207,23 +212,39 @@ describe('parseBuild', () => {
             b.mainHand.extraDamage = [{ dice: '1d6', damageType: 'fire' }];
         });
 
-        expect(parseBuild(older).mainHand.extraDamage).toEqual([{ amount: '1d6', damageType: 'fire' }]);
+        expect(parseBuild(older).mainHand.extraDamage).toEqual([
+            { name: '', count: 1, die: 'd6', flat: 0, damageType: 'fire' },
+        ]);
+        const twoDice = edited(ROGUE, (b) => {
+            b.mainHand.extraDamage = [{ dice: '2d6', damageType: 'cold' }];
+        });
+        expect(parseBuild(twoDice).mainHand.extraDamage).toEqual([
+            { name: '', count: 2, die: 'd6', flat: 0, damageType: 'cold' },
+        ]);
     });
 
-    test('keeps bonuses from gear and effects, and fills a group an older save lacks', () => {
-        const bonuses = {
-            weapons: { attackRoll: 1, attackDie: '1d4', extraDamage: [{ amount: '2', damageType: 'radiant' }] },
-            spells: { attackRoll: 10, attackDie: 'none', extraDamage: [], saveDc: 3 },
-        } as const;
-        const geared = { ...ROGUE, bonuses: JSON.parse(JSON.stringify(bonuses)) } as Build;
+    test('keeps named bonuses from gear and effects, and fills what an older save lacks', () => {
+        const bonuses: Build['bonuses'] = {
+            weapons: {
+                toHit: [{ name: 'Gloves', count: 1, die: 'd20', flat: 2 }],
+                extraDamage: [{ name: '', count: 0, die: 'd4', flat: 20, damageType: 'radiant' }],
+            },
+            spells: {
+                toHit: [],
+                extraDamage: [{ name: 'Staff of Fire', count: 20, die: 'd12', flat: 0, damageType: 'fire' }],
+                saveDc: [{ name: 'Arcane Acuity', flat: 3 }],
+            },
+        };
+        const geared = { ...ROGUE, bonuses };
 
         expect(parseBuild(JSON.parse(JSON.stringify(geared))).bonuses).toEqual(bonuses);
         const partial = edited(geared, (b) => {
             delete b.bonuses.spells;
-            delete b.bonuses.weapons.attackDie;
+            delete b.bonuses.weapons.extraDamage;
+            delete b.bonuses.weapons.toHit[0].name;
         });
         expect(parseBuild(partial).bonuses).toEqual({
-            weapons: { ...bonuses.weapons, attackDie: 'none' },
+            weapons: { toHit: [{ name: '', count: 1, die: 'd20', flat: 2 }], extraDamage: [] },
             spells: NO_BONUSES.spells,
         });
     });
@@ -236,13 +257,16 @@ describe('parseBuild', () => {
         ['a too-high enchantment', (b) => (b.offHand.weapon.enchantment = 4), 'build.offHand.weapon.enchantment'],
         ['an unknown fighting style', (b) => (b.character.fightingStyle = 'kung_fu'), 'build.character.fightingStyle'],
         ['an unknown crit threshold', (b) => (b.character.critThreshold = 17), 'build.character.critThreshold'],
-        ['bad extra damage', (b) => (b.mainHand.extraDamage = [{ amount: '9d9', damageType: 'fire' }]), 'build.mainHand.extraDamage[0].amount'],
+        ['too many extra damage dice', (b) => (b.mainHand.extraDamage = [roll({ count: 21, damageType: 'fire' })]), 'build.mainHand.extraDamage[0].count should be a whole number from 0 to 20'],
         ['bad old extra damage', (b) => (b.mainHand.extraDamage = [{ dice: '11', damageType: 'fire' }]), 'build.mainHand.extraDamage[0].dice'],
         ['bonuses that are not an object', (b) => (b.bonuses = []), 'build.bonuses should be an object'],
-        ['a too-high attack roll bonus', (b) => (b.bonuses.weapons.attackRoll = 11), 'build.bonuses.weapons.attackRoll should be a whole number from 0 to 10'],
-        ['a negative save DC bonus', (b) => (b.bonuses.spells.saveDc = -1), 'build.bonuses.spells.saveDc should be a whole number from 0 to 10'],
-        ['an unknown attack roll die', (b) => (b.bonuses.spells.attackDie = '2d4'), 'build.bonuses.spells.attackDie should be one of none, 1d4'],
-        ['untyped bonus damage', (b) => (b.bonuses.spells.extraDamage = [{ amount: '1d4', damageType: 'untyped' }]), 'build.bonuses.spells.extraDamage[0].damageType'],
+        ['a too-high flat attack roll bonus', (b) => (b.bonuses.weapons.toHit = [roll({ flat: 21 })]), 'build.bonuses.weapons.toHit[0].flat should be a whole number from 0 to 20'],
+        ['an unknown bonus die', (b) => (b.bonuses.spells.toHit = [roll({ die: 'd3' })]), 'build.bonuses.spells.toHit[0].die should be one of d4, d6, d8, d10, d12, d20'],
+        ['a too-long bonus name', (b) => (b.bonuses.spells.toHit = [roll({ name: 'x'.repeat(61) })]), 'build.bonuses.spells.toHit[0].name'],
+        ['a negative save DC bonus', (b) => (b.bonuses.spells.saveDc = [{ name: '', flat: -1 }]), 'build.bonuses.spells.saveDc[0].flat should be a whole number from 0 to 20'],
+        ['save DC bonuses that are not a list', (b) => (b.bonuses.spells.saveDc = 3), 'build.bonuses.spells.saveDc should be a list'],
+        ['too many bonus rows', (b) => (b.bonuses.weapons.toHit = Array(11).fill(roll({}))), 'build.bonuses.weapons.toHit should be a list of at most 10'],
+        ['untyped bonus damage', (b) => (b.bonuses.spells.extraDamage = [roll({ damageType: 'untyped' })]), 'build.bonuses.spells.extraDamage[0].damageType'],
         ['an unknown off hand', (b) => (b.offHand = { kind: 'torch' }), 'build.offHand.kind'],
         ['an unknown roll mode', (b) => (b.turn.attacks[1].rollMode = 'lucky'), 'build.turn.attacks[1].rollMode'],
         ['an unknown attack kind', (b) => (b.turn.attacks[0].kind = 'prayer'), 'build.turn.attacks[0].kind should be one of weapon, spell'],

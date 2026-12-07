@@ -16,6 +16,7 @@ import {
     summarizeStep,
     type SneakAttackStatus,
 } from '../compile';
+import { attackBonusTexts } from '../bonuses';
 import type { Build, CustomSaveCast, PlannedAttack, Scenario, SpellCast, SpellChoice } from '../model';
 import {
     CUSTOM_SAVE,
@@ -159,6 +160,8 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
             : undefined;
     const isAction = attack.kind === 'spell' || attack.hand === 'main';
     const rolls = summary && makesAttackRolls(attack) ? attackRollsLabel(attack, summary.attackRolls) : null;
+    const bonuses = attackBonusTexts(build, attack);
+    const bonusLine = bonuses.length > 0 ? <p className="hint attack-bonuses">Bonuses: {bonuses.join(' · ')}</p> : null;
 
     return (
         <li
@@ -283,6 +286,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                             </li>
                         ))}
                     </ul>
+                    {bonusLine}
                 </>
             ) : null}
             {saveSummary ? (
@@ -299,6 +303,7 @@ export function AttackCard({ build, scenario, attack, index, issues, update }: A
                         <li className="chip">{SAVE_OUTCOME_LABELS[saveSummary.onSuccess]} on a success</li>
                         {slot !== null ? <li className="chip">Level {slot} slot</li> : null}
                     </ul>
+                    {bonusLine}
                     <p className="hint">
                         The target rolls d20 + its {saveSummary.ability} save bonus (under Target)
                         against your spell save DC. Saves never crit.
