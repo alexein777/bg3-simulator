@@ -1,10 +1,9 @@
-import type { DamageType } from '../../../api/types';
 import { Panel } from '../../../components/ui/Panel';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { SelectField, type SelectOption } from '../../../components/ui/SelectField';
-import type { Build, ExtraDamage, OffHand, WeaponSlot } from '../model';
+import type { Build, OffHand, WeaponSlot } from '../model';
 import { equipMainHand, equipOffHand, updateMainHand, updateOffHandWeapon } from '../model';
-import { EXTRA_DAMAGE_DICE, EXTRA_DAMAGE_TYPES, MAX_ENCHANTMENT } from '../rules';
+import { MAX_ENCHANTMENT } from '../rules';
 import {
     WEAPONS,
     WEAPON_CATEGORY_LABELS,
@@ -12,16 +11,12 @@ import {
     weaponProperties,
     type Weapon,
 } from '../weapons';
+import { ExtraDamageList } from './ExtraDamageList';
 import type { BuildUpdater } from './types';
 
 const ENCHANTMENTS = Array.from({ length: MAX_ENCHANTMENT + 1 }, (_, n) => ({
     value: String(n),
     label: `+${n}`,
-}));
-const EXTRA_DICE = EXTRA_DAMAGE_DICE.map((dice) => ({ value: dice, label: dice }));
-const DAMAGE_TYPE_OPTIONS = EXTRA_DAMAGE_TYPES.map((type) => ({
-    value: type,
-    label: type[0].toUpperCase() + type.slice(1),
 }));
 
 function weaponOptions(weapons: readonly Weapon[]): SelectOption[] {
@@ -52,7 +47,6 @@ type WeaponSlotEditorProps = {
 /** Enchantment and extra damage of an equipped weapon. */
 function WeaponSlotDetails({ idPrefix, slot, onChange }: WeaponSlotEditorProps) {
     const weapon = weaponById(slot.weaponId);
-    const setExtra = (extraDamage: ExtraDamage[]) => onChange({ extraDamage });
     const properties = weaponProperties(weapon);
 
     return (
@@ -68,49 +62,13 @@ function WeaponSlotDetails({ idPrefix, slot, onChange }: WeaponSlotEditorProps) 
                 options={ENCHANTMENTS}
                 onChange={(value) => onChange({ enchantment: Number(value) })}
             />
-            {slot.extraDamage.map((extra, index) => (
-                <div className="extra-damage-row" key={index}>
-                    <SelectField
-                        id={`${idPrefix}-extra-${index}-dice`}
-                        label="Extra damage"
-                        value={extra.dice}
-                        options={EXTRA_DICE}
-                        onChange={(dice) =>
-                            setExtra(
-                                slot.extraDamage.map((e, i) => (i === index ? { ...e, dice } : e)),
-                            )
-                        }
-                    />
-                    <SelectField
-                        id={`${idPrefix}-extra-${index}-type`}
-                        label="Type"
-                        value={extra.damageType}
-                        options={DAMAGE_TYPE_OPTIONS}
-                        onChange={(damageType) =>
-                            setExtra(
-                                slot.extraDamage.map((e, i) =>
-                                    i === index ? { ...e, damageType: damageType as DamageType } : e,
-                                ),
-                            )
-                        }
-                    />
-                    <button
-                        type="button"
-                        className="icon-button danger"
-                        aria-label={`Remove extra damage ${index + 1}`}
-                        onClick={() => setExtra(slot.extraDamage.filter((_, i) => i !== index))}
-                    >
-                        ✕
-                    </button>
-                </div>
-            ))}
-            <button
-                type="button"
-                className="link-button"
-                onClick={() => setExtra([...slot.extraDamage, { dice: '1d4', damageType: 'fire' }])}
-            >
-                + Extra damage on hit
-            </button>
+            <ExtraDamageList
+                idPrefix={idPrefix}
+                label="Extra damage"
+                addLabel="+ Extra damage on hit"
+                items={slot.extraDamage}
+                onChange={(extraDamage) => onChange({ extraDamage })}
+            />
         </div>
     );
 }

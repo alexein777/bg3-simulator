@@ -2,7 +2,7 @@
 // Every change goes through a pure transition below. compile.ts turns a build
 // into an API request, and validate.ts reports what blocks a run.
 import type { DamageType, RollMode } from '../../api/types';
-import { TARGET_DAMAGE_TYPES, type Ability } from './rules';
+import { TARGET_DAMAGE_TYPES, type Ability, type AttackRollDie } from './rules';
 import {
     CUSTOM_SAVE_NAME,
     CUSTOM_SPELL_NAME,
@@ -70,8 +70,9 @@ export type Character = {
     agonisingBlast: boolean;
 };
 
+/** Extra damage on a hit, of one type: dice such as 1d4, or a flat amount such as 2. */
 export type ExtraDamage = {
-    dice: string;
+    amount: string;
     damageType: DamageType;
 };
 
@@ -167,10 +168,40 @@ export type Turn = {
     mark: Mark;
 };
 
+/**
+ * What gear and effects add to one kind of attack (S12), on top of what the
+ * build models itself (enchantment, Bless, Hex): a ring, Arcane Acuity.
+ */
+export type AttackBonuses = {
+    /** Added to every attack roll. */
+    attackRoll: number;
+    /** A die added to every attack roll, like Bless's 1d4. */
+    attackDie: AttackRollDie;
+    /** Added to the damage of every hit. */
+    extraDamage: ExtraDamage[];
+};
+
+export type SpellBonuses = AttackBonuses & {
+    /** Added to the spell save DC. */
+    saveDc: number;
+};
+
+/** Bonuses to weapon attacks, and to spells: attack rolls and hits, and save spells' DC. */
+export type Bonuses = {
+    weapons: AttackBonuses;
+    spells: SpellBonuses;
+};
+
+export const NO_BONUSES: Bonuses = {
+    weapons: { attackRoll: 0, attackDie: 'none', extraDamage: [] },
+    spells: { attackRoll: 0, attackDie: 'none', extraDamage: [], saveDc: 0 },
+};
+
 export type Build = {
     character: Character;
     mainHand: WeaponSlot;
     offHand: OffHand;
+    bonuses: Bonuses;
     turn: Turn;
 };
 
@@ -369,6 +400,14 @@ export function equipOffHand(build: Build, choice: string): Build {
 export function updateOffHandWeapon(build: Build, changes: Partial<WeaponSlot>): Build {
     const current = offHandWeapon(build);
     return current ? setOffHand(build, { kind: 'weapon', weapon: { ...current, ...changes } }) : build;
+}
+
+export function updateWeaponBonuses(build: Build, changes: Partial<AttackBonuses>): Build {
+    return { ...build, bonuses: { ...build.bonuses, weapons: { ...build.bonuses.weapons, ...changes } } };
+}
+
+export function updateSpellBonuses(build: Build, changes: Partial<SpellBonuses>): Build {
+    return { ...build, bonuses: { ...build.bonuses, spells: { ...build.bonuses.spells, ...changes } } };
 }
 
 export function updateTurn(build: Build, changes: Partial<Omit<Turn, 'attacks'>>): Build {

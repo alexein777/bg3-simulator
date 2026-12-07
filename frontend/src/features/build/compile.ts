@@ -18,9 +18,11 @@ import type {
     TurnStepRequest,
 } from '../../api/types';
 import type {
+    AttackBonuses,
     Build,
     Character,
     Defense,
+    ExtraDamage,
     PlannedAttack,
     AttackRollItem,
     RunSettings,
@@ -49,6 +51,7 @@ import {
     TARGET_DAMAGE_TYPES,
     abilityModifier,
     formatModifier,
+    isFlatAmount,
     proficiencyBonus,
 } from './rules';
 import {
@@ -79,6 +82,54 @@ export const SNEAK_ATTACK: SourceRefRequest = { kind: 'class_feature', name: 'Sn
 const AGONISING_BLAST: SourceRefRequest = { kind: 'class_feature', name: 'Agonising Blast' };
 export const HEX: SourceRefRequest = { kind: 'spell', name: 'Hex' };
 export const HUNTERS_MARK: SourceRefRequest = { kind: 'spell', name: "Hunter's Mark" };
+const WEAPON_BONUSES: SourceRefRequest = { kind: 'other', name: 'Weapon attack bonuses' };
+const SPELL_BONUSES: SourceRefRequest = { kind: 'other', name: 'Spell attack bonuses' };
+
+/** A group's attack roll bonus and die from gear and effects (S12). */
+function gearAttackBonus(source: SourceRefRequest, bonuses: AttackBonuses): AttackBonusComponentRequest[] {
+    const components: AttackBonusComponentRequest[] = [];
+    if (bonuses.attackRoll !== 0) {
+        components.push({ source, flat: bonuses.attackRoll, pool_label: null });
+    }
+    if (bonuses.attackDie !== 'none') {
+        components.push({ source, flat: 0, pool_label: bonuses.attackDie });
+    }
+    return components;
+}
+
+/**
+ * One row of extra damage on a hit. Dice take the attack's dice modifiers and
+ * double on a crit; a flat amount is added once and has no dice to modify.
+ */
+function extraDamageComponent(
+    source: SourceRefRequest,
+    extra: ExtraDamage,
+    diceModifiers: DamageDiceModifier[],
+): DamageComponentRequest {
+    const flat = isFlatAmount(extra.amount);
+    return {
+        source,
+        flat_bonus: flat ? Number(extra.amount) : 0,
+        pool_label: flat ? null : extra.amount,
+        damage_type: extra.damageType,
+        dice_modifiers: flat ? [] : diceModifiers,
+    };
+}
+
+/** Extra damage from a group's gear and effects (S12), as its own source per damage type. */
+function gearDamage(
+    group: 'weapon attacks' | 'spells',
+    bonuses: AttackBonuses,
+    diceModifiers: DamageDiceModifier[],
+): DamageComponentRequest[] {
+    return bonuses.extraDamage.map((extra) =>
+        extraDamageComponent(
+            { kind: 'other', name: `Bonus ${extra.damageType} damage (${group})` },
+            extra,
+            diceModifiers,
+        ),
+    );
+}
 
 /**
  * The 1d6 of the turn's mark on the target, if this hit gets it (S10, bg3.wiki):
@@ -261,15 +312,25 @@ export function compileAttack(
         : compileSpell(build, scenario, attack, index);
 }
 
-/** BG3 (bg3.wiki, Saving throw): spell save DC = 8 + proficiency + spellcasting modifier. */
-export function spellSaveDc(character: Character): number {
-    return 8 + proficiencyBonus(character.level) + spellAttack(character).modifier;
+/**
+ * BG3 (bg3.wiki, Saving throw): spell save DC = 8 + proficiency + spellcasting
+ * modifier, plus any DC bonus from gear and effects (S12).
+ */
+export function spellSaveDc(build: Build): number {
+    const { character } = build;
+    return 8 + proficiencyBonus(character.level) + spellAttack(build).modifier + build.bonuses.spells.saveDc;
 }
 
-/** The spell attack roll's parts: d20 + spellcasting modifier + proficiency. */
-export function spellAttack(character: Character): { modifier: number; bonus: number } {
+/**
+ * The spell attack roll's flat parts: d20 + spellcasting modifier +
+ * proficiency, plus the flat bonus from gear and effects (`gear`, S12).
+ * Dice (Bless, a gear die) come on top.
+ */
+export function spellAttack(build: Build): { modifier: number; gear: number; bonus: number } {
+    const { character } = build;
     const modifier = abilityModifier(character.abilities[character.spellcastingAbility]);
-    return { modifier, bonus: modifier + proficiencyBonus(character.level) };
+    const gear = build.bonuses.spells.attackRoll;
+    return { modifier, gear, bonus: modifier + proficiencyBonus(character.level) + gear };
 }
 
 /** Lowest natural roll that crits a spell: Spell Sniper lowers it by one more. */
@@ -347,7 +408,7 @@ export function compileSpellSave(build: Build, save: SpellSave, index: number): 
         cost: { kind: 'action', amount: character.attacksPerAction },
         save: {
             name,
-            dc: spellSaveDc(character),
+            dc: spellSaveDc(build),
             ability: save.ability,
             damage: {
                 components: [
@@ -380,7 +441,7 @@ export function compileSpellAttack(
     index: number,
 ): AttackStepRequest {
     const { character } = build;
-    const { modifier } = spellAttack(character);
+    const { modifier } = spellAttack(build);
 
     const attackBonus: AttackBonusComponentRequest[] = [];
     if (modifier !== 0) {
@@ -394,6 +455,7 @@ export function compileSpellAttack(
     if (build.turn.blessed) {
         attackBonus.push({ source: BLESS, flat: 0, pool_label: '1d4' });
     }
+    attackBonus.push(...gearAttackBonus(SPELL_BONUSES, build.bonuses.spells));
 
     const damage: DamageComponentRequest[] = [
         {
@@ -414,6 +476,8 @@ export function compileSpellAttack(
             dice_modifiers: [],
         });
     }
+    // On each attack roll's hit (each beam), like Agonising Blast.
+    damage.push(...gearDamage('spells', build.bonuses.spells, []));
     damage.push(...markDamage(build, null, []));
 
     const name = `${index + 1}. ${spell.name}`;
@@ -474,6 +538,7 @@ function compileWeaponAttack(
     if (build.turn.blessed) {
         addBonus(BLESS, 0, '1d4');
     }
+    attackBonus.push(...gearAttackBonus(WEAPON_BONUSES, build.bonuses.weapons));
 
     // BG3 order: GWF rerolls first, then Savage Attacker. Both apply to every
     // damage die of the attack (weapon, extra damage and Sneak Attack).
@@ -528,14 +593,11 @@ function compileWeaponAttack(
         addFlatDamage(allInSource, 10);
     }
     for (const extra of slot.extraDamage) {
-        damage.push({
-            source: { kind: 'item', name: `Extra ${extra.damageType} damage` },
-            flat_bonus: 0,
-            pool_label: extra.dice,
-            damage_type: extra.damageType,
-            dice_modifiers: diceModifiers,
-        });
+        damage.push(
+            extraDamageComponent({ kind: 'item', name: `Extra ${extra.damageType} damage` }, extra, diceModifiers),
+        );
     }
+    damage.push(...gearDamage('weapon attacks', build.bonuses.weapons, diceModifiers));
     damage.push(...markDamage(build, weapon.damageType, diceModifiers));
 
     const oncePerTurn: DamageComponentRequest[] =
@@ -714,9 +776,16 @@ export function summarizeStep(step: AttackStepRequest): AttackSummary {
     );
 
     const [weaponDamage, ...otherDamage] = attack.damage.components;
-    const damageFlat = attack.damage.components.reduce((sum, c) => sum + c.flat_bonus, 0);
+    // Flat damage of the attack's own type joins its dice ("1d12 + 6 slashing");
+    // other types are listed on their own, like extra dice ("2 radiant").
+    const ownType = (c: DamageComponentRequest) => c.damage_type === weaponDamage.damage_type;
+    const damageFlat = attack.damage.components.filter(ownType).reduce((sum, c) => sum + c.flat_bonus, 0);
     const extraDice = otherDamage.flatMap((c) =>
-        c.pool_label ? [`${c.pool_label} ${c.damage_type}`] : [],
+        c.pool_label
+            ? [`${c.pool_label} ${c.damage_type}`]
+            : !ownType(c) && c.flat_bonus !== 0
+              ? [`${c.flat_bonus} ${c.damage_type}`]
+              : [],
     );
     const flatText =
         damageFlat === 0 ? '' : ` ${damageFlat > 0 ? '+' : '−'} ${Math.abs(damageFlat)}`;

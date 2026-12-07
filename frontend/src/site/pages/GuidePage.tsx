@@ -88,8 +88,14 @@ export function GuidePage() {
                 </p>
                 <p>
                     <strong>Equipment:</strong> the weapon in each hand (or a shield in the off hand), its
-                    enchantment, and any extra damage it deals on a hit, such as 1d4 fire. The simulator assumes
-                    you're proficient with your weapons.
+                    enchantment, and any extra damage it deals on a hit, such as 1d4 fire or a flat 2 radiant. The
+                    simulator assumes you're proficient with your weapons.
+                </p>
+                <p>
+                    <strong>Other bonuses:</strong> what your gear and effects add to every weapon attack, or to
+                    every spell: a bonus or a die on the attack roll, and extra damage on a hit. Spells can also get
+                    a higher spell save DC. Arcane Acuity, for example, adds to spell attack rolls and the spell save
+                    DC.
                 </p>
                 <p>
                     <strong>Saving:</strong> name the build and press Save build. Saved builds stay in this browser.
@@ -230,6 +236,7 @@ export function GuidePage() {
                         Wielder and Spell Sniper. Agonising Blast.
                     </li>
                     <li>Cantrips and leveled spells, with attack rolls or saving throws.</li>
+                    <li>Bonuses from gear and effects, as you enter them.</li>
                     <li>Resistance, vulnerability and immunity.</li>
                 </ul>
                 <p>
@@ -248,6 +255,7 @@ export function GuidePage() {
                     <li>Effects that ignore resistance.</li>
                     <li>Guiding Bolt's advantage on the next attack.</li>
                     <li>Casting Hex or Hunter's Mark during the turn.</li>
+                    <li>Extra damage on spells the target saves against, such as Empowered Evocation's.</li>
                 </ul>
                 <p>
                     The results are estimates from simulated dice. The rules come from{' '}

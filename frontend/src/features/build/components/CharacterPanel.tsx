@@ -111,7 +111,7 @@ export function CharacterPanel({ build, update }: CharacterPanelProps) {
     const { character } = build;
     const set = (changes: Partial<Character>) => update((b) => updateCharacter(b, changes));
     const setFeats = (changes: Partial<Feats>) => update((b) => updateFeats(b, changes));
-    const spell = spellAttack(character);
+    const spell = spellAttack(build);
 
     return (
         <Panel title="Character" subtitle="Level, ability scores and class features">
@@ -217,8 +217,10 @@ export function CharacterPanel({ build, update }: CharacterPanelProps) {
                     hint={
                         `Spell attacks: ${formatModifier(spell.bonus)} to hit ` +
                         `(${ABILITY_NAMES[character.spellcastingAbility]} ${formatModifier(spell.modifier)}, ` +
-                        `proficiency ${formatModifier(proficiencyBonus(character.level))}). ` +
-                        `Spell save DC ${spellSaveDc(character)}.`
+                        `proficiency ${formatModifier(proficiencyBonus(character.level))}` +
+                        `${spell.gear > 0 ? `, other bonuses ${formatModifier(spell.gear)}` : ''}). ` +
+                        `Spell save DC ${spellSaveDc(build)}` +
+                        `${build.bonuses.spells.saveDc > 0 ? `, with other bonuses ${formatModifier(build.bonuses.spells.saveDc)}` : ''}.`
                     }
                 />
             </div>

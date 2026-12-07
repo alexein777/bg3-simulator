@@ -460,6 +460,28 @@ describe('BuildSimulator', () => {
             expect(step.attack.damage.components[0]).toMatchObject({ pool_label: '2d6', damage_type: 'fire' });
         });
 
+        test('bonuses from gear and effects reach the spell card and the request', async () => {
+            const fetchMock = stubApi();
+            const user = userEvent.setup();
+            render(<BuildSimulator />);
+            await user.click(screen.getByRole('button', { name: 'Agonising Warlock 5' }));
+            const bonuses = screen.getByRole('region', { name: 'Other bonuses' });
+            await user.click(within(bonuses).getByRole('button', { name: 'Increase Spell attack roll bonus' }));
+            await user.click(within(bonuses).getByRole('button', { name: '+ Extra damage on a spell hit' }));
+
+            expect(attackCard(1).querySelector('.attack-summary')).toHaveTextContent('+8 to hit · 1d10 + 4 force + 1d4 fire');
+            await runAndSettle(user);
+            const step = attackStep(sentRequests(fetchMock)[0].plan.steps[0]);
+            expect(step.attack.attack_bonus.components).toContainEqual({
+                source: { kind: 'other', name: 'Spell attack bonuses' },
+                flat: 1,
+                pool_label: null,
+            });
+            expect(step.attack.damage.components).toContainEqual(
+                expect.objectContaining({ pool_label: '1d4', damage_type: 'fire' }),
+            );
+        });
+
         test("Chromatic Orb's damage type changes its dice", async () => {
             stubApi();
             const user = userEvent.setup();

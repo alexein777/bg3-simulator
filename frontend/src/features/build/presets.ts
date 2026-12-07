@@ -1,6 +1,6 @@
 // Example builds to start from. The rogue and fighter mirror the notebook's
 // level 4 profiles (notebooks/rogue_vs_fighter.ipynb).
-import type { Build, Character } from './model';
+import { NO_BONUSES, type Build, type Character } from './model';
 
 /** A blank character; also the defaults for fields an older saved build lacks. */
 export const BASE_CHARACTER: Character = {
@@ -60,6 +60,7 @@ export const THIEF_ROGUE: Preset = {
         },
         mainHand: { weaponId: 'dagger', enchantment: 1, extraDamage: [] },
         offHand: { kind: 'weapon', weapon: { weaponId: 'dagger', enchantment: 1, extraDamage: [] } },
+        bonuses: NO_BONUSES,
         turn: {
             attacks: [
                 { id: 'attack-1', kind: 'weapon', hand: 'main', rollMode: 'normal' },
@@ -95,6 +96,7 @@ export const CHAMPION_FIGHTER: Preset = {
         },
         mainHand: { weaponId: 'greataxe', enchantment: 1, extraDamage: [] },
         offHand: { kind: 'empty' },
+        bonuses: NO_BONUSES,
         turn: {
             attacks: [{ id: 'attack-1', kind: 'weapon', hand: 'main', rollMode: 'normal' }],
             actionSurge: false,
@@ -126,6 +128,7 @@ export const AGONISING_WARLOCK: Preset = {
         },
         mainHand: { weaponId: 'quarterstaff', enchantment: 0, extraDamage: [] },
         offHand: { kind: 'empty' },
+        bonuses: NO_BONUSES,
         turn: {
             attacks: [{ id: 'attack-1', kind: 'spell', spellId: 'eldritch_blast', rollMode: 'normal' }],
             actionSurge: false,

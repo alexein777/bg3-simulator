@@ -41,6 +41,7 @@ import {
     isCatalogCast,
     makesAttackRolls,
     offHandWeapon,
+    type AttackBonuses,
     type Build,
     type Mark,
     type PlannedAttack,
@@ -407,12 +408,24 @@ function listOrNone(items: string[]): string {
 function WeaponText({ slot }: { slot: WeaponSlot }) {
     const weapon = weaponById(slot.weaponId);
     const details = [`${weapon.dice} ${weapon.damageType}`, weaponProperties(weapon)];
-    const extra = slot.extraDamage.map((damage) => `+${damage.dice} ${damage.damageType}`);
+    const extra = slot.extraDamage.map((damage) => `+${damage.amount} ${damage.damageType}`);
     return (
         <>
             <strong>{weaponLabel(weapon, slot)}</strong>
             {` · ${[...details, ...extra].filter(Boolean).join(' · ')}`}
         </>
+    );
+}
+
+/** What gear and effects add to one group (S12), e.g. "+2 to attack rolls, +1d4 fire on a hit", or "None". */
+function bonusesText(bonuses: AttackBonuses, saveDc = 0): string {
+    return listOrNone(
+        [
+            bonuses.attackRoll > 0 ? `${formatModifier(bonuses.attackRoll)} to attack rolls` : null,
+            bonuses.attackDie !== 'none' ? `+${bonuses.attackDie} to attack rolls` : null,
+            saveDc > 0 ? `spell save DC ${formatModifier(saveDc)}` : null,
+            ...bonuses.extraDamage.map((damage) => `+${damage.amount} ${damage.damageType} on a hit`),
+        ].filter((part): part is string => part !== null),
     );
 }
 
@@ -434,7 +447,7 @@ function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
         character.agonisingBlast ? 'Agonising Blast (Charisma on each Eldritch Blast beam)' : null,
     ].filter((feature): feature is string => feature !== null);
     const casts = build.turn.attacks.some((attack) => attack.kind === 'spell');
-    const spell = spellAttack(character);
+    const spell = spellAttack(build);
     const feats = FEAT_TOGGLES.filter(({ feat }) => character.feats[feat]).map(({ label }) => label);
 
     return (
@@ -475,7 +488,7 @@ function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
                         <dt>Spellcasting ability</dt>
                         <dd>
                             {`${ABILITY_NAMES[character.spellcastingAbility]}: spell attacks ` +
-                                `${formatModifier(spell.bonus)} to hit, spell save DC ${spellSaveDc(character)}`}
+                                `${formatModifier(spell.bonus)} to hit, spell save DC ${spellSaveDc(build)}`}
                         </dd>
                     </>
                 ) : null}
@@ -493,6 +506,14 @@ function BuildDetails({ title, record }: { title: string; record: RunRecord }) {
                 </dd>
                 <dt>Off hand</dt>
                 <dd>{offHandText(build)}</dd>
+            </dl>
+
+            <h3 className="section-title">Other bonuses</h3>
+            <dl className="report-facts">
+                <dt>Weapon attacks</dt>
+                <dd>{bonusesText(build.bonuses.weapons)}</dd>
+                <dt>Spells</dt>
+                <dd>{bonusesText(build.bonuses.spells, build.bonuses.spells.saveDc)}</dd>
             </dl>
 
             <h3 className="section-title">Turn</h3>

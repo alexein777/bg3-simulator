@@ -14,8 +14,10 @@ import {
     updateCharacter,
     updateCustomSave,
     updateCustomSpell,
+    updateSpellBonuses,
     updateTargetSave,
     updateTurn,
+    updateWeaponBonuses,
     type Build,
 } from './model';
 import { AGONISING_WARLOCK, CHAMPION_FIGHTER, THIEF_ROGUE } from './presets';
@@ -102,6 +104,34 @@ test('a spell caster reports its spellcasting and each cast as it ran', () => {
     expect(text(build?.querySelector('.attack-card'))).toBe(
         '1 Eldritch Blast Action +7 to hit · 1d10 + 4 force 2 beams, each rolls to hit',
     );
+});
+
+test('the build lists its other bonuses, and its spell numbers and casts include them', () => {
+    const geared = updateWeaponBonuses(
+        updateSpellBonuses(AGONISING_WARLOCK.build, {
+            attackRoll: 3,
+            saveDc: 3,
+            extraDamage: [{ amount: '1d4', damageType: 'fire' }],
+        }),
+        { attackDie: '1d4', extraDamage: [{ amount: '2', damageType: 'radiant' }] },
+    );
+
+    const { doc } = render({ run: finishedRun(geared, 14.2), baseline: null, generatedAt: AT });
+
+    const build = section(doc, 'Build: Agonising Warlock 5');
+    const facts = [...(build?.querySelectorAll('.report-facts') ?? [])].map((list) => text(list)).join(' | ');
+    expect(facts).toContain('Spellcasting ability Charisma: spell attacks +10 to hit, spell save DC 18');
+    expect(facts).toContain('Weapon attacks +1d4 to attack rolls, +2 radiant on a hit');
+    expect(facts).toContain('Spells +3 to attack rolls, spell save DC +3, +1d4 fire on a hit');
+    expect(text(build?.querySelector('.attack-card'))).toBe(
+        '1 Eldritch Blast Action +10 to hit · 1d10 + 4 force + 1d4 fire 2 beams, each rolls to hit',
+    );
+    // Without bonuses, both groups say so.
+    const plain = render({ run: finishedRun(AGONISING_WARLOCK.build, 11.87), baseline: null, generatedAt: AT });
+    const plainFacts = [...(section(plain.doc, 'Build: Agonising Warlock 5')?.querySelectorAll('.report-facts') ?? [])]
+        .map((list) => text(list))
+        .join(' | ');
+    expect(plainFacts).toContain('Weapon attacks None Spells None');
 });
 
 test('a custom spell attack reports its own numbers and says it is custom', () => {

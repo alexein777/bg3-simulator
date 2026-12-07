@@ -940,7 +940,8 @@ button:disabled {
 
 .weapon-details,
 .custom-spell,
-.target-saves {
+.target-saves,
+.bonus-group {
     display: grid;
     gap: 0.6rem;
 }

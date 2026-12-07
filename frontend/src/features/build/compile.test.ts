@@ -49,7 +49,9 @@ import {
     updateFeats,
     updateTargetSave,
     updateMainHand,
+    updateSpellBonuses,
     updateTurn,
+    updateWeaponBonuses,
     makesAttackRolls,
     type Build,
     type Hand,
@@ -290,7 +292,7 @@ describe('fighting styles', () => {
 describe('feats', () => {
     test('Savage Attacker covers every damage die of melee attacks, after GWF', () => {
         const build = updateMainHand(FIGHTER, {
-            extraDamage: [{ dice: '1d4', damageType: 'fire' }],
+            extraDamage: [{ amount: '1d4', damageType: 'fire' }],
         });
         const s = step(build);
         const diced = s.attack.damage.components.filter((c) => c.pool_label !== null);
@@ -525,8 +527,9 @@ describe('cantrips', () => {
         expect(bonusTotal(wisdom(18))).toBe(4 + 2);
         expect(wisdom(10).attack.attack_bonus.components.map((c) => c.source.name)).toEqual(['Proficiency']);
         expect(bonusTotal(wisdom(8))).toBe(-1 + 2);
-        expect(spellAttack(updateCharacter(FIGHTER, { spellcastingAbility: 'charisma' }).character)).toEqual({
+        expect(spellAttack(updateCharacter(FIGHTER, { spellcastingAbility: 'charisma' }))).toEqual({
             modifier: 0,
+            gear: 0,
             bonus: 2,
         });
     });
@@ -791,14 +794,14 @@ describe('custom saving-throw spells', () => {
     }
 
     test('the spell save DC is 8 + proficiency + the spellcasting modifier', () => {
-        expect(spellSaveDc(WARLOCK.character)).toBe(8 + 3 + 4);
+        expect(spellSaveDc(WARLOCK)).toBe(8 + 3 + 4);
         // The Champion: INT 8 at level 4.
-        expect(spellSaveDc(FIGHTER.character)).toBe(8 + 2 - 1);
+        expect(spellSaveDc(FIGHTER)).toBe(8 + 2 - 1);
         const wise = updateCharacter(updateAbilities(FIGHTER, { wisdom: 8 }), {
             spellcastingAbility: 'wisdom',
             level: 9,
         });
-        expect(spellSaveDc(wise.character)).toBe(8 + 4 - 1);
+        expect(spellSaveDc(wise)).toBe(8 + 4 - 1);
     });
 
     test('the Warlock and Fireball compile to the shared fixture the backend also tests', () => {
@@ -1080,6 +1083,92 @@ describe('Hex and Hunter\'s Mark on the target', () => {
         expect(isAttackStep(compiled)).toBe(false);
         expect(JSON.stringify(compiled)).not.toContain('Hex');
         expect(buildRequest(marked(WARLOCK, 'none'), DEFAULT_SCENARIO, DEFAULT_RUN_SETTINGS)).toEqual(warlockFixture);
+    });
+});
+
+describe('bonuses from gear and effects (S12)', () => {
+    const WARLOCK = AGONISING_WARLOCK.build;
+    const FIRE_AND_RADIANT = [
+        { amount: '1d4', damageType: 'fire' },
+        { amount: '2', damageType: 'radiant' },
+    ] as const;
+
+    test('weapon attacks: the attack roll bonus and die join Bless, on both hands', () => {
+        const geared = updateWeaponBonuses(ROGUE, { attackRoll: 2, attackDie: '1d4' });
+
+        expect(bonusTotal(step(geared))).toBe(bonusTotal(step(ROGUE)) + 2);
+        expect(summarizeStep(step(geared)).toHit).toBe('+9 + 1d4');
+        expect(summarizeStep(step(updateTurn(geared, { blessed: true }))).toHit).toBe('+9 + 1d4 + 1d4');
+        expect(step(geared, DEFAULT_SCENARIO, 1).attack.attack_bonus.components).toContainEqual({
+            source: { kind: 'other', name: 'Weapon attack bonuses' },
+            flat: 0,
+            pool_label: '1d4',
+        });
+        // Spells don't get them.
+        expect(step(updateWeaponBonuses(WARLOCK, { attackRoll: 2, attackDie: '1d4' }))).toEqual(step(WARLOCK));
+    });
+
+    test('weapon extra damage: dice take the dice modifiers; a flat amount has no dice to modify', () => {
+        const s = step(updateWeaponBonuses(FIGHTER, { extraDamage: [...FIRE_AND_RADIANT] }));
+
+        expect(damageNamed(s, 'Bonus fire damage (weapon attacks)')).toEqual({
+            source: { kind: 'other', name: 'Bonus fire damage (weapon attacks)' },
+            flat_bonus: 0,
+            pool_label: '1d4',
+            damage_type: 'fire',
+            dice_modifiers: ['great_weapon_fighting', 'savage_attacker'],
+        });
+        expect(damageNamed(s, 'Bonus radiant damage (weapon attacks)')).toEqual({
+            source: { kind: 'other', name: 'Bonus radiant damage (weapon attacks)' },
+            flat_bonus: 2,
+            pool_label: null,
+            damage_type: 'radiant',
+            dice_modifiers: [],
+        });
+        expect(summarizeStep(s).damage).toBe('1d12 + 6 slashing + 1d4 fire + 2 radiant');
+        // Sneak Attack stays its own once-per-turn rider.
+        const rogue = step(updateWeaponBonuses(ROGUE, { extraDamage: [...FIRE_AND_RADIANT] }));
+        expect(rogue.attack.once_per_turn_damage).toEqual(step(ROGUE).attack.once_per_turn_damage);
+    });
+
+    test("a weapon's own extra damage can be a flat amount; of its own type it joins the weapon's", () => {
+        const flat = (extraDamage: Build['mainHand']['extraDamage']) => step(updateMainHand(FIGHTER, { extraDamage }));
+
+        expect(damageNamed(flat([{ amount: '3', damageType: 'fire' }]), 'Extra fire damage')).toEqual({
+            source: { kind: 'item', name: 'Extra fire damage' },
+            flat_bonus: 3,
+            pool_label: null,
+            damage_type: 'fire',
+            dice_modifiers: [],
+        });
+        expect(summarizeStep(flat([{ amount: '3', damageType: 'fire' }])).damage).toBe('1d12 + 6 slashing + 3 fire');
+        expect(summarizeStep(flat([{ amount: '3', damageType: 'slashing' }])).damage).toBe('1d12 + 9 slashing');
+    });
+
+    test('spells: the attack roll bonus and die, and extra damage on each beam, with no dice modifiers', () => {
+        const geared = updateSpellBonuses(WARLOCK, { attackRoll: 3, attackDie: '1d6', extraDamage: [...FIRE_AND_RADIANT] });
+        const s = step(geared);
+
+        expect(spellAttack(geared)).toEqual({ modifier: 4, gear: 3, bonus: 10 });
+        expect(summarizeStep(s).toHit).toBe('+10 + 1d6');
+        expect(s.attack_count).toBe(2);
+        expect(summarizeStep(s).damage).toBe('1d10 + 4 force + 1d4 fire + 2 radiant');
+        expect(damageNamed(s, 'Bonus fire damage (spells)')?.dice_modifiers).toEqual([]);
+        // Weapon attacks don't get them.
+        expect(step(updateSpellBonuses(ROGUE, { attackRoll: 3, extraDamage: [...FIRE_AND_RADIANT] }))).toEqual(step(ROGUE));
+    });
+
+    test("the spell save DC bonus raises a save spell's DC; extra spell damage doesn't reach saves", () => {
+        const geared = updateSpellBonuses(WARLOCK, { saveDc: 2, extraDamage: [...FIRE_AND_RADIANT] });
+        const fireball = setSpell(geared, 'attack-1', 'fireball');
+        const compiled = compileAttack(fireball, DEFAULT_SCENARIO, fireball.turn.attacks[0], 0);
+        if (isAttackStep(compiled)) {
+            throw new Error('Expected a save step');
+        }
+
+        expect(spellSaveDc(geared)).toBe(8 + 3 + 4 + 2);
+        expect(compiled.save.dc).toBe(17);
+        expect(compiled.save.damage.components).toHaveLength(1);
     });
 });
 

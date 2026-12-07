@@ -31,6 +31,7 @@ import {
 } from '../storage';
 import { validateSimulation } from '../validate';
 import { ApiStatus } from './ApiStatus';
+import { BonusesPanel } from './BonusesPanel';
 import { CharacterPanel } from './CharacterPanel';
 import { EquipmentPanel } from './EquipmentPanel';
 import { ResultsPanel } from './ResultsPanel';
@@ -308,6 +309,7 @@ export function BuildSimulator({ example = null }: { example?: ExampleToOpen | n
                 <div className="column">
                     <CharacterPanel build={build} update={update} />
                     <EquipmentPanel build={build} update={update} />
+                    <BonusesPanel build={build} update={update} />
                     <TurnPanel build={build} scenario={scenario} issues={issues} update={update} />
                 </div>
                 <aside className="column column-sticky">
