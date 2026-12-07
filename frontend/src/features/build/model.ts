@@ -211,9 +211,12 @@ export const NO_BONUSES: Bonuses = {
     spells: { toHit: [], extraDamage: [], saveDc: [] },
 };
 
-/** What a new row starts as (+1 to hit, 1d4 fire, +1 DC), for the player to edit. */
+/**
+ * What a new row starts as, for the player to edit: +1 to hit, +1 DC, and
+ * extra damage of nothing yet (0 dice, 0 flat), which compiles to nothing.
+ */
 export const NEW_ATTACK_ROLL_BONUS: AttackRollBonus = { name: '', count: 0, die: 'd4', flat: 1 };
-export const NEW_EXTRA_DAMAGE: ExtraDamage = { name: '', count: 1, die: 'd4', flat: 0, damageType: 'fire' };
+export const NEW_EXTRA_DAMAGE: ExtraDamage = { name: '', count: 0, die: 'd4', flat: 0, damageType: 'fire' };
 export const NEW_SAVE_DC_BONUS: SaveDcBonus = { name: '', flat: 1 };
 
 export type Build = {

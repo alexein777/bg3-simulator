@@ -51,9 +51,12 @@ describe('Other bonuses', () => {
         await user.selectOptions(within(row('Weapon attack roll bonus 1')).getByLabelText('Die'), 'd20');
 
         await user.click(screen.getByRole('button', { name: '+ Extra damage on a weapon hit' }));
+        // A new row adds nothing yet: 0 dice and 0 flat.
+        expect(within(row('Extra weapon damage 1')).getByLabelText('Dice')).toHaveValue(0);
+        expect(within(row('Extra weapon damage 1')).getByLabelText('Flat')).toHaveValue(0);
+        await retype(user, within(row('Extra weapon damage 1')).getByLabelText('Dice'), '1');
         await user.click(screen.getByRole('button', { name: '+ Extra damage on a weapon hit' }));
         const second = row('Extra weapon damage 2');
-        await retype(user, within(second).getByLabelText('Dice'), '0');
         await retype(user, within(second).getByLabelText('Flat'), '12');
         await user.selectOptions(within(second).getByLabelText('Type'), 'radiant');
 
@@ -111,7 +114,7 @@ describe('Other bonuses', () => {
 
         expect(current.bonuses.spells).toEqual({
             toHit: [{ name: 'Arcane Acuity', count: 0, die: 'd4', flat: 3 }],
-            extraDamage: [{ name: '', count: 1, die: 'd4', flat: 0, damageType: 'fire' }],
+            extraDamage: [{ name: '', count: 0, die: 'd4', flat: 0, damageType: 'fire' }],
             saveDc: [
                 { name: '', flat: 1 },
                 { name: '', flat: 1 },

@@ -28,7 +28,7 @@ export function BonusesPanel({ build, update }: BonusesPanelProps) {
             <p className="hint">
                 Add only what the build doesn't set elsewhere: enchantment and a weapon's own extra damage are
                 under Equipment, and Bless, Hex and Hunter's Mark under Turn. Each bonus is dice plus a flat
-                amount, such as 2d6 + 3; set the dice to 0 for a flat amount only.
+                amount, such as 2d6 + 3.
             </p>
 
             <h3 className="section-title">Weapon attacks</h3>
