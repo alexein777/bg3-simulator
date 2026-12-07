@@ -9,10 +9,11 @@ plans.
 |---|---|---|
 | C1 | [CI](C1-ci.md) | done (2026-12-06) |
 | L1 | [Request limits](L1-request-limits.md) | done (2026-12-06) |
+| L1b | [Work caps](L1b-work-caps.md) | done (2026-12-07, `c126297`) |
 | L2 | [Cost per click](L2-cost-per-click.md) | done (2026-12-06) |
 | L3 | [Packaging and CI](L3-packaging-and-ci.md) | done (2026-12-06) |
 | L4 | [Public pages](L4-public-pages.md) | done (2026-12-06, last commit `460f358`) |
-| L5 | [Launch](L5-launch.md) | in progress: D18 answered, L5a (site links) done; next the domain and server |
+| L5 | [Launch](L5-launch.md) | in progress: D18 answered, L5a (site links) done, domain bought; next the server |
 | L6 | [Share links](L6-share-links.md) | planned |
 | S12 | [Bonuses from gear and effects](S12-bonuses.md) | done (2026-12-07, `50575cf`; follow-up `71b2469`) |
 

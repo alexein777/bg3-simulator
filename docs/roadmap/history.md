@@ -236,6 +236,18 @@ The plan ahead is in [`roadmap.md`](roadmap.md); decisions are in
       hit and 2 radiant per beam: 2.78 per turn from the bonus, against 2.8
       expected); the smoke test. The follow-up: 547 tests, and Staff of
       Fire 2d6 per beam at 11.23 per turn, against 11.2 expected.
+38. **L1b Work caps (2026-12-07, `main`).** Before the server, at the
+    product owner's request.
+    - **Turn cost** (`c126297`): the API estimates what a turn costs to
+      simulate from its attack rolls, parts and dice, weighted by measured
+      times, and refuses a turn over 500 µs (`BG3SIM_MAX_TURN_COST`) with a
+      422 saying how far over it is and what to remove. Real heavy builds
+      estimate about 200–265; the examples 16–31.
+    - **Body size** (`c126297`): over 128 KB (`BG3SIM_MAX_BODY_BYTES`), a
+      413 before parsing. The app's largest request is 48 KB.
+    - **New extra damage rows start at 0 dice** (`987f396`).
+    - **Verified:** 523 backend tests at 100% coverage, 548 frontend tests,
+      and the message in headless Chromium on the compose site.
 
 ## Fixed issues
 

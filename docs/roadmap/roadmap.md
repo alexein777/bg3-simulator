@@ -70,11 +70,12 @@ teaches something; the plan file says why.
 |---|---|---|---|---|
 | – | **C1 CI** | Every push and pull request runs lint, format, types and tests for both halves | [C1](../slices/C1-ci.md) | done 2026-12-06; first GitHub run pending the push |
 | 1 | **L1 Request limits** | No single visitor can tie up the server: size caps, a cap on simultaneous runs with a polite "busy", a per-visitor rate limit, and a self-healing sweep pool | [L1](../slices/L1-request-limits.md) | done 2026-12-06 |
+| 1b | **L1b Work caps** | One request can't ask for unbounded work: a turn's estimated cost and a request's size are capped, with a message that says what to remove | [L1b](../slices/L1b-work-caps.md) | done (2026-12-07) |
 | 2 | **L2 Cost per click** | One click costs a bounded, measured amount of CPU, and repeating a seeded run costs nothing | [L2](../slices/L2-cost-per-click.md) | done 2026-12-06 |
 | 3 | **L3 Packaging and CI** | One command runs the whole site (API, built app, HTTPS proxy) the same way on a laptop and the server, and every push is tested | [L3](../slices/L3-packaging-and-ci.md) | done 2026-12-06; the CI packaging job's first run pending the push |
 | 4 | **L4 Public pages** | A first-time visitor learns what it does and doesn't model, that it's unofficial, and where to give feedback or donate | [L4](../slices/L4-public-pages.md) | done (2026-12-06) |
 | 4b | **S12 Bonuses from gear and effects** | A player adds what gear and effects give weapon attacks and spells (attack roll bonuses, extra damage, spell save DC bonuses), as named rows of dice plus a flat amount, e.g. Arcane Acuity | [S12](../slices/S12-bonuses.md) | done (2026-12-07) |
-| 5 | **L5 Launch** | The site is live on the product owner's domain over HTTPS, smoke-tested and monitored, with a known rollback | [L5](../slices/L5-launch.md) | in progress: domain bought; the server waits on Hetzner's verification |
+| 5 | **L5 Launch** | The site is live on the product owner's domain over HTTPS, smoke-tested and monitored, with a known rollback | [L5](../slices/L5-launch.md) | in progress: domain bought; Hetzner account verified; next the server |
 | 6 | **L6 Share links** | A player can copy a link that opens the app with their build and target filled in, with nothing stored on the server | [L6](../slices/L6-share-links.md) | planned |
 
 L1–L4 don't need D18 answered, except where their plan says so (limit values,
