@@ -74,6 +74,13 @@ export function SiteFooter({ site }: { site: SiteConfig }) {
                 </a>
                 , the community wiki.
             </p>
+            <p>
+                Found a bug or have an idea?{' '}
+                <a href={site.issuesUrl} target="_blank" rel="noopener noreferrer">
+                    Open an issue on GitHub
+                </a>
+                , or email <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>.
+            </p>
             <nav aria-label="Footer">
                 <ul className="footer-links">
                     <li>
@@ -82,11 +89,11 @@ export function SiteFooter({ site }: { site: SiteConfig }) {
                     <li>
                         <Link to="/donate">Donate</Link>
                     </li>
-                    {site.feedbackUrl === null ? null : (
-                        <li>
-                            <a href={site.feedbackUrl}>Feedback</a>
-                        </li>
-                    )}
+                    <li>
+                        <a href={site.sourceUrl} target="_blank" rel="noopener noreferrer">
+                            Source code
+                        </a>
+                    </li>
                 </ul>
             </nav>
             <p className="version">{versionText(BUILD)}</p>

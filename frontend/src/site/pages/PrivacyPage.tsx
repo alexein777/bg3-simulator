@@ -39,14 +39,11 @@ export function PrivacyPage({ site }: { site: SiteConfig }) {
                 If you donate, the payment happens on the donation service's own site, under its privacy policy.
             </p>
 
-            {site.feedbackUrl === null ? null : (
-                <>
-                    <h2>Questions</h2>
-                    <p>
-                        Ask through the <a href={site.feedbackUrl}>feedback page</a>.
-                    </p>
-                </>
-            )}
+            <h2>Questions</h2>
+            <p>
+                Email <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>. Issues on GitHub are public,
+                so don't post personal details there.
+            </p>
         </div>
     );
 }

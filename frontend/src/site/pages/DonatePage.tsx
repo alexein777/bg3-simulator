@@ -1,7 +1,5 @@
 import type { SiteConfig } from '../config';
 
-const REPORT = 'report anything that looks wrong';
-
 export function DonatePage({ site }: { site: SiteConfig }) {
     return (
         <div className="page prose">
@@ -24,7 +22,10 @@ export function DonatePage({ site }: { site: SiteConfig }) {
             <h2>Other ways to help</h2>
             <p>
                 Tell other players about it, and{' '}
-                {site.feedbackUrl === null ? REPORT : <a href={site.feedbackUrl}>{REPORT}</a>}.
+                <a href={site.issuesUrl} target="_blank" rel="noopener noreferrer">
+                    report anything that looks wrong
+                </a>
+                .
             </p>
         </div>
     );

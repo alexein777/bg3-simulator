@@ -23,17 +23,18 @@ describe('Donate', () => {
         expect(screen.queryByText(/aren't open yet/)).not.toBeInTheDocument();
     });
 
-    test('links "report anything that looks wrong" once feedback is set', () => {
-        const { rerender } = render(<DonatePage site={SITE} />);
-        expect(screen.getByText(/report anything that looks wrong\./)).toBeInTheDocument();
-        expect(screen.queryByRole('link', { name: 'report anything that looks wrong' })).not.toBeInTheDocument();
+    test('the site links to the PayPal page', () => {
+        render(<DonatePage site={SITE} />);
 
-        rerender(<DonatePage site={{ ...SITE, feedbackUrl: 'mailto:help@example.org' }} />);
+        expect(screen.getByRole('link', { name: 'Donate' })).toHaveAttribute('href', 'https://paypal.me/alexxmlad');
+    });
 
-        expect(screen.getByRole('link', { name: 'report anything that looks wrong' })).toHaveAttribute(
-            'href',
-            'mailto:help@example.org',
-        );
+    test('"report anything that looks wrong" opens the GitHub issues', () => {
+        render(<DonatePage site={{ ...SITE, issuesUrl: 'https://example.org/issues' }} />);
+
+        const link = screen.getByRole('link', { name: 'report anything that looks wrong' });
+        expect(link).toHaveAttribute('href', 'https://example.org/issues');
+        expect(link).toHaveAttribute('target', '_blank');
     });
 });
 
@@ -42,16 +43,16 @@ describe('Privacy', () => {
         render(<PrivacyPage site={{ ...SITE, logRetentionDays: 9 }} />);
 
         expect(screen.getByText(/No accounts, no cookies, no ads, and no analytics or tracking/)).toBeInTheDocument();
-        for (const section of ['In your browser', 'On the server', 'Logs', 'Donations']) {
+        for (const section of ['In your browser', 'On the server', 'Logs', 'Donations', 'Questions']) {
             expect(screen.getByRole('heading', { name: section })).toBeInTheDocument();
         }
         expect(screen.getByText(/They're deleted after 9 days/)).toBeInTheDocument();
-        expect(screen.queryByRole('heading', { name: 'Questions' })).not.toBeInTheDocument();
     });
 
-    test('points questions to the feedback channel once it is set', () => {
-        render(<PrivacyPage site={{ ...SITE, feedbackUrl: 'https://example.org/feedback' }} />);
+    test('sends questions to the email address, not to the public issues', () => {
+        render(<PrivacyPage site={{ ...SITE, contactEmail: 'help@example.org' }} />);
 
-        expect(screen.getByRole('link', { name: 'feedback page' })).toHaveAttribute('href', 'https://example.org/feedback');
+        expect(screen.getByRole('link', { name: 'help@example.org' })).toHaveAttribute('href', 'mailto:help@example.org');
+        expect(screen.getByText(/Issues on GitHub are public, so don't post personal details there\./)).toBeInTheDocument();
     });
 });

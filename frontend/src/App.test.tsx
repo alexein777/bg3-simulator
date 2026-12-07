@@ -117,7 +117,7 @@ describe('pages', () => {
 
 describe('footer', () => {
     test.each(['/', '/guide', '/simulator', '/donate', '/privacy', '/missing'])(
-        'on %s: the disclaimer, the rules credit, its links and the version',
+        'on %s: the disclaimer, the rules credit, feedback, its links and the version',
         (path) => {
             openAt(path);
             const footer = screen.getByRole('contentinfo');
@@ -129,19 +129,22 @@ describe('footer', () => {
             expect(footer).toHaveTextContent(DISCLAIMER);
             expect(footer).toHaveTextContent(versionText(BUILD));
             expect(within(footer).getByRole('link', { name: 'bg3.wiki' })).toHaveAttribute('href', 'https://bg3.wiki/');
+            expect(footer).toHaveTextContent(
+                'Found a bug or have an idea? Open an issue on GitHub, or email a.mladenovic96@gmail.com.',
+            );
+            expect(within(footer).getByRole('link', { name: 'Open an issue on GitHub' })).toHaveAttribute(
+                'href',
+                'https://github.com/alexein777/bg3-simulator/issues',
+            );
+            expect(within(footer).getByRole('link', { name: 'a.mladenovic96@gmail.com' })).toHaveAttribute(
+                'href',
+                'mailto:a.mladenovic96@gmail.com',
+            );
             const links = within(within(footer).getByRole('navigation')).getAllByRole('link');
-            expect(links.map((link) => link.textContent)).toEqual(['Privacy', 'Donate']);
+            expect(links.map((link) => link.textContent)).toEqual(['Privacy', 'Donate', 'Source code']);
+            expect(links[2]).toHaveAttribute('href', 'https://github.com/alexein777/bg3-simulator');
         },
     );
-
-    test('shows Feedback once its channel is set', () => {
-        openAt('/', { ...SITE, feedbackUrl: 'https://example.org/feedback' });
-
-        expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Feedback' })).toHaveAttribute(
-            'href',
-            'https://example.org/feedback',
-        );
-    });
 });
 
 describe('the simulator from other pages', () => {

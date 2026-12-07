@@ -7,16 +7,24 @@ export type SiteConfig = {
     name: string;
     /** Where the Donate page sends people (D18.3), e.g. a Ko-fi or PayPal.me page. */
     donateUrl: string | null;
-    /** Where players report bugs or ideas (D18.6): a web page or a `mailto:` link. */
-    feedbackUrl: string | null;
+    /** Where players report bugs and ideas in public (D18.6). */
+    issuesUrl: string;
+    /** For feedback by email, and for privacy questions (D18.6). */
+    contactEmail: string;
+    /** The public source code (D18.4). */
+    sourceUrl: string;
     /** How long the server keeps its request logs, as the Privacy page states. */
     logRetentionDays: number;
 };
 
+const REPOSITORY = 'https://github.com/alexein777/bg3-simulator';
+
 export const SITE: SiteConfig = {
     name: 'BG3 Simulator',
-    donateUrl: null,
-    feedbackUrl: null,
+    donateUrl: 'https://paypal.me/alexxmlad',
+    issuesUrl: `${REPOSITORY}/issues`,
+    contactEmail: 'a.mladenovic96@gmail.com',
+    sourceUrl: REPOSITORY,
     logRetentionDays: 14,
 };
 
